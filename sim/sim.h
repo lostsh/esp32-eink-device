@@ -16,3 +16,5 @@ void testReader();
 void testMesh();
 void testPower();
 void testGps();
+void testGpsBoard();
+void gpsShot(const char *name);  // capture of the GPS app; fails if a text is cut or overlaps another

@@ -74,7 +74,8 @@ class Launcher : public App {
   void showTrack() {
     checkedAt_ = lv_tick_get();
     const gps::Status s = gps::status();
-    const char *state = s.track.state == gps::Recording::Active   ? s.track.error ? "Not saving" : "Recording"
+    const bool trouble = s.track.error || s.power == gps::Power::Missing;
+    const char *state = s.track.state == gps::Recording::Active   ? trouble ? "Not saving" : "Recording"
                         : s.track.state == gps::Recording::Paused ? "Paused"
                         : s.power != gps::Power::Off              ? "On"
                                                                   : "";
@@ -83,7 +84,7 @@ class Launcher : public App {
     state_ = state;
     trackAt_ = lv_tick_get();
     char text[32];
-    if (s.track.state == gps::Recording::Idle || s.track.error) snprintf(text, sizeof text, "%s", state);
+    if (s.track.state == gps::Recording::Idle || trouble) snprintf(text, sizeof text, "%s", state);
     else snprintf(text, sizeof text, s.track.distanceM < 99950 ? "%s %.1f km" : "%s %.0f km", state, s.track.distanceM / 1000.f);
     ui::setText(track_, text);
   }

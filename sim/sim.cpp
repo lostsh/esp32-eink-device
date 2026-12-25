@@ -61,6 +61,7 @@ const Status &status() {
   s.sdSizeMb = 30436;
   return s;
 }
+bool mountSd() { return true; }
 Battery battery() { return {true, 82, 4015, 512}; }
 RadioStats radioStats() { return {37, 1, -96.5f, 7.f}; }
 bool radioWanted() { return radioOn; }
@@ -264,5 +265,6 @@ int main() {
   testMesh();
   testPower();
   testGps();
+  testGpsBoard();
   return failures ? 1 : 0;
 }

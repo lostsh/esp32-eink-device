@@ -13,7 +13,7 @@ static constexpr uint32_t kFastBaud = 38400;    // MIA-M10Q; the L76K is switche
 static constexpr uint32_t kSilentMs = 4000;     // without a valid sentence: try the other speed
 static constexpr uint32_t kMissingMs = 12000;
 static constexpr uint32_t kTickMs = 200;
-static constexpr uint32_t kOffTickMs = 3600000;  // the engine's clock would freeze after 25 days without a call
+static constexpr uint32_t kOffTickMs = 10000;  // a track may be waiting for the SD card; and the engine's clock freezes after 25 days without a call
 
 // The module sends one burst of sentences per second; the CPU can sleep in between.
 static constexpr uint32_t kPeriodMs = 1000;
@@ -371,6 +371,11 @@ void update() {
     if (opened && hiking()) {
       if (engine->pointSaved()) rest(now, true);
       else if (hopeless(now)) rest(now, false);
+    }
+    // "Locate now" during a pause: back to rest, nothing else would turn it off.
+    if (opened && wanted && interval && recording == Recording::Paused && now - openedAt > kAttemptMs) {
+      close(now);
+      resting = true;
     }
   }
   if (resting && hiking() && !restLeftMs(now)) open(now);

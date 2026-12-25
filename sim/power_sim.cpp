@@ -28,7 +28,7 @@ bool autoSleep() { return sleepOn; }
 void setAutoSleep(bool on) { sleepOn = on; }
 int autoOffHours() { return offHours; }
 void setAutoOffHours(int hours) { offHours = hours; }
-const char *autoOffPaused() { return powerSim.meshListening ? "radio" : gps::status().power != gps::Power::Off ? "GPS" : nullptr; }
+const char *autoOffPaused() { return powerSim.meshListening ? "radio" : gps::status().track.state != gps::Recording::Idle ? "GPS" : nullptr; }
 const char *shouldTurnOff() {
   const char *note = powerSim.mustTurnOff;
   powerSim.mustTurnOff = nullptr;

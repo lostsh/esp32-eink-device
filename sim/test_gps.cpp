@@ -71,6 +71,7 @@ void walking(int seconds) { walk(seconds); }
 // A day of walking, without waiting for it.
 void drawHike(float length) {
   gpsSim.shape.clear();
+  gpsSim.status.track.file = "/tracks/2026-12-25_1405.gpx";
   for (int i = 0; i <= 600; i++) {
     const float a = i / 600.f * 5.2f, r = length / 5 * (1 + 0.25f * sinf(3 * a) + 0.05f * sinf(17 * a));
     const float east = r * sinf(a), north = r * (1 - cosf(a));
@@ -218,9 +219,9 @@ void testTrack() {
   check(during(600, still) <= 1, "gps: paused, no refresh");
   tap(kLeft, kLast);
   check(gpsSim.status.track.state == Recording::Active, "gps: resumed");
-  gpsSim.status.track.error = "SD card removed";
+  gpsSim.status.track.error = "Cannot write to the SD card";
   pass(1);
-  check(shows("SD card removed"), "gps: recording error, reported at once");
+  check(shows("nothing is being saved"), "gps: recording error, reported at once");
   shot("16-error");
   home();
   check(shows("Not saving"), "gps: error on the home screen");
@@ -335,7 +336,11 @@ void testHike() {
   tap(270, kFoot);
   powerSim.clockValid = false;
   tabTrack();
-  check(shows("next point in 5 min"), "gps: resting without a clock, minutes left");
+  gpsSim.rest(20 * 60);
+  pass(1);
+  tap(270, 300);
+  check(shows("a point within 20 min"), "gps: resting without a clock, minutes left");
+  shot("25d-no-clock");
   powerSim.clockValid = true;
   tap(270, kAbove);
   tap(270, kChoice);
@@ -482,6 +487,9 @@ void testLimits() {
   tabPosition();
   check(shows("-45.88889°") && shows("-170.48889°") && shows("-1288"), "gps: negative coordinates");
   shot("40-negative");
+  gpsSim.locate(43.5, 4.1, -0.3f, 0, 0);
+  tap(270, 400);
+  check(!shows("-0"), "gps: sea level without a minus sign");
   gps::setInterval(10);
   s.missedPoints = 188;
   s.track.points = 2888;
@@ -536,6 +544,8 @@ void testLeaks() {
 }
 
 }  // namespace
+
+void gpsShot(const char *name) { shot(name); }
 
 void testGps() {
   setenv("TZ", rtc::kTimezone, 1);

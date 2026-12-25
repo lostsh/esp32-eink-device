@@ -52,7 +52,7 @@ struct Status {
   int bestSignalDb = 0;     // strongest C/N0, 0 if nothing is heard
   uint32_t searchingS = 0;  // since power-on or since the position was lost, 0 with a valid fix
   Fix fix;                  // last known position, even when !fix.valid
-  uint32_t fixAgeS = UINT32_MAX;  // UINT32_MAX: no position since power-on
+  uint32_t fixAgeS = UINT32_MAX;  // UINT32_MAX: no position since turnOn()
   int intervalMin = 0;      // see setInterval()
   uint32_t nextPointS = 0;  // when Resting: time until the next attempt
   uint32_t missedPoints = 0;  // attempts given up without a position, in this track

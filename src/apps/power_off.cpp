@@ -19,8 +19,10 @@ class PowerOff : public App {
 
     ui::label(root, &font_ui_32, "Turn off the device?");
     std::string text;
-    if (gps::status().track.state != gps::Recording::Idle)
-      text = "A track is being recorded: it will be saved and stopped.\n\n";
+    const gps::Track track = gps::status().track;
+    if (track.state != gps::Recording::Idle)
+      text = track.error ? "The SD card cannot be written: the end of the track being recorded will be lost.\n\n"
+                         : "A track is being recorded: it will be saved and stopped.\n\n";
     text += power::usbPresent() ? "USB is plugged in: the battery keeps charging. The device shuts down fully within "
                                   "ten minutes of being unplugged.\n\nTo turn it back on: BOOT button, "
                                   "or hold PWR for two seconds once unplugged."

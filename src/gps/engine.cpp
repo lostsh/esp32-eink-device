@@ -337,6 +337,12 @@ struct Engine::State {
     fix.hasCourse = false;
   }
 
+  // Turned off, not resting: at the next start, this position could be from another day and another place.
+  void forget() {
+    hasPosition = false;
+    fix = Fix();
+  }
+
   // --- Track ---
   static float noise(const Epoch &e) { return std::min(2.5f, std::max(1.0f, e.hdop)); }
 
@@ -561,6 +567,7 @@ void Engine::powered(bool on, uint32_t nowMs) {
   s.moving = s.walking = false;
   s.farthestM = 0;
   if (on) s.pointSaved = false;
+  else if (s.track.state == Recording::Idle) s.forget();
   s.changed();
 }
 
@@ -676,6 +683,7 @@ void Engine::stop(uint32_t nowMs) {
   if (s.track.state == Recording::Idle) return;
   if (s.track.state == Recording::Active) s.saveEnd();
   s.track.state = Recording::Idle;
+  if (!s.on) s.forget();
   s.file.close();
   s.writeAll();
   s.changed();

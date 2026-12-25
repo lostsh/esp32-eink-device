@@ -22,8 +22,10 @@ class RadioPower : public App {
     std::string text = on ? "The battery will last longer, but MeshCore will no longer receive or send anything.\n\n"
                             "The GPS does not depend on it: it is turned on and off in its own app."
                           : "MeshCore will receive messages again. The battery will not last as long.";
-    if (gps::status().track.state != gps::Recording::Idle)
-      text += "\n\nA track is being recorded: the restart saves it and stops it.";
+    const gps::Track track = gps::status().track;
+    if (track.state != gps::Recording::Idle)
+      text += track.error ? "\n\nThe SD card cannot be written: the restart loses the end of the track being recorded."
+                          : "\n\nA track is being recorded: the restart saves it and stops it.";
     lv_obj_t *help = ui::label(root, &font_ui_24, text.c_str());
     lv_label_set_long_mode(help, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(help, lv_pct(100));
