@@ -383,6 +383,8 @@ void setAutoSleep(bool on) {
   prefs.putBool("sleep", on);
 }
 
+bool maySleepAlone() { return sleepWanted && holds == 0 && !usbPresent(); }
+
 int offImageChoice() { return offChoice; }
 void setOffImageChoice(int index) {
   offChoice = index;

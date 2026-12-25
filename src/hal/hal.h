@@ -57,15 +57,18 @@ BusTest busTest();
 
 int backlight();  // 0 (off) to 3
 void setBacklight(int level);
+void pauseBacklight(bool paused);  // the level is kept
 
 // The next refresh cleanly replaces one screen with another.
 void requestQualityRefresh();
 // The next refresh fully clears the panel (removes ghosting).
 void requestCleanRefresh();
 
-// True once per short press of the side button, or of the "home" touch key.
+// True once per press of the "home" touch key.
 bool homePressed();
-// True once when the side button is held.
+// True once per short press of the side button.
+bool sidePressed();
+// True once when the side button is held: 1.5 s, or 1 s with the touch screen asleep.
 bool homeHeld();
 
 // Touch screen asleep, to save battery: only the side button answers. False if the panel cannot do it.

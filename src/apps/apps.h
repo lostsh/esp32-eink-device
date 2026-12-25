@@ -12,6 +12,7 @@ extern const AppInfo settings;
 extern const AppInfo clockSetup;  // manual clock setting
 extern const AppInfo radioPower;  // MeshCore radio on or off
 extern const AppInfo offImage;  // choice of the power-off image
+extern const AppInfo sleeping;  // status over the power-off image, opened by app_manager only
 extern const AppInfo powerOff;  // confirmation before powering off
 
 }  // namespace apps

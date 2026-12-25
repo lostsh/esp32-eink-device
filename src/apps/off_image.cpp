@@ -20,7 +20,7 @@ class OffImage : public App {
     for (int i = 0; i < power::kOffImages; i++) addTile(root, i);
     lv_obj_t *note = ui::label(root, &font_ui_24,
                                storage::open("/poweroff.bmp") ? "poweroff.bmp on the SD card takes precedence."
-                                                                : "Shown while the device is off.");
+                                                                : "Shown while the device is off or sleeping.");
     lv_obj_set_width(note, lv_pct(100));
     lv_obj_set_style_text_align(note, LV_TEXT_ALIGN_CENTER, 0);
     showChoice();

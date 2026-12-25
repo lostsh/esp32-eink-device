@@ -34,6 +34,8 @@ bool usbPresent();
 // Settings, kept across power-off.
 bool autoSleep();
 void setAutoSleep(bool on);
+// The device may show the sleep screen by itself: auto sleep on, nothing running in the background, no USB.
+bool maySleepAlone();
 int autoOffHours();  // 0: never
 void setAutoOffHours(int hours);
 const char *autoOffPaused();  // what keeps the device on ("radio", "GPS"), otherwise nullptr

@@ -46,31 +46,34 @@ static uint8_t *loadCustom() {
   return out;
 }
 
-void showOffScreen(const char *note) {
-  uint8_t *custom = loadCustom();
-  lv_img_dsc_t image = {};
-  image.header.cf = LV_IMG_CF_INDEXED_4BIT;
-  image.header.w = kWidth;
-  image.header.h = kHeight;
-  image.data_size = power::kOffImageSize;
-  image.data = custom ? custom : power::offImage(power::offImageChoice());
+OffPicture::OffPicture(lv_obj_t *parent) : custom_(loadCustom()) {
+  image_.header.cf = LV_IMG_CF_INDEXED_4BIT;
+  image_.header.w = kWidth;
+  image_.header.h = kHeight;
+  image_.data_size = power::kOffImageSize;
+  image_.data = custom_ ? custom_ : power::offImage(power::offImageChoice());
+  lv_img_set_src(lv_img_create(parent), &image_);
+}
 
+OffPicture::~OffPicture() { free(custom_); }
+
+lv_obj_t *offBanner(lv_obj_t *parent, int height) {
+  lv_obj_t *banner = ui::box(parent);
+  lv_obj_set_size(banner, lv_pct(100), height);
+  lv_obj_align(banner, LV_ALIGN_BOTTOM_MID, 0, 0);
+  lv_obj_set_style_bg_color(banner, lv_color_white(), 0);
+  lv_obj_set_style_bg_opa(banner, LV_OPA_COVER, 0);
+  return banner;
+}
+
+void showOffScreen(const char *note) {
   lv_obj_t *screen = lv_scr_act();
   lv_obj_clean(screen);
-  lv_obj_t *picture = lv_img_create(screen);
-  lv_img_set_src(picture, &image);
-  if (note && *note) {
-    lv_obj_t *banner = ui::box(screen);
-    lv_obj_set_size(banner, lv_pct(100), 64);
-    lv_obj_align(banner, LV_ALIGN_BOTTOM_MID, 0, 0);
-    lv_obj_set_style_bg_color(banner, lv_color_white(), 0);
-    lv_obj_set_style_bg_opa(banner, LV_OPA_COVER, 0);
-    lv_obj_center(ui::label(banner, &font_ui_24, note));
-  }
+  const OffPicture picture(screen);
+  if (note && *note) lv_obj_center(ui::label(offBanner(screen, 64), &font_ui_24, note));
   // The image will stay for weeks: clean the panel first so that no trace remains.
   hal::requestCleanRefresh();
   lv_obj_invalidate(screen);
   lv_refr_now(nullptr);
-  lv_obj_clean(screen);  // `image` dies with this function; nothing is redrawn before the power is cut
-  free(custom);
+  lv_obj_clean(screen);  // `picture` dies with this function; nothing is redrawn before the power is cut
 }

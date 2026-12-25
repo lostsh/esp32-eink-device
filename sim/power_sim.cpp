@@ -26,6 +26,7 @@ Stats stats() {
 bool usbPresent() { return powerSim.usb; }
 bool autoSleep() { return sleepOn; }
 void setAutoSleep(bool on) { sleepOn = on; }
+bool maySleepAlone() { return powerSim.sleepsAlone; }
 int autoOffHours() { return offHours; }
 void setAutoOffHours(int hours) { offHours = hours; }
 const char *autoOffPaused() { return powerSim.meshListening ? "radio" : gps::status().track.state != gps::Recording::Idle ? "GPS" : nullptr; }

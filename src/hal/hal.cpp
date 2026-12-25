@@ -181,12 +181,15 @@ void setRadio(bool on) {
   power::restart();
 }
 
+static bool backlightPaused = false;
+
 static void applyBacklight() {
   static constexpr uint8_t kDuty[] = {0, 50, 100, 230};
-  ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, kDuty[backlightLevel]);
+  const int level = backlightPaused ? 0 : backlightLevel;
+  ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, kDuty[level]);
   ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0);
   // The PWM oscillator only stays on in light sleep when the light is in use.
-  esp_sleep_periph_use_8m(backlightLevel > 0);
+  esp_sleep_periph_use_8m(level > 0);
 }
 
 static void backlightBegin() {
@@ -208,6 +211,11 @@ static void backlightBegin() {
 
 int backlight() { return backlightLevel; }
 
+void pauseBacklight(bool paused) {
+  backlightPaused = paused;
+  applyBacklight();
+}
+
 void setBacklight(int level) {
   backlightLevel = constrain(level, 0, 3);
   applyBacklight();
@@ -222,7 +230,8 @@ void requestCleanRefresh() { display::requestClean(); }
 static bool shortPress = false, longPress = false;
 
 static void pollButton() {
-  static constexpr uint32_t kPollMs = 50, kLongMs = 1500;
+  static constexpr uint32_t kPollMs = 50;
+  const uint32_t longMs = touch::asleep() ? 1000 : 1500;
   static uint32_t lastPoll = 0, downAt = 0;
   static bool down = false, consumed = false;
   if (!st.expander || millis() - lastPoll < kPollMs) return;
@@ -235,7 +244,7 @@ static void pollButton() {
   if (low && !down) {
     downAt = millis();
     consumed = false;
-  } else if (low && !consumed && millis() - downAt >= kLongMs) {
+  } else if (low && !consumed && millis() - downAt >= longMs) {
     longPress = consumed = true;
   } else if (!low && down && !consumed) {
     shortPress = true;
@@ -243,9 +252,11 @@ static void pollButton() {
   down = low;
 }
 
-bool homePressed() {
+bool homePressed() { return touch::homePressed(); }
+
+bool sidePressed() {
   pollButton();
-  const bool pressed = touch::homePressed() || shortPress;
+  const bool pressed = shortPress;
   shortPress = false;
   return pressed;
 }

@@ -44,10 +44,17 @@ Settings > Power off, or hold the side button (left, bottom). To turn it back on
 or plug in USB. If it was turned off with USB plugged in, BOOT or RST turns it back on,
 and PWR only ten minutes after unplugging.
 
-Image shown while off: `/poweroff.bmp` on the SD card (540x960, 24-bit, uncompressed),
+Image shown while off or sleeping: `/poweroff.bmp` on the SD card (540x960, 24-bit, uncompressed),
 otherwise the one chosen in Settings > Off image. To change one in the firmware:
 `uv run --with pillow python scripts/gen_off_image.py photo.jpg data/off_1.bin`. These images are part of the
 binary: remove personal ones before sharing it.
+
+## Sleep
+
+On the home screen, a short press of the side button shows the sleep screen; it also comes by itself after 5 minutes
+without a touch (15 while reading), except with USB plugged in, or with Settings > Auto sleep off. The touch screen and
+the light are off; the GPS recording and the radio go on. The status is updated every hour and when something happens.
+Hold the side button for one second to come back where you were.
 
 ## Battery life
 

@@ -46,7 +46,7 @@ static uint8_t screen[kW * kH];
 int refreshes = 0;
 static int fullRequests = 0;
 static bool touching = false;
-bool homeFlag = false;
+bool homeFlag = false, sideFlag = false;
 static lv_point_t touchAt;
 static int light = 0;
 static hal::BusTest bus;
@@ -74,6 +74,8 @@ void setBacklight(int level) { light = level; }
 void requestQualityRefresh() {}
 void requestCleanRefresh() { fullRequests++; }
 bool homePressed() { bool h = homeFlag; homeFlag = false; return h; }
+bool sidePressed() { bool h = sideFlag; sideFlag = false; return h; }
+void pauseBacklight(bool paused) { powerSim.lightPaused = paused; }
 uint32_t freeHeap() { return 214 * 1024; }
 uint32_t freePsram() { return 6900 * 1024; }
 }  // namespace hal
@@ -265,6 +267,7 @@ int main() {
   testReader();
   testMesh();
   testPower();
+  testSleep();
   testGps();
   testGpsBoard();
   return failures ? 1 : 0;
