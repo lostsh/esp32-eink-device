@@ -1,29 +1,16 @@
 #include "config.h"
 
 #include <ArduinoJson.h>
-#include <SD.h>
 
 #include "hal.h"
-#include "spi_bus.h"
+#include "storage.h"
 
 namespace hal {
-
-bool readFile(const char *path, std::string &out) {
-  static constexpr size_t kMaxSize = 64 * 1024;
-  if (!status().sd) return false;
-  spi_bus::Lock lock;
-  File f = SD.open(path);
-  if (!f || f.isDirectory() || f.size() > kMaxSize) return false;
-  out.resize(f.size());
-  const bool ok = f.read(reinterpret_cast<uint8_t *>(&out[0]), out.size()) == out.size();
-  f.close();
-  return ok;
-}
 
 const char *readConfig(Config &out) {
   if (!status().sd) return "Carte SD absente";
   std::string text;
-  if (!readFile("/config.json", text)) return "config.json absent de la carte SD";
+  if (!storage::read("/config.json", text)) return "config.json absent de la carte SD";
   JsonDocument doc;
   if (deserializeJson(doc, text) != DeserializationError::Ok) return "config.json est mal formé";
   out.ssid = doc["wifi_ssid"] | "";

@@ -14,9 +14,10 @@
 #include "feeds_test.h"
 #include "fixtures.h"
 #include "hal/hal.h"
+#include "sim.h"
 #include "sim_mem.h"
 
-static long liveBlocks = 0;
+long liveBlocks = 0;
 void *sim_malloc(size_t size) {
   void *p = malloc(size);
   liveBlocks += p != nullptr;
@@ -39,8 +40,10 @@ void operator delete(void *ptr, size_t) noexcept { sim_free(ptr); }
 
 static constexpr int kW = 540, kH = 960;
 static uint8_t screen[kW * kH];
-static int refreshes = 0, fullRequests = 0;
-static bool touching = false, homeFlag = false;
+int refreshes = 0;
+static int fullRequests = 0;
+static bool touching = false;
+bool homeFlag = false;
 static lv_point_t touchAt;
 static int light = 0;
 static hal::BusTest bus;
@@ -110,20 +113,20 @@ static void flush(lv_disp_drv_t *drv, const lv_area_t *a, lv_color_t *px) {
   lv_disp_flush_ready(drv);
 }
 
-static void run(int ms) {
+void run(int ms) {
   for (int t = 0; t < ms; t += 5) {
     lv_tick_inc(5);
     app_manager::update();
   }
 }
-static void tap(int x, int y) {
+void tap(int x, int y) {
   touchAt = {static_cast<lv_coord_t>(x), static_cast<lv_coord_t>(y)};
   touching = true;
   run(100);
   touching = false;
   run(200);
 }
-static void save(const char *name) {
+void save(const char *name) {
   char path[64];
   snprintf(path, sizeof path, "sim/out/%s.pgm", name);
   FILE *f = fopen(path, "wb");
@@ -140,11 +143,11 @@ static bool findText(lv_obj_t *o, const char *text) {
   return false;
 }
 static int failures = 0;
-static void check(bool ok, const char *what) {
+void check(bool ok, const char *what) {
   printf("%s  %s\n", ok ? "ok   " : "ÉCHEC", what);
   failures += !ok;
 }
-static bool shows(const char *text) { return findText(lv_scr_act(), text); }
+bool shows(const char *text) { return findText(lv_scr_act(), text); }
 
 int main() {
   mkdir("sim/out", 0755);
@@ -252,5 +255,7 @@ int main() {
   for (int i = 0; i < 200; i++) cycle();
   check(shows("Liseuse"), "le bouton home ramène à l'accueil");
   check(liveBlocks == before200, "aucun bloc mémoire perdu après 200 ouvertures/fermetures");
+  testReader();
+  testMesh();
   return failures ? 1 : 0;
 }

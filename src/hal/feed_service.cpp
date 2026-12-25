@@ -2,7 +2,6 @@
 
 #include <Arduino.h>
 #include <HTTPClient.h>
-#include <SD.h>
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
 
@@ -11,7 +10,8 @@
 #include "feeds/parse.h"
 #include "hal/config.h"
 #include "hal/hal.h"
-#include "hal/spi_bus.h"
+#include "hal/power.h"
+#include "hal/storage.h"
 
 // Catalogue « Known Exploited Vulnerabilities » de la CISA, tel que servi par CIRCL.
 #define CISA_CATALOG "405284c2-e461-4670-8979-7fd2c9755a60"
@@ -20,9 +20,7 @@ extern const uint8_t caBundle[] asm("_binary_data_ca_bundle_bin_start");
 
 namespace feeds {
 
-static constexpr char kCacheDir[] = "/cache";
 static constexpr char kCachePath[] = "/cache/dashboard.json";
-static constexpr char kCacheTmp[] = "/cache/dashboard.tmp";
 static constexpr char kTimezone[] = "CET-1CEST,M3.5.0,M10.5.0/3";
 static constexpr uint32_t kSyncPeriodMs = 3 * 3600 * 1000;
 static constexpr uint32_t kRetryPeriodMs = 15 * 60 * 1000;
@@ -113,21 +111,6 @@ class StringBody : public ByteSource {
   const std::string &s_;
   size_t pos_ = 0;
 };
-
-// --- Carte SD ---------------------------------------------------------------
-
-// Écrit à côté puis renomme : une coupure ne détruit pas le cache précédent.
-static void writeCache(const std::string &json) {
-  spi_bus::Lock lock;
-  SD.mkdir(kCacheDir);
-  File f = SD.open(kCacheTmp, FILE_WRITE);
-  if (!f) return;
-  const bool ok = f.write(reinterpret_cast<const uint8_t *>(json.data()), json.size()) == json.size();
-  f.close();
-  if (!ok) return;
-  SD.remove(kCachePath);
-  SD.rename(kCacheTmp, kCachePath);
-}
 
 // --- Réseau -----------------------------------------------------------------
 
@@ -241,13 +224,14 @@ static std::string runSync(Dashboard &d) {
 
   if (failed == 5) return "Aucune source joignable";
   d.syncedAt = now;
-  writeCache(serialize(d));
+  storage::write(kCachePath, serialize(d));
   return "";
 }
 
 static void syncTask(void *) {
   {
     // Bloc à part : vTaskDelete() ne détruirait pas ces objets.
+    const power::Hold awake;
     Dashboard data = snapshot().data;
     const std::string error = runSync(data);
     WiFi.disconnect(true);
@@ -266,13 +250,10 @@ static void syncTask(void *) {
 
 void begin() {
   mutex = xSemaphoreCreateMutex();
-  // Le fichier temporaire est le seul qui reste après une coupure juste avant le renommage.
-  for (const char *path : {kCachePath, kCacheTmp}) {
-    std::string json;
-    if (!hal::readFile(path, json)) continue;
-    StringBody body(json);
-    if (deserialize(body, shared.data)) return;
-  }
+  std::string json;
+  if (!storage::read(kCachePath, json)) return;
+  StringBody body(json);
+  deserialize(body, shared.data);
 }
 
 void sync() {

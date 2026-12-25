@@ -84,8 +84,15 @@ lv_obj_t *buildFrame(lv_obj_t *screen, const char *title, bool backButton) {
   return content;
 }
 
+lv_obj_t *buildFullScreen(lv_obj_t *screen) {
+  batteryLabel = nullptr;
+  lv_obj_t *content = box(screen);
+  lv_obj_set_size(content, lv_pct(100), lv_pct(100));
+  return content;
+}
+
 void updateFrame() {
-  if (lv_tick_elaps(batteryAt) >= kBatteryPeriodMs) refreshBattery();
+  if (batteryLabel && lv_tick_elaps(batteryAt) >= kBatteryPeriodMs) refreshBattery();
 }
 
 }  // namespace ui

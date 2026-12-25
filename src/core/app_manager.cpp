@@ -23,7 +23,8 @@ static void apply() {
   hal::requestQualityRefresh();
   activeInfo = info;
   active = info->create();
-  active->onInit(ui::buildFrame(lv_scr_act(), info->title, info != &apps::launcher));
+  active->onInit(info->fullScreen ? ui::buildFullScreen(lv_scr_act())
+                                  : ui::buildFrame(lv_scr_act(), info->title, info != &apps::launcher));
 }
 
 void begin() {
@@ -44,5 +45,7 @@ void open(const AppInfo &app) {
 }
 
 void goHome() { open(apps::launcher); }
+
+bool busy() { return next || active->busy(); }
 
 }  // namespace app_manager

@@ -15,7 +15,4 @@ struct Config {
 // Renvoie nullptr, ou la raison pour laquelle le Wi-Fi n'est pas configuré.
 const char *readConfig(Config &out);
 
-// Lit un fichier entier de la SD (64 Ko au plus).
-bool readFile(const char *path, std::string &out);
-
 }  // namespace hal
