@@ -69,8 +69,6 @@ Battery battery() {
 static bool chargerBegin() {
   if (!charger.init(Wire, PIN_I2C_SDA, PIN_I2C_SCL, BQ25896_SLAVE_ADDRESS)) return false;
   // Au reset, le BQ25896 charge à 2 A : trop pour une cellule de 1500 mAh.
-  // Sans limite d'entrée, il tirerait jusqu'à 3,25 A sur l'USB.
-  charger.setInputCurrentLimit(1000);
   charger.setChargeTargetVoltage(4208);
   charger.setPrechargeCurr(64);
   charger.setChargerConstantCurr(1024);
@@ -210,7 +208,7 @@ void setBacklight(int level) {
 void requestQualityRefresh() { display::requestQuality(); }
 void requestCleanRefresh() { display::requestClean(); }
 
-// --- Bouton de façade -----------------------------------------------------
+// --- Bouton latéral (S3) --------------------------------------------------
 
 static bool shortPress = false, longPress = false;
 

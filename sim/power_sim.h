@@ -7,7 +7,7 @@
 struct PowerSim {
   bool usb = false;
   bool meshListening = false;
-  bool homeHeld = false;        // appui long sur le bouton de façade
+  bool homeHeld = false;        // appui long sur le bouton latéral
   const char *mustTurnOff = nullptr;
   const char *capture = nullptr;  // enregistre l'écran sous ce nom au moment de la coupure
   int offCalls = 0;

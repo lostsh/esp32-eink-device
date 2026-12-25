@@ -127,6 +127,14 @@ bool usbPresent() {
   return HWCDC::isPlugged() || vbusPresent();
 }
 
+// 1 A au plus sur l'USB (REG00, bits 5-0). Le BQ25896 revient à 3,25 A à chaque branchement,
+// d'où une vérification régulière.
+static void limitInput() {
+  static constexpr uint8_t kLimit = (1000 - 100) / 50;
+  uint8_t value;
+  if (chargerRead(0x00, &value) && (value & 0x3F) != kLimit) chargerWrite(0x00, (value & 0xC0) | kLimit);
+}
+
 // Coupe le transistor de la batterie (REG09, BATFET_DIS sans délai). Sans USB, la carte
 // s'arrête ici ; seuls le bouton PWR et le branchement de l'USB la rallument.
 static void cutBattery() {
@@ -263,6 +271,7 @@ void idle(bool busy) {
     const spi_bus::TryLock bus;
     usbSeen = usbPresent();
     usbCheckedAt = millis();
+    if (usbSeen) limitInput();
     if (bus && !usbSeen) {
       reportDue = true;
       lightSleep(ms);
@@ -324,6 +333,7 @@ void off() {
   SD.end();
   ledc_stop(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, 0);
 
+  delay(500);  // la dalle finit de décharger ses tensions
   if (!vbusPresent()) cutBattery();
   // Encore alimentée : USB branché, ou coupure refusée.
   touch::sleep();
@@ -400,6 +410,7 @@ void begin() {
   // La dalle est pilotée ligne à ligne par le processeur : pleine vitesse pendant le rendu.
   if (lv_disp_t *disp = lv_disp_get_default())
     disp->driver->render_start_cb = [](lv_disp_drv_t *) { setCpuFrequencyMhz(240); };
+  limitInput();
   gps::sleepAsync();
 }
 

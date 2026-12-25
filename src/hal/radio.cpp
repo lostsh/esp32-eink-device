@@ -132,6 +132,8 @@ bool begin() {
     return false;
   }
   chip.setDio2AsRfSwitch(true);
+  // RadioLib bride l'ampli à 60 mA ; il en demande environ 120 à 22 dBm.
+  if (chip.setCurrentLimit(140) != RADIOLIB_ERR_NONE) log_e("SX1262 : limite de courant refusée");
   chip.setRxBoostedGainMode(true);
   chip.setPacketReceivedAction(onInterrupt);  // sert aussi à la fin d'une émission
   listen();

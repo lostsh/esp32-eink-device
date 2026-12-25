@@ -38,8 +38,9 @@ Options :
 
 ## Éteindre et rallumer
 
-Réglages > Éteindre, ou appui long sur le bouton de façade. Pour rallumer : maintenir PWR deux secondes
-ou brancher l'USB. Éteinte avec l'USB branché, la carte se rallume par BOOT ou RST.
+Réglages > Éteindre, ou appui long sur le bouton latéral (à gauche, en bas). Pour rallumer : maintenir PWR deux secondes
+ou brancher l'USB. Éteinte avec l'USB branché, la carte se rallume par BOOT ou RST,
+et par PWR seulement dix minutes après avoir été débranchée.
 
 Image affichée une fois éteinte : `/extinction.bmp` sur la carte SD (540x960, 24 bits, non compressé),
 sinon celle choisie dans Réglages > Image d'arrêt. Pour en changer une dans le firmware :
