@@ -41,9 +41,12 @@ bool autoOffPaused();  // la radio mesh écoute : l'appareil doit rester joignab
 // Non nul quand la carte doit s'éteindre d'elle-même : texte à afficher, éventuellement vide.
 const char *shouldTurnOff();
 
-// Image d'extinction : palette de 16 couleurs puis 540x960 demi-octets.
+// Images d'extinction intégrées (scripts/gen_off_image.py) : palette de 16 gris puis 540x960 demi-octets.
+constexpr int kOffImages = 4;
 constexpr size_t kOffImageSize = 64 + 540 / 2 * 960;
-const uint8_t *offImage();
+const uint8_t *offImage(int index);
+int offImageChoice();
+void setOffImageChoice(int index);
 
 // Attend la fin des écritures et de la radio, puis coupe l'alimentation. Ne revient pas.
 void off();

@@ -33,17 +33,22 @@ const char *shouldTurnOff() {
   powerSim.mustTurnOff = nullptr;
   return note;
 }
-const uint8_t *offImage() {
-  static uint8_t image[kOffImageSize];
-  static bool loaded = false;
-  if (!loaded) {
-    if (FILE *f = fopen("data/power_off.bin", "rb")) {
-      loaded = fread(image, 1, sizeof image, f) == sizeof image;
+const uint8_t *offImage(int index) {
+  static uint8_t images[kOffImages][kOffImageSize];
+  static bool loaded[kOffImages];
+  if (!loaded[index]) {
+    char path[32];
+    snprintf(path, sizeof path, "data/off_%d.bin", index);
+    if (FILE *f = fopen(path, "rb")) {
+      loaded[index] = fread(images[index], 1, kOffImageSize, f) == kOffImageSize;
       fclose(f);
     }
   }
-  return image;
+  return images[index];
 }
+static int offChoice = 0;
+int offImageChoice() { return offChoice; }
+void setOffImageChoice(int index) { offChoice = index; }
 void off() {
   powerSim.offCalls++;
   powerSim.refreshesAtOff = refreshes;

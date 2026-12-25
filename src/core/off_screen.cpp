@@ -26,7 +26,7 @@ static uint8_t *loadCustom() {
 
   auto *out = static_cast<uint8_t *>(malloc(power::kOffImageSize));
   if (!out) return nullptr;
-  memcpy(out, power::offImage(), kPalette);  // 16 gris, du noir au blanc
+  memcpy(out, power::offImage(0), kPalette);  // 16 gris, du noir au blanc
   uint8_t line[kWidth * 3];                  // 1620 octets : déjà un multiple de 4, donc sans remplissage
   for (int i = 0; i < kHeight; i++) {
     if (file->read(line, sizeof line) != sizeof line) {
@@ -53,7 +53,7 @@ void showOffScreen(const char *note) {
   image.header.w = kWidth;
   image.header.h = kHeight;
   image.data_size = power::kOffImageSize;
-  image.data = custom ? custom : power::offImage();
+  image.data = custom ? custom : power::offImage(power::offImageChoice());
 
   lv_obj_t *screen = lv_scr_act();
   lv_obj_clean(screen);

@@ -43,7 +43,7 @@ static bool matches(const std::vector<uint8_t> &px, int (*level)(int x, int y), 
 }
 
 static int builtin(int x, int y) {
-  const uint8_t b = power::offImage()[64 + y * 270 + x / 2];
+  const uint8_t b = power::offImage(power::offImageChoice())[64 + y * 270 + x / 2];
   return x & 1 ? b & 15 : b >> 4;
 }
 static int gradient(int x, int y) { return (x / 34 + y / 60) % 16; }
@@ -84,22 +84,22 @@ void testPower() {
   int before = refreshes;
   run(20000);
   check(refreshes == before && shows("14:05"), "une minute qui passe ne redessine rien");
-  tap(400, 720);
+  tap(400, 634);
   check(refreshes == before + 1 && shows("14:06") && shows("Veille auto : non"), "l'heure suit le rafraîchissement d'un appui");
-  tap(400, 720);
+  tap(400, 634);
   check(shows("Veille auto : oui"), "la veille se réactive");
   const char *const kSteps[] = {"2 h", "8 h", "24 h", "jamais"};
   bool steps = true;
   for (const char *text : kSteps) {
-    tap(140, 810);
+    tap(140, 722);
     steps &= shows((std::string("Arrêt auto : ") + text).c_str());
   }
   check(steps, "l'arrêt automatique parcourt ses valeurs");
   powerSim.meshListening = true;
-  tap(140, 810);
+  tap(140, 722);
   check(shows("Arrêt auto : 2 h") && shows("en pause (radio)"), "radio mesh à l'écoute : l'arrêt automatique est annoncé en pause");
   save("power-1-reglages-radio");
-  for (int i = 0; i < 3; i++) tap(140, 810);
+  for (int i = 0; i < 3; i++) tap(140, 722);
   powerSim.meshListening = false;
   homeFlag = true;
   run(200);
@@ -116,7 +116,7 @@ void testPower() {
   tap(400, 700);
 
   // --- Confirmation ---
-  tap(400, 890);
+  tap(270, 898);
   check(shows("Éteindre l'appareil") && shows("PWR") && powerSim.offCalls == 0, "« Éteindre » demande une confirmation");
   save("power-2-confirmation");
   homeFlag = true;
@@ -134,6 +134,22 @@ void testPower() {
   check(refreshesAtExit < powerSim.refreshesAtOff, "la sauvegarde précède l'image, l'image précède la coupure");
   check(matches(captured(), builtin), "l'image intégrée couvre tout l'écran");
   run(200);
+
+  tap(400, 700);
+  tap(400, 810);
+  check(shows("Image d'arrêt") && shows("Affichée quand"), "l'écran de choix de l'image s'ouvre");
+  save("power-8-choix");
+  before = refreshes;
+  tap(400, 650);
+  check(power::offImageChoice() == 3 && refreshes == before + 1, "toucher une image la choisit, en un rafraîchissement");
+  save("power-8-choix-change");
+  for (int i = 1; i < power::kOffImages; i++) {
+    power::setOffImageChoice(i);
+    turnOff("power-9-image");
+    check(matches(captured(), builtin), "l'image choisie est celle qui s'affiche");
+    run(200);
+  }
+  power::setOffImageChoice(0);
 
   storage::write("/extinction.bmp", bmp(960));
   turnOff("power-5-bmp");
@@ -166,7 +182,11 @@ void testPower() {
 
   const auto cycle = [] {
     tap(400, 700);
-    tap(400, 890);
+    tap(400, 810);
+    homeFlag = true;
+    run(100);
+    tap(400, 700);
+    tap(270, 898);
     tap(270, 560);
     turnOff(nullptr);
     run(100);

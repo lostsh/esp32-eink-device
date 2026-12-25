@@ -42,7 +42,9 @@ Réglages > Éteindre, ou appui long sur le bouton de façade. Pour rallumer : m
 ou brancher l'USB. Éteinte avec l'USB branché, la carte se rallume par BOOT ou RST.
 
 Image affichée une fois éteinte : `/extinction.bmp` sur la carte SD (540x960, 24 bits, non compressé),
-sinon celle du firmware.
+sinon celle choisie dans Réglages > Image d'arrêt. Pour en changer une dans le firmware :
+`uv run --with pillow python scripts/gen_off_image.py photo.jpg data/off_1.bin`. Ces images sont dans le
+binaire : les retirer avant de le partager, si elles sont personnelles.
 
 ## Lire
 

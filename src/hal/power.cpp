@@ -37,7 +37,10 @@ static bool meshListening() { return false; }
 static void meshFlush() {}
 #endif
 
-extern const uint8_t offImageStart[] asm("_binary_data_power_off_bin_start");
+extern const uint8_t offImage0[] asm("_binary_data_off_0_bin_start");
+extern const uint8_t offImage1[] asm("_binary_data_off_1_bin_start");
+extern const uint8_t offImage2[] asm("_binary_data_off_2_bin_start");
+extern const uint8_t offImage3[] asm("_binary_data_off_3_bin_start");
 
 namespace power {
 
@@ -60,6 +63,7 @@ static Preferences prefs;
 static bool sleepWanted = true;
 static bool sleepCrashed = false;
 static int offHours = 0;
+static int offChoice = 0;
 static bool usbSeen = true;
 static uint32_t usbCheckedAt = 0;
 static uint32_t awakeUntil = kBootGraceMs;
@@ -291,7 +295,10 @@ const char *shouldTurnOff() {
 
 bool autoOffPaused() { return meshListening(); }
 
-const uint8_t *offImage() { return offImageStart; }
+const uint8_t *offImage(int index) {
+  static const uint8_t *const kImages[kOffImages] = {offImage0, offImage1, offImage2, offImage3};
+  return kImages[index];
+}
 
 [[noreturn]] static void deepSleep() {
   // Réveil par BOOT (broche tirée à 3,3 V par R79). Le minuteur vérifie si l'USB a été retiré.
@@ -350,6 +357,12 @@ void setAutoSleep(bool on) {
   prefs.putBool("sleep", on);
 }
 
+int offImageChoice() { return offChoice; }
+void setOffImageChoice(int index) {
+  offChoice = index;
+  prefs.putUChar("off_image", index);
+}
+
 int autoOffHours() { return offHours; }
 void setAutoOffHours(int hours) {
   offHours = hours;
@@ -370,6 +383,7 @@ void begin() {
   prefs.begin("power");
   sleepWanted = prefs.getBool("sleep", true);
   offHours = prefs.getUChar("off_hours", 0);
+  offChoice = constrain(prefs.getUChar("off_image", 0), 0, kOffImages - 1);
 
   const esp_reset_reason_t reason = esp_reset_reason();
   const bool crash = reason == ESP_RST_PANIC || reason == ESP_RST_INT_WDT || reason == ESP_RST_TASK_WDT ||

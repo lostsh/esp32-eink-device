@@ -37,7 +37,7 @@ class Settings : public App {
     lv_obj_set_flex_grow(spacer, 1);
 
     lv_obj_t *grid = ui::box(root);
-    lv_obj_set_size(grid, lv_pct(100), 3 * 76 + 2 * 12);
+    lv_obj_set_size(grid, lv_pct(100), 4 * 76 + 3 * 12);
     lv_obj_set_flex_flow(grid, LV_FLEX_FLOW_ROW_WRAP);
     lv_obj_set_style_pad_row(grid, 12, 0);
     lv_obj_set_style_pad_column(grid, 12, 0);
@@ -46,7 +46,10 @@ class Settings : public App {
     autoOff_ = button(grid, onAutoOff);
     set(button(grid, onClean), "Nettoyer l'écran");
     set(button(grid, [](lv_event_t *) { hal::startBusTest(); }), "Tester SD + LoRa");
-    set(button(grid, [](lv_event_t *) { app_manager::open(powerOff); }), "Éteindre…");
+    set(button(grid, [](lv_event_t *) { app_manager::open(offImage); }), "Image d'arrêt…");
+    lv_obj_t *off = button(grid, [](lv_event_t *) { app_manager::open(powerOff); });
+    set(off, "Éteindre…");
+    lv_obj_set_width(lv_obj_get_parent(off), lv_pct(100));
     showChoices();
     refresh();
   }
