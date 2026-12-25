@@ -86,6 +86,14 @@ void save() {
   else log_i("RTC mise à l'heure");
 }
 
+bool set(tm local) {
+  local.tm_isdst = -1;  // déduit de la date
+  const time_t t = mktime(&local);
+  if (t == static_cast<time_t>(-1) || !setSystem(t)) return false;
+  save();
+  return true;
+}
+
 void resync() {
   time_t t;
   if (!reliable || !readChip(&t)) return;

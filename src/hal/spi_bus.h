@@ -11,6 +11,12 @@ namespace spi_bus {
 
 void begin();
 
+// Radio et GPS ont leur propre régulateur, commandé ensemble. Radio non voulue : on le coupe hors des
+// accès SD. Pendant un accès il est rallumé, sinon la radio éteinte serait alimentée par les fils du bus.
+void disableRadio();  // une fois, au démarrage
+void idle();          // coupe si le bus ne sert plus ; depuis loop() seulement
+void cutRail();       // coupe tout de suite, verrou tenu
+
 class Lock {
  public:
   Lock();

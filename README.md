@@ -36,6 +36,8 @@ Options :
 - `"vcom_mv": 1560` : tension VCOM propre à la dalle, visible dans les réglages du firmware d'usine.
 - `"contact": "…"` : site ou adresse transmis aux services interrogés. CIRCL le demande aux clients automatiques.
 
+L'heure vient du Wi-Fi à chaque mise à jour du dashboard, ou de Réglages > Régler l'heure. Une puce la conserve carte éteinte.
+
 ## Éteindre et rallumer
 
 Réglages > Éteindre, ou appui long sur le bouton latéral (à gauche, en bas). Pour rallumer : maintenir PWR deux secondes
@@ -47,11 +49,22 @@ sinon celle choisie dans Réglages > Image d'arrêt. Pour en changer une dans le
 `uv run --with pillow python scripts/gen_off_image.py photo.jpg data/off_1.bin`. Ces images sont dans le
 binaire : les retirer avant de le partager, si elles sont personnelles.
 
+## Autonomie
+
+Le GPS L76K, inutilisé, ne sait pas dormir et partage l'alimentation de la radio. Sans besoin de MeshCore :
+Réglages > Radio, pour couper les deux. Ils se rallument brièvement pendant les accès à la carte SD.
+
 ## Lire
 
 Copier des `.epub` (sans DRM) ou des `.txt` dans un dossier `livres` de la carte SD, ou à sa racine.
 Toucher à droite : page suivante ; à gauche : page précédente ; au centre : menu.
 La position et la taille du texte sont gardées par livre dans `/cache/liseuse.txt`. Les images ne sont pas affichées.
+
+## MeshCore
+
+Émission interdite tant qu'elle n'est pas acceptée dans l'app : visser l'antenne 868 MHz avant. Préréglage « EU/UK (Narrow) »,
+10 % de temps d'émission par heure au plus. L'identité est dans la mémoire interne, donc aussi dans `flash/backups/` :
+ne pas partager ces fichiers.
 
 ## Organisation
 

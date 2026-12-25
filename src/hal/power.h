@@ -50,6 +50,8 @@ void setOffImageChoice(int index);
 
 // Attend la fin des écritures et de la radio, puis coupe l'alimentation. Ne revient pas.
 void off();
+// Mêmes précautions, puis redémarre.
+void restart();
 
 // --- Appelés par main.cpp et hal.cpp seulement ---
 // Tout début de setup() : carte éteinte par veille profonde, réveillée pour voir si l'USB est parti.

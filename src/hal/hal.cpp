@@ -172,6 +172,13 @@ BusTest busTest() {
 
 RadioStats radioStats() { return radio::stats(); }
 
+static bool wantRadio = true;
+bool radioWanted() { return wantRadio; }
+void setRadio(bool on) {
+  prefs.putBool("radio", on);
+  power::restart();
+}
+
 static void applyBacklight() {
   static constexpr uint8_t kDuty[] = {0, 50, 100, 230};
   ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, kDuty[backlightLevel]);
@@ -257,6 +264,7 @@ void begin() {
   prefs.begin("core");
   backlightLevel = constrain(prefs.getUChar("backlight", 0), 0, 3);
   backlightBegin();
+  wantRadio = prefs.getBool("radio", true);
 
   spi_bus::begin();
   Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL);
@@ -277,7 +285,8 @@ void begin() {
   i2c_set_timeout(I2C_NUM_0, 22);  // 2^22 cycles à 40 MHz : 105 ms, le maximum du circuit
   st.touch = touch::begin();
   delay(20);
-  st.radio = radio::begin();
+  if (wantRadio) st.radio = radio::begin();
+  else spi_bus::disableRadio();
   st.sd = sdBegin();
   if (st.sd && st.display) {
     Config config;

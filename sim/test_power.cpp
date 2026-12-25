@@ -6,6 +6,7 @@
 
 #include "apps/apps.h"
 #include "core/app_manager.h"
+#include "hal/hal.h"
 #include "hal/storage.h"
 #include "power_sim.h"
 #include "sim.h"
@@ -101,6 +102,40 @@ void testPower() {
   save("power-1-reglages-radio");
   for (int i = 0; i < 3; i++) tap(140, 722);
   powerSim.meshListening = false;
+  tap(140, 810);
+  save("power-11-radio");
+  check(shows("Couper la radio et le GPS ?") && hal::radioWanted(), "radio : rien ne change sans confirmation");
+  before = refreshes;
+  for (int y = 500; y < 760 && !shows("Redémarrage…"); y += 40) tap(270, y);
+  check(shows("Redémarrage…") && hal::radioWanted(), "radio : le redémarrage est annoncé d'abord");
+  run(1200);
+  check(!hal::radioWanted(), "radio : coupée après confirmation");
+  app_manager::open(apps::settings);
+  run(200);
+  check(shows("Radio : coupée…"), "radio : l'état se voit dans les réglages");
+  save("power-12-radio-coupee");
+  tap(140, 810);
+  save("power-13-radio-allumer");
+  hal::setRadio(true);
+  app_manager::open(apps::settings);
+  run(200);
+  // Réglage à la main. Lignes de 100 px à partir de 108 ; « - » vers x = 256, « + » vers x = 466.
+  const tm kept = powerSim.clock;
+  powerSim.clockValid = false;
+  tap(140, 898);
+  check(shows("Régler") == false && shows("2026") && shows("Enregistrer"), "réglage de l'heure : date de départ sans heure connue");
+  tap(256, 150);
+  check(shows("31"), "réglage de l'heure : la veille du 1er janvier est le 31");
+  before = refreshes;
+  tap(466, 250);
+  check(shows("28") && refreshes == before + 1, "réglage de l'heure : le 31 devient le 28 en février, en un rafraîchissement");
+  tap(466, 550, 700);
+  tap(256, 550);
+  tap(256, 450);
+  save("power-10-heure");
+  tap(270, 786);
+  check(shows("28/02/2026") && powerSim.clock.tm_hour == 11 && powerSim.clock.tm_min == 9, "réglage de l'heure : enregistré, retour aux réglages");
+  powerSim.clock = kept;
   homeFlag = true;
   run(200);
   before = refreshes;
@@ -116,7 +151,7 @@ void testPower() {
   tap(400, 700);
 
   // --- Confirmation ---
-  tap(270, 898);
+  tap(400, 898);
   check(shows("Éteindre l'appareil") && shows("PWR") && powerSim.offCalls == 0, "« Éteindre » demande une confirmation");
   save("power-2-confirmation");
   homeFlag = true;
@@ -186,7 +221,7 @@ void testPower() {
     homeFlag = true;
     run(100);
     tap(400, 700);
-    tap(270, 898);
+    tap(400, 898);
     tap(270, 560);
     turnOff(nullptr);
     run(100);

@@ -48,18 +48,22 @@ bool homeFlag = false;
 static lv_point_t touchAt;
 static int light = 0;
 static hal::BusTest bus;
+static bool radioOn = true;
 
 namespace hal {
 void begin() {}
 const Status &status() {
   static Status s;
-  s.expander = s.display = s.rtc = s.gauge = s.charger = s.sd = s.radio = true;
+  s.expander = s.display = s.rtc = s.gauge = s.charger = s.sd = true;
+  s.radio = radioOn;
   s.touch = "GT911";
   s.sdSizeMb = 30436;
   return s;
 }
 Battery battery() { return {true, 82, 4015, 512}; }
 RadioStats radioStats() { return {37, 1, -96.5f, 7.f}; }
+bool radioWanted() { return radioOn; }
+void setRadio(bool on) { radioOn = on; }
 bool startBusTest() { bus = {BusTest::Running}; return true; }
 BusTest busTest() { return bus; }
 int backlight() { return light; }
@@ -187,7 +191,7 @@ int main() {
   tap(140, 634);
   check(light == 1 && shows("faible"), "le bouton éclairage change le niveau");
   check(refreshes == before + 1, "un appui = un seul rafraîchissement");
-  tap(140, 810);
+  tap(270, 534);
   check(shows("en cours"), "le test SPI démarre");
   bus = {hal::BusTest::Passed, 0, 1840, 0, 1312};
   run(100);

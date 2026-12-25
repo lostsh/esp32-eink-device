@@ -46,6 +46,9 @@ const Status &status();
 
 Battery battery();
 RadioStats radioStats();
+// Radio et GPS partagent leur alimentation. Le changement est enregistré, puis l'appareil redémarre.
+bool radioWanted();
+void setRadio(bool on);
 
 // Écrit puis relit un fichier sur la SD pendant que la radio est sollicitée sans arrêt.
 bool startBusTest();

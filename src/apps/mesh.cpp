@@ -187,7 +187,7 @@ class Mesh : public App {
   std::string notice() const {
     if (!notice_.empty()) return notice_;
     if (view_ != View::List) return "";
-    if (!status_.radio) return "Radio absente";
+    if (!status_.radio) return hal::radioWanted() ? "Radio absente" : "Radio coupée dans Réglages";
     if (status_.consent != Consent::Granted) return "À l'écoute, émission désactivée";
     if (status_.airtimeMs + messaging::airtimeMs(255) > status_.airtimeLimitMs) return "À l'écoute, temps d'émission épuisé";
     return "À l'écoute, émission activée";
@@ -417,7 +417,7 @@ class Mesh : public App {
                      "%d contact%s\n",
                      static_cast<unsigned>((status_.airtimeMs + 999) / 1000), static_cast<unsigned>(status_.airtimeLimitMs / 1000),
                      status_.key, status_.contacts, status_.contacts > 1 ? "s" : "");
-    if (!status_.radio) snprintf(info + n, sizeof info - n, "Radio absente");
+    if (!status_.radio) snprintf(info + n, sizeof info - n, hal::radioWanted() ? "Radio absente" : "Radio coupée dans Réglages");
     else if (radio.packets) snprintf(info + n, sizeof info - n, "Radio : %u paquets reçus, dernier à %.0f dBm", static_cast<unsigned>(radio.packets), radio.rssi);
     else snprintf(info + n, sizeof info - n, "Radio : à l'écoute, rien reçu pour l'instant");
     lv_obj_t *l = ui::label(root_, &font_ui_22, info);

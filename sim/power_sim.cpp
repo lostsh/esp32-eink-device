@@ -69,4 +69,8 @@ bool now(tm *local) {
   *local = powerSim.clock;
   return powerSim.clockValid;
 }
+bool set(tm local) {
+  powerSim.clock = local;
+  return powerSim.clockValid = true;
+}
 }  // namespace rtc

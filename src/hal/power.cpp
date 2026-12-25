@@ -13,10 +13,6 @@
 #include <lvgl.h>
 #include <soc/gpio_struct.h>
 
-extern "C" {
-#include <board/pca9555.h>
-}
-
 #include "gps.h"
 #include "hal.h"
 #include "pins.h"
@@ -250,7 +246,6 @@ static void housekeeping() {
   if (holds == 0 && millis() - resyncAt >= kHourMs) {  // jamais pendant une synchro, qui écrit la RTC
     resyncAt = millis();
     rtc::resync();
-    gps::keepAsleep();
   }
   if (reportDue && (usbSeen || millis() - reportAt >= kReportMs)) {
     reportAt = millis();
@@ -263,6 +258,7 @@ void idle(bool busy) {
   // Une échéance passée suit le présent : au-delà de 25 jours, elle paraîtrait à venir.
   if (static_cast<int32_t>(awakeUntil - millis()) <= 0) awakeUntil = millis();
   housekeeping();
+  spi_bus::idle();
   if (lv_disp_get_inactive_time(nullptr) < kIdleMs) lastActivity = millis();
 
   const uint32_t ms = sleepBudget(busy);
@@ -323,26 +319,35 @@ const uint8_t *offImage(int index) {
   for (;;) {}
 }
 
-void off() {
+// Attend les écritures et la radio, puis bloque tout nouvel accès au bus.
+static void settle() {
   meshFlush();
   const uint32_t start = millis();
   while ((holds > 0 || meshIdleMs() == 0) && millis() - start < kOffWaitMs) delay(20);
   meshFlush();  // les accusés arrivés pendant l'attente ; avant le verrou SPI, que la tâche mesh peut attendre
-  log_i("extinction, %d tâche(s) encore active(s)", holds.load());
+  log_i("arrêt, %d tâche(s) encore active(s)", holds.load());
   report();
   // Jamais relâché : plus aucune tâche ne peut commencer une écriture.
   static spi_bus::Lock *forever = new spi_bus::Lock;
   (void)forever;
   SD.end();
+}
+
+void restart() {
+  settle();
+  ESP.restart();
+}
+
+void off() {
+  settle();
   ledc_stop(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, 0);
 
   delay(500);  // la dalle finit de décharger ses tensions
   if (!vbusPresent()) cutBattery();
   // Encore alimentée : USB branché, ou coupure refusée.
   touch::sleep();
-  digitalWrite(PIN_LORA_RST, LOW);
+  spi_bus::cutRail();
   gpio_hold_en(static_cast<gpio_num_t>(PIN_LORA_RST));
-  pca9555_set_value(I2C_NUM_0, 0x00, 0);  // alimentation LoRa et GPS
   while (digitalRead(PIN_BOOT) == LOW) delay(10);  // sinon réveil immédiat
   deepSleep();
 }
@@ -414,7 +419,7 @@ void begin() {
   if (lv_disp_t *disp = lv_disp_get_default())
     disp->driver->render_start_cb = [](lv_disp_drv_t *) { setCpuFrequencyMhz(240); };
   limitInput();
-  gps::sleepAsync();
+  if (hal::radioWanted()) gps::sleepAsync();
 }
 
 }  // namespace power

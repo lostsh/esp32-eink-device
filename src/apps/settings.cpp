@@ -23,14 +23,17 @@ class Settings : public App {
     sleep_ = row(root, "Veille");
     wakes_ = row(root, "Réveils");
     radio_ = row(root, "LoRa 869,618 MHz");
-    set(radio_, "%s", s.radio ? "écoute" : "absent");
+    set(radio_, "%s", s.radio ? "écoute" : hal::radioWanted() ? "absent" : "coupée");
     lv_obj_t *sd = row(root, "Carte SD");
     if (s.sd) set(sd, "%u Mo", static_cast<unsigned>(s.sdSizeMb));
     else set(sd, "absente");
     set(row(root, "Tactile, chargeur"), "%s, %s", s.touch ? s.touch : "absent", s.charger ? "OK" : "absent");
     memory_ = row(root, "Mémoire libre");
     test_ = row(root, "Test bus SPI");
-    set(test_, "%s", s.sd && s.radio ? "–" : "SD et LoRa requis");
+    set(test_, "%s", s.sd && s.radio ? "toucher pour lancer" : "SD et LoRa requis");
+    lv_obj_t *test = lv_obj_get_parent(test_);
+    lv_obj_add_flag(test, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(test, [](lv_event_t *) { hal::startBusTest(); }, LV_EVENT_CLICKED, nullptr);
 
     lv_obj_t *spacer = ui::box(root);
     lv_obj_set_width(spacer, 1);
@@ -45,11 +48,11 @@ class Settings : public App {
     autoSleep_ = button(grid, onAutoSleep);
     autoOff_ = button(grid, onAutoOff);
     set(button(grid, onClean), "Nettoyer l'écran");
-    set(button(grid, [](lv_event_t *) { hal::startBusTest(); }), "Tester SD + LoRa");
+    set(button(grid, [](lv_event_t *) { app_manager::open(radioPower); }), "Radio : %s…",
+        hal::radioWanted() ? "allumée" : "coupée");
     set(button(grid, [](lv_event_t *) { app_manager::open(offImage); }), "Image d'arrêt…");
-    lv_obj_t *off = button(grid, [](lv_event_t *) { app_manager::open(powerOff); });
-    set(off, "Éteindre…");
-    lv_obj_set_width(lv_obj_get_parent(off), lv_pct(100));
+    set(button(grid, [](lv_event_t *) { app_manager::open(clockSetup); }), "Régler l'heure…");
+    set(button(grid, [](lv_event_t *) { app_manager::open(powerOff); }), "Éteindre…");
     showChoices();
     refresh();
   }

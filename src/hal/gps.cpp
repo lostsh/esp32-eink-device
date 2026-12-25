@@ -2,16 +2,12 @@
 
 #include <Arduino.h>
 
-#include <atomic>
-
 #include "pins.h"
 #include "power.h"
 
 namespace gps {
 
 static constexpr uint32_t kListenMs = 2500;  // les modules émettent une rafale par seconde
-static constexpr uint32_t kL76kSleepS = 65535;
-static std::atomic<uint32_t> renewAt{0};  // 0 : rien à renouveler
 
 // Vrai si une trame NMEA (« $GN », « $GP »…) arrive.
 static bool talking() {
@@ -38,14 +34,6 @@ static void sleepUblox() {
   Serial1.write(m, sizeof m);
 }
 
-static void sleepL76k() {
-  char body[24];
-  snprintf(body, sizeof body, "PCAS12,%u", static_cast<unsigned>(kL76kSleepS));
-  uint8_t sum = 0;
-  for (const char *p = body; *p; p++) sum ^= *p;
-  Serial1.printf("$%s*%02X\r\n", body, sum);
-}
-
 static void run(void *) {
   {
     const power::Hold awake;
@@ -53,19 +41,20 @@ static void run(void *) {
       uint32_t baud;
       const char *name;
       void (*sleep)();
-    } kModules[] = {{38400, "MIA-M10Q", sleepUblox}, {9600, "L76K", sleepL76k}};
+    } kModules[] = {{38400, "MIA-M10Q", sleepUblox}, {9600, "L76K", nullptr}};
     bool found = false;
     for (const auto &m : kModules) {
       Serial1.begin(m.baud, SERIAL_8N1, PIN_GPS_RX, PIN_GPS_TX);
       found = talking();
-      if (found) {
+      // Ni commande de veille ni broche reliée sur cette carte (PCAS12 est ignorée, vérifié).
+      if (found && !m.sleep) log_i("GPS %s : ne sait pas dormir, à couper avec la radio (Réglages)", m.name);
+      if (found && m.sleep) {
         m.sleep();
         Serial1.flush();
         delay(1500);
         while (Serial1.available()) Serial1.read();
         const bool asleep = !talking();
         log_i("GPS %s : %s", m.name, asleep ? "endormi, plus aucune trame" : "émet toujours, veille refusée");
-        if (asleep && m.sleep == sleepL76k) renewAt = millis() + kL76kSleepS * 1000 + 5000;
       }
       Serial1.end();
       if (found) break;
@@ -79,13 +68,7 @@ static void run(void *) {
 }
 
 void sleepAsync() {
-  renewAt = 0;
   xTaskCreatePinnedToCore(run, "gps", 4096, nullptr, 1, nullptr, 0);
-}
-
-void keepAsleep() {
-  const uint32_t at = renewAt;
-  if (at && static_cast<int32_t>(millis() - at) >= 0) sleepAsync();
 }
 
 }  // namespace gps
