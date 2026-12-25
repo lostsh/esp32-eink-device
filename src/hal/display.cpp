@@ -14,30 +14,30 @@ extern "C" {
 
 namespace display {
 
-// Nombre de mises à jour avant un nettoyage complet de la dalle.
+// Number of updates before a full clean of the panel.
 static constexpr int kUpdatesBeforeClean = 12;
-// Lecture : GL16 ne touche pas au blanc, donc pas d'éclat, mais laisse des traces. GC16 repasse aussi sur
-// les zones blanches et les efface en ~350 ms : un nettoyage complet (~1 s) n'est utile que rarement.
+// Reading: GL16 leaves white alone, so no flash, but it leaves ghosts. GC16 also drives the white
+// areas and clears them in ~350 ms: a full clean (~1 s) is only rarely needed.
 static constexpr int kPagesPerQuality = 6;
 static constexpr int kPagesBeforeClean = 60;
 static constexpr int kBufferLines = 120;
-static constexpr int kTemperature = 20;  // la carte n'expose pas de sonde exploitable
+static constexpr int kTemperature = 20;  // the board exposes no usable sensor
 
 static EpdiyHighlevelState hl;
-static uint8_t *white;  // image blanche, pour les nettoyages
+static uint8_t *white;  // blank image, for cleaning
 static bool cleanRequested = true;
 static bool qualityRequested = false;
 static bool pageTurn = false;
 static int updates = 0;
-static int pages = 0;  // pages tournées depuis le dernier nettoyage
-static int failures = 0;  // échecs consécutifs
+static int pages = 0;  // pages turned since the last clean
+static int failures = 0;  // consecutive failures
 static lv_area_t dirty;
 static bool hasDirty = false;
 
 static bool panelPowered() { return pca9555_read_input(I2C_NUM_0, 1) & (PCA_PIN_PC16 >> 8); }
 
-// Ramène d'abord chaque pixel au blanc par sa forme d'onde normale, puis efface. Effacer
-// directement une image laisserait une tension continue résiduelle dans les pixels noirs.
+// First brings every pixel back to white with its normal waveform, then clears. Clearing
+// an image directly would leave a residual DC bias in the black pixels.
 static EpdDrawError clean() {
   uint8_t *image = hl.front_fb;
   hl.front_fb = white;
@@ -47,7 +47,7 @@ static EpdDrawError clean() {
   return err;
 }
 
-// Redemande un dessin complet après un échec, trois fois au plus : 2, 4 puis 8 s plus tard.
+// Requests a full redraw after a failure, three times at most: 2, 4, then 8 s later.
 static void retryLater() {
   if (failures >= 3) return;
   lv_timer_t *timer = lv_timer_create([](lv_timer_t *) { lv_obj_invalidate(lv_scr_act()); }, 2000 << failures++, nullptr);
@@ -56,13 +56,13 @@ static void retryLater() {
 
 static void refresh() {
   const uint32_t start = millis();
-  const char *kind = "partiel";
+  const char *kind = "partial";
 
   epd_poweron();
   if (!panelPowered()) {
     epd_poweroff();
-    cleanRequested = true;  // l'image sera redessinée en entier au prochain passage
-    log_e("alimentation de la dalle absente, image non affichée");
+    cleanRequested = true;  // the image will be fully redrawn on the next pass
+    log_e("panel power missing, image not shown");
     retryLater();
     return;
   }
@@ -70,12 +70,12 @@ static void refresh() {
   int err = EPD_DRAW_SUCCESS;
   if (pageTurn) pages++;
   if (cleanRequested || (pageTurn ? pages >= kPagesBeforeClean : updates >= kUpdatesBeforeClean)) {
-    kind = "nettoyage";
+    kind = "clean";
     err = clean();
     err |= epd_hl_update_screen(&hl, MODE_GC16, kTemperature);
     updates = pages = 0;
   } else if (qualityRequested || (pageTurn && pages % kPagesPerQuality == 0)) {
-    kind = "complet";
+    kind = "full";
     err = epd_hl_update_screen(&hl, MODE_GC16, kTemperature);
     updates += !pageTurn;
   } else {
@@ -88,12 +88,12 @@ static void refresh() {
   qualityRequested = pageTurn = false;
   cleanRequested = err != EPD_DRAW_SUCCESS;
   if (err != EPD_DRAW_SUCCESS) {
-    log_e("rafraîchissement e-ink : erreur 0x%x", err);
+    log_e("e-ink refresh: error 0x%x", err);
     retryLater();
   } else {
     failures = 0;
   }
-  log_i("e-ink %s en %u ms", kind, millis() - start);
+  log_i("e-ink %s refresh in %u ms", kind, millis() - start);
 }
 
 static void flush(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *px) {
@@ -104,7 +104,7 @@ static void flush(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *px) {
     dirty = *area;
     hasDirty = true;
   }
-  // LVGL découpe un rendu en plusieurs morceaux : la dalle n'est pilotée qu'au dernier.
+  // LVGL splits a render into several chunks: the panel is only driven on the last one.
   if (lv_disp_flush_is_last(drv)) {
     refresh();
     hasDirty = false;

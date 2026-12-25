@@ -3,9 +3,9 @@
 
 namespace messaging {
 
-// Copie un texte reçu par radio, donc hostile : octets invalides remplacés par « ? », sauts de
-// ligne par des espaces, caractères invisibles retirés, coupe entre deux caractères.
-// `size` compte le zéro final. Renvoie la longueur écrite.
+// Copies a text received by radio, hence hostile: invalid bytes replaced with "?", line breaks
+// with spaces, invisible characters removed, cut between two characters.
+// `size` includes the final zero. Returns the length written.
 size_t clean(char *out, size_t size, const char *in);
 
 }  // namespace messaging

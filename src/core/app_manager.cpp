@@ -11,7 +11,7 @@ namespace app_manager {
 static App *active = nullptr;
 static const AppInfo *activeInfo = nullptr;
 static const AppInfo *next = nullptr;
-static const char *offNote = nullptr;  // non nul : extinction demandée
+static const char *offNote = nullptr;  // non-null: power-off requested
 
 static void close() {
   if (!active) return;
@@ -27,7 +27,7 @@ static void turnOff() {
   showOffScreen(offNote);
   offNote = nullptr;
   power::off();
-  goHome();  // off() ne revient que dans le simulateur
+  goHome();  // off() only returns in the simulator
 }
 
 static void apply() {
@@ -50,7 +50,7 @@ void begin() {
 
 void update() {
   const bool held = hal::homeHeld(), pressed = hal::homePressed();
-  if (held || pressed) lv_disp_trig_activity(nullptr);  // LVGL ne voit que l'écran tactile
+  if (held || pressed) lv_disp_trig_activity(nullptr);  // LVGL only sees the touch screen
   if (held) open(apps::powerOff);
   else if (pressed) goHome();
   if (const char *note = power::shouldTurnOff()) shutdown(note);

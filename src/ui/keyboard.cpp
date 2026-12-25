@@ -11,21 +11,21 @@ namespace ui {
 static constexpr int kRows = 5, kRowHeight = 94;
 static constexpr int kWidth = 540;
 static constexpr int kMargin = 20;
-// Un rafraîchissement bloque la lecture du tactile : on attend une pause dans la frappe, sans
-// laisser le texte affiché prendre trop de retard.
+// A refresh blocks touch reading: wait for a pause in typing, without
+// letting the displayed text fall too far behind.
 static constexpr uint32_t kPauseMs = 120, kMaxDelayMs = 900, kFreshMs = 30;
-// Entre deux lectures, un doigt posé glisse de quelques pixels. Un saut plus grand est un
-// nouvel appui, dont le relâchement a eu lieu pendant un rafraîchissement.
+// Between two reads, a resting finger slides by a few pixels. A bigger jump is a new
+// press, whose release happened during a refresh.
 static constexpr int kJump = 40;
 
 struct Key {
   uint8_t row;
-  uint8_t width;  // en demi-colonnes, 20 par rangée
+  uint8_t width;  // in half-columns, 20 per row
   const char *text;
 };
 
-static constexpr char kShiftKey[] = "Maj", kEraseKey[] = "Eff", kLetters[] = "abc", kDigits[] = "123", kMore[] = "#+=";
-static constexpr char kSpace[] = "espace";
+static constexpr char kShiftKey[] = "Shift", kEraseKey[] = "Del", kLetters[] = "abc", kDigits[] = "123", kMore[] = "#+=";
+static constexpr char kSpace[] = "space";
 
 static constexpr Key kLetterPage[] = {
     {0, 2, "é"}, {0, 2, "è"}, {0, 2, "ê"}, {0, 2, "à"}, {0, 2, "â"}, {0, 2, "ù"}, {0, 2, "ç"}, {0, 2, "ô"}, {0, 2, "î"}, {0, 2, "'"},
@@ -72,12 +72,12 @@ Keyboard::Keyboard(lv_obj_t *parent, const char *title, const char *confirm, std
     : text_(std::move(text)), maxBytes_(maxBytes) {
   panel_ = box(parent);
   lv_obj_add_flag(panel_, LV_OBJ_FLAG_FLOATING);
-  lv_obj_add_flag(panel_, LV_OBJ_FLAG_CLICKABLE);  // arrête les appuis destinés à l'app dessous
+  lv_obj_add_flag(panel_, LV_OBJ_FLAG_CLICKABLE);  // stops touches meant for the app underneath
   lv_obj_set_size(panel_, lv_pct(100), lv_pct(100));
   lv_obj_set_style_bg_color(panel_, lv_color_white(), 0);
   lv_obj_set_style_bg_opa(panel_, LV_OPA_COVER, 0);
 
-  lv_obj_t *cancel = button(panel_, "Annuler", [](lv_event_t *e) {
+  lv_obj_t *cancel = button(panel_, "Cancel", [](lv_event_t *e) {
     static_cast<Keyboard *>(lv_event_get_user_data(e))->outcome_ = Outcome::Cancelled;
   }, this);
   lv_obj_set_width(cancel, 200);
@@ -94,7 +94,7 @@ Keyboard::Keyboard(lv_obj_t *parent, const char *title, const char *confirm, std
   lv_obj_align(head, LV_ALIGN_TOP_LEFT, kMargin, 100);
   count_ = label(panel_, &font_ui_22, "");
   lv_obj_align(count_, LV_ALIGN_TOP_RIGHT, -kMargin, 100);
-  // Hauteur selon le contenu : seules les lignes écrites sont rafraîchies.
+  // Height follows the content: only the lines with text are refreshed.
   label_ = label(panel_, &font_ui_24, "");
   lv_obj_set_width(label_, kWidth - 2 * kMargin);
   lv_obj_set_pos(label_, kMargin, 136);
@@ -106,15 +106,15 @@ Keyboard::Keyboard(lv_obj_t *parent, const char *title, const char *confirm, std
   lv_obj_add_event_cb(keys_, onDraw, LV_EVENT_DRAW_MAIN, this);
   for (const lv_event_code_t code : {LV_EVENT_PRESSED, LV_EVENT_PRESSING, LV_EVENT_RELEASED, LV_EVENT_PRESS_LOST, LV_EVENT_LONG_PRESSED_REPEAT})
     lv_obj_add_event_cb(keys_, onTouch, code, this);
-  lv_obj_update_layout(panel_);  // un appui peut arriver avant le premier affichage
+  lv_obj_update_layout(panel_);  // a touch may arrive before the first display
   show();
 }
 
 Keyboard::~Keyboard() { lv_obj_del(panel_); }
 
 Keyboard::Outcome Keyboard::update() {
-  // Sans pause, on affiche juste après un appui : le doigt sera sans doute encore posé à la fin
-  // du rafraîchissement, et la lettre suivante ne sera pas manquée.
+  // Without a pause, display right after a press: the finger will most likely still be down at the
+  // end of the refresh, and the next letter will not be missed.
   const uint32_t quiet = lv_tick_elaps(typedAt_);
   if (stale_ && ((!down_ && lv_tick_elaps(releasedAt_) >= kPauseMs) || (quiet < kFreshMs && lv_tick_elaps(staleSince_) >= kMaxDelayMs))) show();
   return outcome_;
@@ -135,7 +135,7 @@ void Keyboard::show() {
   }
 }
 
-// --- Touches ------------------------------------------------------------------
+// --- Keys ---------------------------------------------------------------------
 
 lv_area_t Keyboard::areaOf(int key) const {
   const Key *keys = kPages[page_].keys;
@@ -200,7 +200,7 @@ void Keyboard::onTouch(lv_event_t *e) {
     if (self->key_ >= 0 && kPages[self->page_].keys[self->key_].text == kEraseKey) self->erase();
     return;
   }
-  // La lettre s'inscrit dès l'appui : attendre le relâchement en perdrait.
+  // The letter is typed on touch-down: waiting for the release would lose some.
   lv_point_t point;
   lv_indev_get_point(lv_indev_get_act(), &point);
   const int key = self->keyAt(point);

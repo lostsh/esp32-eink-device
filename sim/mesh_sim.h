@@ -1,6 +1,6 @@
 #pragma once
-// Messagerie du simulateur : de vrais nœuds MeshCore reliés par une radio simulée, avec durée
-// d'émission, collisions et pertes. La station 0 est l'appareil affiché à l'écran.
+// Simulator messaging: real MeshCore nodes linked by a simulated radio, with airtime,
+// collisions and losses. Station 0 is the device shown on screen.
 #include <functional>
 #include <queue>
 #include <string>
@@ -13,12 +13,12 @@ class Station;
 class Ether {
  public:
   uint32_t now = 1000;
-  uint32_t epoch = 1798207500;  // 25/12/2026 à 14:05 UTC ; 0 : heure inconnue
+  uint32_t epoch = 1798207500;  // December 25, 2026 at 14:05 UTC; 0: time unknown
   std::vector<Station *> stations;
   std::function<bool(int from, int to)> hears = [](int, int) { return true; };
   int transmissions = 0;
 
-  // Fait avancer le temps en n'appelant chaque nœud que quand il l'a demandé, comme sur la carte.
+  // Advances time, calling each node only when it asked for it, as on the board.
   void run(uint32_t ms);
   void broadcast(const Station *from, const std::string &packet);
   int indexOf(const Station *station) const;
@@ -37,7 +37,7 @@ class Station : public mesh::Radio, public mesh::MillisecondClock, public mesh::
   uint32_t sendingUntil = 0;
   std::string outgoing;
   uint32_t wakeAt = 0;
-  std::vector<std::pair<uint32_t, uint32_t>> sentAt;  // début et durée de chaque émission
+  std::vector<std::pair<uint32_t, uint32_t>> sentAt;  // start and duration of each transmission
 
   unsigned long getMillis() override { return ether.now; }
   void random(uint8_t *out, size_t size) override;
@@ -51,7 +51,7 @@ class Station : public mesh::Radio, public mesh::MillisecondClock, public mesh::
   bool isReceiving() override;
 };
 
-// Un appareil comme le nôtre.
+// A device like ours.
 class Device : public Station {
  public:
   explicit Device(const char *name, bool transmit = true);
@@ -60,7 +60,7 @@ class Device : public Station {
   messaging::Node node;
 };
 
-// Un relais MeshCore. Sert aussi à fabriquer des paquets malveillants.
+// A MeshCore repeater. Also used to craft malicious packets.
 class Relay : public Station {
  public:
   Relay();
@@ -85,5 +85,5 @@ class Relay : public Station {
   Mesh mesh_;
 };
 
-Device &me();  // l'appareil affiché à l'écran
-messaging::Id conversationNamed(messaging::Node &node, const char *name);  // 0 si absente
+Device &me();  // the device shown on screen
+messaging::Id conversationNamed(messaging::Node &node, const char *name);  // 0 if missing

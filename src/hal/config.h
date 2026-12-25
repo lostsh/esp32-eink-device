@@ -5,14 +5,14 @@
 
 namespace hal {
 
-// Contenu de /config.json sur la carte SD.
+// Contents of /config.json on the SD card.
 struct Config {
   std::string ssid, password, city = "Paris";
-  std::string contact;  // adresse ou site indiqué aux services interrogés, facultatif
+  std::string contact;  // address or site given to the queried services, optional
   int vcomMv = EPD_VCOM_MV;
 };
 
-// Renvoie nullptr, ou la raison pour laquelle le Wi-Fi n'est pas configuré.
+// Returns nullptr, or the reason why Wi-Fi is not configured.
 const char *readConfig(Config &out);
 
 }  // namespace hal

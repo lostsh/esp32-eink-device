@@ -1,10 +1,10 @@
 #pragma once
 
-// Le GPS partage l'alimentation de la radio et n'est pas utilisé. Le MIA-M10Q s'endort par sa liaison
-// série ; le L76K ne le peut pas, seule la coupure de la radio l'éteint (spi_bus.h).
+// The GPS shares the radio's power supply and is not used. The MIA-M10Q can be put to sleep over its
+// serial link; the L76K cannot, only cutting the radio turns it off (spi_bus.h).
 namespace gps {
 
-// Tâche de quelques secondes ; le résultat est dans le journal.
+// Task of a few seconds; the result goes to the log.
 void sleepAsync();
 
 }  // namespace gps

@@ -1,5 +1,5 @@
 #pragma once
-// Matériel factice de la veille et de l'extinction, piloté par test_power.cpp.
+// Fake sleep and power-off hardware, driven by test_power.cpp.
 #include <time.h>
 
 #include "hal/power.h"
@@ -7,11 +7,11 @@
 struct PowerSim {
   bool usb = false;
   bool meshListening = false;
-  bool homeHeld = false;        // appui long sur le bouton latéral
+  bool homeHeld = false;        // side button held
   const char *mustTurnOff = nullptr;
-  const char *capture = nullptr;  // enregistre l'écran sous ce nom au moment de la coupure
+  const char *capture = nullptr;  // saves the screen under this name when the power is cut
   int offCalls = 0;
-  int refreshesAtOff = 0;       // rafraîchissements déjà faits quand l'alimentation est coupée
+  int refreshesAtOff = 0;       // refreshes already done when the power is cut
   bool clockValid = false;
   tm clock = {};
 };

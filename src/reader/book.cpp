@@ -6,15 +6,15 @@
 namespace reader {
 
 static constexpr size_t kBlock = 4096;
-static constexpr uint32_t kMaxMetadata = 4 * 1024 * 1024;  // OPF ou table des matières
+static constexpr uint32_t kMaxMetadata = 4 * 1024 * 1024;  // OPF or table of contents
 static constexpr size_t kMaxToc = 2000, kMaxTitle = 160;
 static constexpr uint32_t kTextPart = 128 * 1024;
 static constexpr uint16_t kNoChapter = 0xFFFF;
 
-static constexpr char kNotEpub[] = "Ce fichier n'est pas un EPUB lisible : il est abîmé ou incomplet.";
-static constexpr char kProtected[] = "Ce livre est protégé par un verrou numérique (DRM). Il ne peut pas être lu ici.";
+static constexpr char kNotEpub[] = "This file is not a readable EPUB: it is damaged or incomplete.";
+static constexpr char kProtected[] = "This book is protected by DRM. It cannot be read here.";
 
-// Texte sur une ligne, espaces réduits, coupé sur un caractère entier.
+// Single-line text, spaces collapsed, cut on a whole character.
 class Line {
  public:
   void put(uint32_t cp) {
@@ -57,7 +57,7 @@ class Book::ContainerParser : public Parser {
   }
 };
 
-// Le brouillage des polices n'empêche pas de lire ; tout autre chiffrement est un DRM.
+// Font obfuscation does not prevent reading; any other encryption is DRM.
 class Book::ProtectionParser : public Parser {
  public:
   using Parser::Parser;
@@ -87,7 +87,7 @@ class Book::PackageParser : public Parser {
     if (field_) *field_ = line_.take();
     field_ = nullptr;
   }
-  // Les identifiants ne se résolvent qu'une fois le fichier entier lu.
+  // Identifiers can only be resolved once the whole file has been read.
   void finish() {
     std::stable_sort(items_.begin(), items_.end(), [](const Ref &a, const Ref &b) { return a.id < b.id; });
     for (uint64_t id : refs_) {
@@ -185,7 +185,7 @@ Book::Book(const std::string &path) : file_(storage::open(path)) {
   fileName_ = title_ = path.substr(slash, dot > slash ? dot - slash : std::string::npos);
   isText_ = dot != std::string::npos && lower(path[dot + 1]) == 't';
   if (!file_ || file_->size() == 0) {
-    fail(file_ ? "Ce fichier est vide." : "Impossible d'ouvrir ce fichier. La carte SD est-elle bien insérée ?");
+    fail(file_ ? "This file is empty." : "Cannot open this file. Is the SD card inserted?");
     return;
   }
   fileSize_ = file_->size();
@@ -204,17 +204,17 @@ bool Book::step() {
   return isText_ ? stepText() : stepEpub();
 }
 
-// Un TXT est découpé en parties de taille fixe : on peut ainsi reprendre au milieu sans tout relire.
+// A TXT is split into parts of fixed size: reading can resume in the middle without rereading everything.
 bool Book::stepText() {
   if (spine_.empty()) {
     std::string sample(4 * kBlock, '\0');
     sample.resize(file_->read(&sample[0], sample.size()));
     if (sample.compare(0, 2, "\xFF\xFE") == 0 || sample.compare(0, 2, "\xFE\xFF") == 0)
-      return fail("Ce texte est encodé en UTF-16. Enregistre-le en UTF-8 pour le lire ici.");
+      return fail("This text is encoded in UTF-16. Save it as UTF-8 to read it here.");
     examine(sample);
   }
 
-  // Une partie commence après un saut de ligne, à défaut après une espace ou sur un caractère entier.
+  // A part starts after a line break, failing that after a space or on a whole character.
   const uint32_t begin = spine_.empty() ? 0 : spine_.back().begin + spine_.back().size;
   uint32_t end = fileSize_ - begin > kTextPart + kTextPart / 2 ? begin + kTextPart : fileSize_;
   if (end < fileSize_ && file_->seek(end)) {
@@ -232,13 +232,13 @@ bool Book::stepText() {
   finishSpine();
   for (size_t i = 0; i < spine_.size() && spine_.size() > 1; i++) {
     toc_.push_back({static_cast<uint16_t>(i), 0, static_cast<uint32_t>(titles_.size()), 0});
-    titles_ += "À " + std::to_string(percent(i, 0)) + " % du texte";
+    titles_ += std::to_string(percent(i, 0)) + "% of the text";
     titles_ += '\0';
   }
   return false;
 }
 
-// Lignes coupées à largeur fixe (projet Gutenberg) ? Texte français ?
+// Lines cut at a fixed width (Project Gutenberg)? French text?
 void Book::examine(const std::string &sample) {
   size_t lines = 0, full = 0, accents = 0, longest = 0;
   for (size_t at = 0; at < sample.size();) {
@@ -284,7 +284,7 @@ bool Book::stepEpub() {
       if (packagePath_.empty()) return fail(kNotEpub);
       stage_ = Protection;
       if (open("META-INF/encryption.xml", new ProtectionParser(*this))) return true;
-      [[fallthrough]];  // pas de fichier de chiffrement
+      [[fallthrough]];  // no encryption file
     case Protection:
       if (protected_) return fail(kProtected);
       stage_ = Package;
@@ -302,7 +302,7 @@ bool Book::stepEpub() {
       break;
     }
     default:
-      // Une table EPUB 3 vide ou illisible laisse sa chance à l'ancienne.
+      // An empty or unreadable EPUB 3 table gives the older one its chance.
       if (toc_.empty() && contentsPath_ != ncxPath_) {
         contentsPath_ = ncxPath_;
         if (open(ncxPath_, new NcxParser(*this))) return true;

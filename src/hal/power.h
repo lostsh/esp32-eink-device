@@ -1,6 +1,6 @@
 #pragma once
-// Veille, extinction et surveillance de la batterie. Aucun type Arduino : le simulateur
-// en fournit une version factice (sim/power_sim.cpp).
+// Sleep, power-off and battery monitoring. No Arduino type: the simulator
+// provides a fake version (sim/power_sim.cpp).
 #include <stddef.h>
 #include <stdint.h>
 
@@ -10,8 +10,8 @@ namespace power {
 
 inline std::atomic<int> holds{0};
 
-// Tant qu'un Hold existe, le processeur ne s'endort pas. Pour les tâches de fond
-// (synchro, écriture SD, émission radio). Une app utilise plutôt App::busy().
+// While a Hold exists, the CPU does not sleep. For background tasks
+// (sync, SD write, radio transmission). An app uses App::busy() instead.
 class Hold {
  public:
   Hold() { holds++; }
@@ -21,45 +21,45 @@ class Hold {
 };
 
 struct Stats {
-  uint32_t asleepS = 0;  // depuis le démarrage
+  uint32_t asleepS = 0;  // since boot
   uint32_t uptimeS = 0;
-  uint32_t touch = 0, radio = 0, button = 0, timer = 0;  // réveils
-  const char *blocked = nullptr;  // raison pour laquelle la veille est coupée, sinon nullptr
+  uint32_t touch = 0, radio = 0, button = 0, timer = 0;  // wake-ups
+  const char *blocked = nullptr;  // reason why sleep is disabled, otherwise nullptr
 };
 Stats stats();
 
-// Tension présente sur le port USB (ordinateur ou chargeur).
+// Voltage present on the USB port (computer or charger).
 bool usbPresent();
 
-// Réglages, conservés après extinction.
+// Settings, kept across power-off.
 bool autoSleep();
 void setAutoSleep(bool on);
-int autoOffHours();  // 0 : jamais
+int autoOffHours();  // 0: never
 void setAutoOffHours(int hours);
-bool autoOffPaused();  // la radio mesh écoute : l'appareil doit rester joignable
+bool autoOffPaused();  // the mesh radio is listening: the device must stay reachable
 
-// Non nul quand la carte doit s'éteindre d'elle-même : texte à afficher, éventuellement vide.
+// Non-null when the board must power itself off: text to show, possibly empty.
 const char *shouldTurnOff();
 
-// Images d'extinction intégrées (scripts/gen_off_image.py) : palette de 16 gris puis 540x960 demi-octets.
+// Built-in power-off images (scripts/gen_off_image.py): palette of 16 grays, then 540x960 nibbles.
 constexpr int kOffImages = 4;
 constexpr size_t kOffImageSize = 64 + 540 / 2 * 960;
 const uint8_t *offImage(int index);
 int offImageChoice();
 void setOffImageChoice(int index);
 
-// Attend la fin des écritures et de la radio, puis coupe l'alimentation. Ne revient pas.
+// Waits for writes and the radio to finish, then cuts the power. Does not return.
 void off();
-// Mêmes précautions, puis redémarre.
+// Same precautions, then restarts.
 void restart();
 
-// --- Appelés par main.cpp et hal.cpp seulement ---
-// Tout début de setup() : carte éteinte par veille profonde, réveillée pour voir si l'USB est parti.
+// --- Called by main.cpp and hal.cpp only ---
+// Very start of setup(): board powered off through deep sleep, woken to see whether USB is gone.
 void resumeOff();
 void begin();
-// Fin de loop() : dort si rien ne l'interdit, sinon rend la main quelques millisecondes.
+// End of loop(): sleeps if nothing forbids it, otherwise yields for a few milliseconds.
 void idle(bool busy);
-// Un bouton a été utilisé : même effet qu'un appui sur l'écran.
+// A button was used: same effect as touching the screen.
 void activity();
 
 }  // namespace power

@@ -1,6 +1,6 @@
 #pragma once
-// Navigation dans un livre ouvert. Tout le travail est découpé en étapes courtes : la page demandée
-// d'abord, puis la suivante et la précédente, prêtes avant que le lecteur ne tourne la page.
+// Navigation in an open book. All the work is split into short steps: the requested page
+// first, then the next and the previous ones, ready before the reader turns the page.
 #include "book.h"
 #include "layout.h"
 
@@ -12,27 +12,27 @@ class Pager {
 
   void goTo(size_t chapter, uint32_t position);
   void goToEntry(size_t tocIndex);
-  // À appeler après un changement des mesures : garde l'endroit du texte.
+  // Call after a change of measurements: keeps the place in the text.
   void relayout();
-  // Tourne tout de suite si la page est prête, sinon dès qu'elle le sera.
+  // Turns right away if the page is ready, otherwise as soon as it is.
   void turn(int direction);
 
-  // Fait avancer le travail d'une étape. Faux quand il n'y a plus rien à préparer.
+  // Advances the work by one step. False when there is nothing left to prepare.
   bool step();
-  // Page à afficher ; nullptr tant que la première n'est pas prête.
+  // Page to show; nullptr until the first one is ready.
   const Page *page() const { return current_.state == Slot::Ready ? &current_.page : nullptr; }
-  uint32_t revision() const { return revision_; }  // change avec la page
+  uint32_t revision() const { return revision_; }  // changes with the page
   bool waiting() const { return wanted_ != 0 || current_.state == Slot::Pending; }
   bool atEnd() const { return current_.state == Slot::Ready && next_.state == Slot::None; }
   bool failed() const { return failed_; }
 
  private:
   struct Slot {
-    enum State { Pending, Ready, None } state = None;  // None : il n'y a pas de telle page
+    enum State { Pending, Ready, None } state = None;  // None: there is no such page
     enum Mode { From, Before, End, Entry } mode = From;
     size_t chapter = 0;
-    uint32_t at = 0;       // position (From, Before) ou entrée de la table (Entry)
-    int direction = 1;     // où continuer si le chapitre est vide
+    uint32_t at = 0;       // position (From, Before) or table entry (Entry)
+    int direction = 1;     // where to go on if the chapter is empty
     Page page;
   };
 
@@ -41,7 +41,7 @@ class Pager {
   Slot before(const Page &page) const;
   void prepareNeighbours();
   void applyTurn();
-  bool resolve(Slot &slot);  // vrai s'il reste du travail
+  bool resolve(Slot &slot);  // true if work remains
   Chapter &chapter(size_t index);
   void describe(const Chapter &chapter, Page &page) const;
 

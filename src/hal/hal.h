@@ -1,6 +1,6 @@
 #pragma once
-// Interface matérielle vue par les apps. Aucun type Arduino ici : le simulateur
-// (sim/) fournit une seconde implémentation.
+// Hardware interface seen by the apps. No Arduino type here: the simulator
+// (sim/) provides a second implementation.
 #include <stdint.h>
 
 namespace hal {
@@ -13,7 +13,7 @@ struct Status {
   bool charger = false;
   bool sd = false;
   bool radio = false;
-  const char *touch = nullptr;  // nom du contrôleur détecté, nullptr si aucun
+  const char *touch = nullptr;  // name of the detected controller, nullptr if none
   uint32_t sdSizeMb = 0;
 };
 
@@ -21,7 +21,7 @@ struct Battery {
   bool valid = false;
   int percent = 0;
   int millivolts = 0;
-  int milliamps = 0;  // positif en charge
+  int milliamps = 0;  // positive when charging
 };
 
 struct RadioStats {
@@ -40,31 +40,31 @@ struct BusTest {
   uint32_t millis = 0;
 };
 
-// Initialise tout le matériel, écran et entrée LVGL compris.
+// Initializes all the hardware, including the display and LVGL input.
 void begin();
 const Status &status();
 
 Battery battery();
 RadioStats radioStats();
-// Radio et GPS partagent leur alimentation. Le changement est enregistré, puis l'appareil redémarre.
+// Radio and GPS share their power supply. The change is saved, then the device restarts.
 bool radioWanted();
 void setRadio(bool on);
 
-// Écrit puis relit un fichier sur la SD pendant que la radio est sollicitée sans arrêt.
+// Writes then reads back a file on the SD card while the radio is kept busy.
 bool startBusTest();
 BusTest busTest();
 
-int backlight();  // 0 (éteint) à 3
+int backlight();  // 0 (off) to 3
 void setBacklight(int level);
 
-// Le prochain rafraîchissement remplace proprement un écran par un autre.
+// The next refresh cleanly replaces one screen with another.
 void requestQualityRefresh();
-// Le prochain rafraîchissement efface complètement la dalle (supprime le ghosting).
+// The next refresh fully clears the panel (removes ghosting).
 void requestCleanRefresh();
 
-// Vrai une fois par appui bref sur le bouton latéral, ou sur la touche tactile « home ».
+// True once per short press of the side button, or of the "home" touch key.
 bool homePressed();
-// Vrai une fois quand le bouton latéral est maintenu.
+// True once when the side button is held.
 bool homeHeld();
 
 uint32_t freeHeap();

@@ -8,9 +8,9 @@ extern const AppInfo reader;
 extern const AppInfo mesh;
 extern const AppInfo dashboard;
 extern const AppInfo settings;
-extern const AppInfo clockSetup;  // réglage de l'heure à la main
-extern const AppInfo radioPower;  // radio et GPS allumés ou coupés
-extern const AppInfo offImage;  // choix de l'image d'extinction
-extern const AppInfo powerOff;  // confirmation avant extinction
+extern const AppInfo clockSetup;  // manual clock setting
+extern const AppInfo radioPower;  // radio and GPS on or off
+extern const AppInfo offImage;  // choice of the power-off image
+extern const AppInfo powerOff;  // confirmation before powering off
 
 }  // namespace apps

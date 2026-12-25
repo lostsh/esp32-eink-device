@@ -1,4 +1,4 @@
-// Carte SD du simulateur : le dossier sim/sd/.
+// Simulator SD card: the sim/sd/ folder.
 #include <dirent.h>
 #include <stdio.h>
 #include <sys/stat.h>

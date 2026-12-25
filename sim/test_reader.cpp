@@ -50,7 +50,7 @@ struct Reading {
   int pages = 0;
   bool contiguous = true, inside = true;
   long steps = 0;
-  double slowest = 0;  // ms par étape
+  double slowest = 0;  // ms per step
 };
 
 bool prepare(Pager &pager, Reading &r) {
@@ -65,13 +65,13 @@ bool prepare(Pager &pager, Reading &r) {
   return false;
 }
 
-// Lit un livre jusqu'au bout, en vérifiant que les pages se suivent et tiennent dans la zone de texte.
+// Reads a book to the end, checking that pages follow each other and fit in the text area.
 Reading readBook(const std::string &path, int maxPages = 100000, bool keep = false) {
   Reading r;
   Book book(path);
   while (book.step()) {
     if (++r.steps > 200000) {
-      r.error = "ouverture sans fin";
+      r.error = "endless opening";
       return r;
     }
   }
@@ -87,7 +87,7 @@ Reading readBook(const std::string &path, int maxPages = 100000, bool keep = fal
   uint32_t end = 0;
   while (r.pages < maxPages) {
     if (!prepare(pager, r) || !pager.page()) {
-      r.error = "page impossible";
+      r.error = "impossible page";
       break;
     }
     const Page &p = *pager.page();
@@ -113,10 +113,10 @@ Reading readBook(const std::string &path, int maxPages = 100000, bool keep = fal
 
 bool has(const Reading &r, const char *text) { return r.text.find(text) != std::string::npos; }
 
-std::string livre(const char *name) { return std::string("/livres/") + name; }
+std::string inBooks(const char *name) { return std::string("/books/") + name; }
 
 void testPixels() {
-  // Copie de epd_draw_pixel() et _rotate() (lib/epdiy/src/epdiy.c), rotation EPD_ROT_INVERTED_PORTRAIT.
+  // Copy of epd_draw_pixel() and _rotate() (lib/epdiy/src/epdiy.c), EPD_ROT_INVERTED_PORTRAIT rotation.
   const auto reference = [](int x, int y, uint8_t color, uint8_t *fb) {
     const int px = y, py = 540 - x - 1;
     if (px < 0 || px >= 960 || py < 0 || py >= 540) return;
@@ -141,48 +141,48 @@ void testPixels() {
     display::blitInvertedPortrait(r, px.data(), b.data());
     same = same && a == b;
   }
-  check(same, "liseuse : écriture directe des pixels identique à epd_draw_pixel()");
+  check(same, "reader: direct pixel writes identical to epd_draw_pixel()");
 }
 
 void testEngine() {
-  const Reading complete = readBook(livre("complet.epub"), 1000, true);
-  check(complete.error.empty() && complete.title == "Trois textes & quelques formes", "liseuse : titre de l'EPUB");
-  check(complete.contiguous && complete.inside && complete.pages > 8, "liseuse : pages continues, sans débordement");
-  check(has(complete, "Félicité.") && has(complete, "Fin.") && !has(complete, "caché"), "liseuse : texte complet, scripts et SVG ignorés");
+  const Reading complete = readBook(inBooks("complet.epub"), 1000, true);
+  check(complete.error.empty() && complete.title == "Trois textes & quelques formes", "reader: EPUB title");
+  check(complete.contiguous && complete.inside && complete.pages > 8, "reader: continuous pages, no overflow");
+  check(has(complete, "Félicité.") && has(complete, "Fin.") && !has(complete, "caché"), "reader: complete text, scripts and SVG ignored");
   check(has(complete, "Œuvre, ") && has(complete, "naïve, ") && has(complete, "été, ") && has(complete, "fin, ") && has(complete, "&abc;") &&
             has(complete, "note¹².") && has(complete, "3\u00A0<\u00A04"),
-        "liseuse : entités, ligatures, accents décomposés et exposants");
+        "reader: entities, ligatures, decomposed accents and superscripts");
   check(has(complete, "* * * ") && has(complete, "•\u00A0du beurre") && !has(complete, "demanda-t- "),
-        "liseuse : séparateur de scène, puce avant un paragraphe, « -t-elle » entier");
+        "reader: scene break, bullet before a paragraph, whole \"-t-elle\"");
 
-  const Reading english = readBook(livre("Anglais - epub2.epub"), 1000, true);
-  check(english.error.empty() && english.pages >= 5 && has(english, "extraordinarily"), "liseuse : EPUB 2 non compressé, chemins encodés");
-  check(readBook(livre("police-brouillee.epub")).error.empty(), "liseuse : polices brouillées acceptées");
-  check(readBook(livre("drm.epub")).error.find("DRM") != std::string::npos, "liseuse : DRM annoncé");
+  const Reading english = readBook(inBooks("Anglais - epub2.epub"), 1000, true);
+  check(english.error.empty() && english.pages >= 5 && has(english, "extraordinarily"), "reader: uncompressed EPUB 2, encoded paths");
+  check(readBook(inBooks("police-brouillee.epub")).error.empty(), "reader: obfuscated fonts accepted");
+  check(readBook(inBooks("drm.epub")).error.find("DRM") != std::string::npos, "reader: DRM reported");
   for (const char *name : {"tronque.epub", "vide.epub", "pas-un-zip.epub", "sans-chapitre.epub", "repertoire-faux.epub", "utf16.txt", "absent.epub"})
-    check(!readBook(livre(name)).error.empty(), (std::string("liseuse : refus propre de ") + name).c_str());
-  const Reading broken = readBook(livre("abime.epub"), 1000, true);
-  check(broken.error.empty() && has(broken, "illisible") && has(broken, "Fin."), "liseuse : chapitre abîmé signalé, le reste se lit");
-  const Reading images = readBook(livre("que-des-images.epub"));
-  check(images.error.empty() && images.pages == 1, "liseuse : livre sans texte");
+    check(!readBook(inBooks(name)).error.empty(), (std::string("reader: clean refusal of ") + name).c_str());
+  const Reading broken = readBook(inBooks("abime.epub"), 1000, true);
+  check(broken.error.empty() && has(broken, "unreadable") && has(broken, "Fin."), "reader: damaged chapter reported, the rest can be read");
+  const Reading images = readBook(inBooks("que-des-images.epub"));
+  check(images.error.empty() && images.pages == 1, "reader: book without text");
 
   for (const char *name : {"notes.txt", "latin1.txt", "gutenberg.txt"}) {
-    const Reading t = readBook(livre(name), 1000, true);
-    check(t.error.empty() && t.contiguous && t.inside && has(t, "Félicité.") && has(t, "l’Évêque"), (std::string("liseuse : ") + name).c_str());
+    const Reading t = readBook(inBooks(name), 1000, true);
+    check(t.error.empty() && t.contiguous && t.inside && has(t, "Félicité.") && has(t, "l’Évêque"), (std::string("reader: ") + name).c_str());
   }
   for (const char *name : {"bombe.epub", "profond.epub", "table-enorme.epub", "enorme.epub", "un-seul-paragraphe.epub", "lourd.epub",
                            "long.txt", "sans-espace.txt"}) {
     const double start = now();
-    const Reading h = readBook(livre(name), 700);
-    printf("      %s : %d pages, %ld étapes, la plus lente %.1f ms, total %.0f ms\n", name, h.pages, h.steps, h.slowest, now() - start);
-    check(h.error.empty() && h.pages > 0 && h.contiguous && h.inside, (std::string("liseuse : ") + name).c_str());
+    const Reading h = readBook(inBooks(name), 700);
+    printf("      %s: %d pages, %ld steps, slowest %.1f ms, total %.0f ms\n", name, h.pages, h.steps, h.slowest, now() - start);
+    check(h.error.empty() && h.pages > 0 && h.contiguous && h.inside, (std::string("reader: ") + name).c_str());
   }
 }
 
-// Revenir en arrière depuis n'importe où, changer de taille : aucun texte sauté.
+// Going back from anywhere, changing size: no text skipped.
 void testNavigation() {
   for (const char *name : {"complet.epub", "enorme.epub", "long.txt"}) {
-    Book book(livre(name));
+    Book book(inBooks(name));
     while (book.step()) {}
     TestMetrics metrics;
     Pager pager(book, metrics);
@@ -195,11 +195,11 @@ void testNavigation() {
       const uint32_t start = pager.page()->start, revision = pager.revision();
       pager.turn(-1);
       ok = prepare(pager, r);
-      if (pager.revision() == revision) break;  // début du livre
+      if (pager.revision() == revision) break;  // start of the book
       const Page &p = *pager.page();
       ok = ok && (p.chapter == chapter ? p.start < start && (p.start == 0 || p.end <= start + 200) : p.last && start == 0);
       if (p.chapter == chapter && p.end < start) {
-        // Un titre a été renvoyé à la page suivante : elle doit reprendre là.
+        // A heading was pushed to the next page: that page must start there.
         pager.turn(1);
         prepare(pager, r);
         ok = ok && pager.page()->start <= start;
@@ -207,7 +207,7 @@ void testNavigation() {
         prepare(pager, r);
       }
     }
-    check(ok, (std::string("liseuse : retour en arrière dans ") + name).c_str());
+    check(ok, (std::string("reader: going back in ") + name).c_str());
 
     pager.goTo(book.chapterCount() - 1, 700);
     prepare(pager, r);
@@ -219,10 +219,10 @@ void testNavigation() {
     metrics = TestMetrics(1);
     pager.goTo(pager.page()->chapter, before);
     prepare(pager, r);
-    check(kept && pager.page()->start == before, "liseuse : la position survit au changement de taille");
+    check(kept && pager.page()->start == before, "reader: the position survives a size change");
   }
 
-  Book book(livre("enorme.epub"));
+  Book book(inBooks("enorme.epub"));
   while (book.step()) {}
   TestMetrics metrics;
   Pager pager(book, metrics);
@@ -230,13 +230,13 @@ void testNavigation() {
   pager.goToEntry(book.toc().size() - 1);
   prepare(pager, r);
   check(pager.page() && pager.page()->text.compare(0, 6, "Partie") == 0 && pager.page()->toc == static_cast<int>(book.toc().size()) - 1,
-        "liseuse : saut à une ancre au bout d'un chapitre de 5 Mo");
+        "reader: jump to an anchor at the end of a 5 MB chapter");
 }
 
-// Modifie des octets au hasard dans un livre valide : ni plantage, ni boucle sans fin.
+// Changes random bytes in a valid book: no crash, no endless loop.
 void testFuzz() {
   std::string data;
-  storage::read(livre("complet.epub"), data, 1 << 20);
+  storage::read(inBooks("complet.epub"), data, 1 << 20);
   const char *count = getenv("FUZZ");
   const int rounds = count ? atoi(count) : 200;
   int opened = 0;
@@ -248,15 +248,15 @@ void testFuzz() {
     storage::write("/cache/fuzz.epub", mutant);
     const Reading r = readBook("/cache/fuzz.epub", 60);
     opened += r.error.empty();
-    if (r.error == "ouverture sans fin" || r.error == "page impossible" || !r.inside) {
-      storage::write("/cache/fuzz-echec.epub", mutant);
-      check(false, "liseuse : livre muté (voir sim/sd/cache/fuzz-echec.epub)");
+    if (r.error == "endless opening" || r.error == "impossible page" || !r.inside) {
+      storage::write("/cache/fuzz-failure.epub", mutant);
+      check(false, "reader: mutated book (see sim/sd/cache/fuzz-failure.epub)");
       return;
     }
   }
   storage::remove("/cache/fuzz.epub");
-  printf("      %d livres mutés, %d encore lisibles\n", rounds, opened);
-  check(true, "liseuse : livres mutés au hasard");
+  printf("      %d mutated books, %d still readable\n", rounds, opened);
+  check(true, "reader: randomly mutated books");
 }
 
 void home() {
@@ -267,109 +267,109 @@ void home() {
 void openReader() { tap(140, 300); }
 
 void testApp() {
-  storage::remove("/cache/liseuse.txt");
-  rename("sim/sd/livres", "sim/sd/cachés");
+  storage::remove("/cache/reader.txt");
+  rename("sim/sd/books", "sim/sd/hidden");
   openReader();
-  check(shows("Aucun livre"), "liseuse : message sans livre");
-  save("reader-vide");
+  check(shows("No books"), "reader: message when there are no books");
+  save("reader-empty");
   tap(270, 800);
-  check(shows("Dashboard"), "liseuse : retour à l'accueil depuis le message");
-  rename("sim/sd/cachés", "sim/sd/livres");
+  check(shows("Dashboard"), "reader: back to the home screen from the message");
+  rename("sim/sd/hidden", "sim/sd/books");
 
-  // Ne garder que des livres ordinaires pour les captures.
+  // Keep only ordinary books for the captures.
   openReader();
-  check(shows("Liseuse") && shows("1 / 3"), "liseuse : bibliothèque paginée");
-  save("reader-1-bibliotheque");
+  check(shows("Reader") && shows("1 / 3"), "reader: paged library");
+  save("reader-1-library");
   int before = refreshes;
   tap(450, 910);
-  check(shows("2 / 3") && refreshes == before + 1, "liseuse : page de liste suivante en un rafraîchissement");
+  check(shows("2 / 3") && refreshes == before + 1, "reader: next list page in one refresh");
   before = refreshes;
   run(60000);
-  check(refreshes == before, "liseuse : aucun rafraîchissement au repos dans la bibliothèque");
+  check(refreshes == before, "reader: no refresh at rest in the library");
   tap(100, 910);
 
-  // complet.epub est le quatrième de la liste (abime, Anglais, bombe, complet).
+  // complet.epub is the fourth in the list (abime, Anglais, bombe, complet).
   before = refreshes;
   tap(270, 84 + 3 * 97 + 40);
   run(200);
-  check(shows("Un cœur simple") && shows("%") && refreshes == before + 1, "liseuse : le livre s'ouvre en un rafraîchissement");
+  check(shows("Un cœur simple") && shows("%") && refreshes == before + 1, "reader: the book opens in one refresh");
   save("reader-2-page");
   before = refreshes;
   pageTurns = 0;
   tap(500, 500);
-  check(refreshes == before + 1 && pageTurns == 1, "liseuse : une page = un rafraîchissement");
+  check(refreshes == before + 1 && pageTurns == 1, "reader: one page = one refresh");
   save("reader-3-page2");
   before = refreshes;
   run(60000);
-  check(refreshes == before, "liseuse : aucun rafraîchissement au repos pendant la lecture");
+  check(refreshes == before, "reader: no refresh at rest while reading");
   std::string saved;
-  storage::read("/cache/liseuse.txt", saved);
-  check(saved.find("complet.epub") != std::string::npos, "liseuse : position sauvegardée au repos");
+  storage::read("/cache/reader.txt", saved);
+  check(saved.find("complet.epub") != std::string::npos, "reader: position saved at rest");
   tap(40, 500);
   tap(40, 500);
   before = refreshes;
   tap(270, 500);
-  check(shows("Table des matières") && refreshes == before + 1, "liseuse : menu au centre");
+  check(shows("Contents") && refreshes == before + 1, "reader: menu in the center");
   save("reader-4-menu");
   before = refreshes;
   tap(412, 342);
   run(100);
-  check(!shows("Bibliothèque") && refreshes == before + 1, "liseuse : grande taille en un rafraîchissement");
-  save("reader-5-grand");
+  check(!shows("Library") && refreshes == before + 1, "reader: large size in one refresh");
+  save("reader-5-large");
   tap(270, 500);
   tap(128, 342);
-  save("reader-6-petit");
+  save("reader-6-small");
   tap(270, 500);
   tap(270, 438);
-  check(shows("Formes diverses") && shows("Le pour et le contre"), "liseuse : table des matières");
-  save("reader-7-table");
+  check(shows("Formes diverses") && shows("Le pour et le contre"), "reader: table of contents");
+  save("reader-7-contents");
   before = refreshes;
   tap(270, 84 + 4 * 77 + 30);
   run(100);
-  check(shows("Formes diverses") && !shows("Un écueil fuyant") && refreshes == before + 1, "liseuse : saut à un chapitre");
-  save("reader-8-formes");
+  check(shows("Formes diverses") && !shows("Un écueil fuyant") && refreshes == before + 1, "reader: jump to a chapter");
+  save("reader-8-shapes");
   tap(500, 500);
-  save("reader-9-formes2");
+  save("reader-9-shapes2");
   tap(270, 500);
   tap(270, 530);
-  check(shows("Trois textes & quelques formes") && shows("Gustave Flaubert") && shows(" %"), "liseuse : livre en cours, avec son avancement");
-  save("reader-10-en-cours");
+  check(shows("Trois textes & quelques formes") && shows("Gustave Flaubert") && shows(" %"), "reader: started book, with its progress");
+  save("reader-10-started");
 
-  // Le livre en cours est maintenant premier ; le bouton home sauvegarde la page exacte.
+  // The started book now comes first; the home button saves the exact page.
   tap(270, 130);
   tap(500, 500);
   home();
-  storage::read("/cache/liseuse.txt", saved);
+  storage::read("/cache/reader.txt", saved);
   const std::string line = saved.substr(0, saved.find('\n'));
   openReader();
   tap(270, 130);
   home();
-  storage::read("/cache/liseuse.txt", saved);
-  check(saved.substr(0, saved.find('\n')) == line && line.find("\t0\t") != std::string::npos, "liseuse : reprise exacte après le bouton home");
+  storage::read("/cache/reader.txt", saved);
+  check(saved.substr(0, saved.find('\n')) == line && line.find("\t0\t") != std::string::npos, "reader: exact resume after the home button");
 
-  // Fin du livre : le menu s'ouvre au lieu de rester muet.
+  // End of the book: the menu opens instead of doing nothing.
   openReader();
   tap(270, 130);
-  for (int i = 0; i < 12 && !shows("Reprendre"); i++) tap(500, 500);
-  check(shows("Reprendre") && shows("100 %"), "liseuse : menu après la dernière page");
+  for (int i = 0; i < 12 && !shows("Resume"); i++) tap(500, 500);
+  check(shows("Resume") && shows("100 %"), "reader: menu after the last page");
   tap(270, 530);
   tap(450, 910);
   tap(450, 910);
-  check(shows("Lu"), "liseuse : livre terminé marqué « Lu »");
-  save("reader-11-lu");
+  check(shows("Done"), "reader: finished book marked \"Done\"");
+  save("reader-11-read");
   home();
 
-  // Livre refusé, puis retour.
+  // Refused book, then back.
   openReader();
-  tap(270, 84 + 3 * 97 + 40);  // drm.epub : complet.epub, terminé, est maintenant à la fin
-  check(shows("DRM"), "liseuse : message pour un livre protégé");
+  tap(270, 84 + 3 * 97 + 40);  // drm.epub: complet.epub, finished, is now at the end
+  check(shows("DRM"), "reader: message for a protected book");
   save("reader-12-drm");
   tap(270, 800);
-  check(shows("Liseuse") && shows("1 / 3"), "liseuse : retour à la bibliothèque après un refus");
+  check(shows("Reader") && shows("1 / 3"), "reader: back to the library after a refusal");
   home();
 
-  // Retour demandé alors que la page visée, loin dans un gros chapitre, se prépare encore.
-  storage::remove("/cache/liseuse.txt");
+  // Back requested while the target page, far into a big chapter, is still being prepared.
+  storage::remove("/cache/reader.txt");
   openReader();
   tap(270, 84 + 5 * 97 + 40);  // enorme.epub
   run(3000);
@@ -380,8 +380,8 @@ void testApp() {
   tap(45, 42, 35, 35);
   const bool loading = shows("Partie");
   run(20000);
-  save("reader-13-retour");
-  check(loading && !shows("Table des matières") && shows(" %"), "liseuse : retour pendant la préparation d'une page lointaine");
+  save("reader-13-back");
+  check(loading && !shows("Contents") && shows(" %"), "reader: back while a distant page is being prepared");
   home();
 
   const auto cycle = [](int row) {
@@ -396,17 +396,17 @@ void testApp() {
     tap(270, 438);
     home();
   };
-  storage::remove("/cache/liseuse.txt");
+  storage::remove("/cache/reader.txt");
   cycle(3);
   cycle(0);
-  storage::read("/cache/liseuse.txt", saved);
-  check(saved.find("complet.epub") != std::string::npos, "liseuse : la boucle ouvre bien un livre");
+  storage::read("/cache/reader.txt", saved);
+  check(saved.find("complet.epub") != std::string::npos, "reader: the loop does open a book");
   const long blocks = liveBlocks;
   for (int i = 0; i < 40; i++) cycle(0);
-  check(liveBlocks == blocks, "liseuse : aucun bloc mémoire perdu après 40 ouvertures/fermetures");
+  check(liveBlocks == blocks, "reader: no memory block lost after 40 openings/closings");
   for (int row = 0; row < 8; row++) cycle(row);
 
-  // Appuis au hasard, home à n'importe quel instant, y compris doigt posé ou ouverture en cours.
+  // Random presses, home at any moment, including with a finger down or a book opening.
   const char *count = getenv("FUZZ");
   srand(11);
   static lv_indev_data_t finger;
@@ -426,18 +426,18 @@ void testApp() {
   }
   lv_indev_delete(indev);
   home();
-  check(shows("Dashboard"), "liseuse : home depuis chaque livre et appuis au hasard");
+  check(shows("Dashboard"), "reader: home from every book and random presses");
 }
 
 }  // namespace
 
 void testReader() {
-  if (system("python3 sim/make_books.py") != 0) return check(false, "liseuse : livres de test fabriqués");
+  if (system("python3 sim/make_books.py") != 0) return check(false, "reader: test books built");
   const long blocks = liveBlocks;
   testPixels();
   testEngine();
   testNavigation();
   testFuzz();
-  check(liveBlocks == blocks, "liseuse : aucun bloc mémoire perdu par le moteur");
+  check(liveBlocks == blocks, "reader: no memory block lost by the engine");
   testApp();
 }

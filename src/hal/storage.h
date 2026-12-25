@@ -1,6 +1,6 @@
 #pragma once
-// Carte SD vue par le reste du code. Aucun type Arduino : le simulateur en fournit une
-// version sur le dossier sim/sd/. Chaque appel prend et relâche lui-même spi_bus::Lock.
+// SD card as seen by the rest of the code. No Arduino type: the simulator provides a
+// version backed by the sim/sd/ folder. Each call takes and releases spi_bus::Lock itself.
 #include <stdint.h>
 
 #include <memory>
@@ -10,7 +10,7 @@
 namespace storage {
 
 struct Entry {
-  std::string name;  // sans le chemin
+  std::string name;  // without the path
   uint32_t size;
   bool directory;
 };
@@ -18,18 +18,18 @@ struct Entry {
 class File {
  public:
   virtual ~File() = default;
-  // Renvoie le nombre d'octets lus, inférieur à `size` en fin de fichier ou sur erreur.
+  // Returns the number of bytes read, less than `size` at end of file or on error.
   virtual size_t read(void *out, size_t size) = 0;
   virtual bool seek(uint32_t position) = 0;
   virtual uint32_t size() const = 0;
 };
 
-// Les chemins sont absolus : "/livres/roman.epub".
-std::unique_ptr<File> open(const std::string &path);  // lecture seule, nullptr si absent
+// Paths are absolute: "/books/novel.epub".
+std::unique_ptr<File> open(const std::string &path);  // read-only, nullptr if missing
 bool list(const std::string &directory, std::vector<Entry> &out);
 
-// Fichier entier. `write` crée le dossier parent, écrit à côté puis renomme ; `read`
-// retrouve le fichier provisoire si une coupure a eu lieu juste avant le renommage.
+// Whole file. `write` creates the parent folder, writes next to the target, then renames; `read`
+// finds the temporary file if the power was lost just before the rename.
 bool read(const std::string &path, std::string &out, size_t maxSize = 64 * 1024);
 bool write(const std::string &path, const std::string &data);
 bool remove(const std::string &path);

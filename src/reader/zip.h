@@ -1,5 +1,5 @@
 #pragma once
-// Archive ZIP lue par blocs. Le répertoire est chargé une fois, puis chaque entrée est un flux.
+// ZIP archive read in blocks. The directory is loaded once, then each entry is a stream.
 #include <memory>
 #include <vector>
 
@@ -7,15 +7,15 @@
 
 namespace reader {
 
-// Flux d'octets lu une seule fois. Un appel coûte au plus un bloc lu et 32 Ko décompressés.
+// Byte stream read only once. One call costs at most one block read and 32 KB decompressed.
 class Source {
  public:
   virtual ~Source() = default;
-  virtual size_t read(char *out, size_t size) = 0;  // 0 : fin ou erreur
+  virtual size_t read(char *out, size_t size) = 0;  // 0: end or error
   virtual bool failed() const = 0;
 };
 
-// Partie d'un fichier. Partage le fichier avec d'autres flux, d'où le repositionnement.
+// Part of a file. Shares the file with other streams, hence the repositioning.
 class FileRange : public Source {
  public:
   FileRange(std::shared_ptr<storage::File> file, uint32_t begin, uint32_t end);
@@ -31,20 +31,20 @@ class FileRange : public Source {
 class Zip {
  public:
   struct Entry {
-    uint64_t name;  // hash(chemin, sans casse)
+    uint64_t name;  // hash(path, case-insensitive)
     uint32_t header, packed, size, crc;
     uint8_t method;
     bool encrypted;
   };
 
   explicit Zip(std::shared_ptr<storage::File> file) : file_(std::move(file)) {}
-  // Avance la lecture du répertoire ; faux quand c'est fini, voir ok().
+  // Advances the directory reading; false when done, see ok().
   bool step();
   bool ok() const { return stage_ == Ready; }
 
   const std::vector<Entry> &entries() const { return entries_; }
-  int find(const std::string &path) const;  // -1 si absente
-  std::unique_ptr<Source> open(int entry) const;  // nullptr si illisible
+  int find(const std::string &path) const;  // -1 if missing
+  std::unique_ptr<Source> open(int entry) const;  // nullptr if unreadable
 
  private:
   enum Stage { FindEnd, ReadDirectory, Ready, Failed };
@@ -55,8 +55,8 @@ class Zip {
   std::vector<Entry> entries_;
   std::vector<uint8_t> buffer_;
   Stage stage_ = FindEnd;
-  uint32_t scanned_ = 0;            // octets de fin de fichier déjà cherchés
-  uint32_t at_ = 0, left_ = 0;      // reste du répertoire
+  uint32_t scanned_ = 0;            // end-of-file bytes already searched
+  uint32_t at_ = 0, left_ = 0;      // rest of the directory
   uint32_t count_ = 0;
 };
 

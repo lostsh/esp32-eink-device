@@ -19,7 +19,7 @@ Stats stats() {
   s.touch = 128;
   s.radio = 1204;
   s.button = 17;
-  s.blocked = powerSim.usb ? "en pause, USB branché" : sleepOn ? nullptr : "coupée";
+  s.blocked = powerSim.usb ? "paused, USB plugged in" : sleepOn ? nullptr : "off";
   return s;
 }
 bool usbPresent() { return powerSim.usb; }

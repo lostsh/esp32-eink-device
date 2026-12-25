@@ -11,7 +11,7 @@
 
 extern "C" {
 #include <board/pca9555.h>
-void esp_sleep_periph_use_8m(bool use);  // privé dans IDF 4.4, utilisé par son pilote LEDC
+void esp_sleep_periph_use_8m(bool use);  // private in IDF 4.4, used by its LEDC driver
 }
 #define XPOWERS_CHIP_BQ25896
 #include <XPowersLib.h>
@@ -37,12 +37,12 @@ static bool i2cPresent(uint8_t addr) {
   return Wire.endTransmission() == 0;
 }
 
-// --- Batterie -------------------------------------------------------------
+// --- Battery --------------------------------------------------------------
 
-// Lecture seule volontaire : la bibliothèque LilyGo reprogramme la jauge à chaque init.
+// Deliberately read-only: LilyGo's library reprograms the gauge at every init.
 static bool gaugeRead(uint8_t reg, uint16_t *value) {
   for (int attempt = 0; attempt < 2; attempt++) {
-    delayMicroseconds(100);  // la jauge demande 66 µs de bus libre entre deux échanges
+    delayMicroseconds(100);  // the gauge needs 66 µs of free bus between two exchanges
     Wire.beginTransmission(I2C_ADDR_GAUGE);
     Wire.write(reg);
     if (Wire.endTransmission() != 0) continue;
@@ -68,18 +68,18 @@ Battery battery() {
 
 static bool chargerBegin() {
   if (!charger.init(Wire, PIN_I2C_SDA, PIN_I2C_SCL, BQ25896_SLAVE_ADDRESS)) return false;
-  // Au reset, le BQ25896 charge à 2 A : trop pour une cellule de 1500 mAh.
+  // After reset the BQ25896 charges at 2 A: too much for a 1500 mAh cell.
   charger.setChargeTargetVoltage(4208);
   charger.setPrechargeCurr(64);
   charger.setChargerConstantCurr(1024);
   return true;
 }
 
-// --- Carte SD -------------------------------------------------------------
+// --- SD card --------------------------------------------------------------
 
 static bool sdBegin() {
   spi_bus::Lock lock;
-  // Après un simple reset, la carte reste alimentée et peut refuser le premier essai.
+  // After a plain reset the card stays powered and may refuse the first attempt.
   if (!SD.begin(PIN_SD_CS, SPI, 20000000)) {
     SD.end();
     delay(100);
@@ -90,7 +90,7 @@ static bool sdBegin() {
   return true;
 }
 
-// --- Test de bus ----------------------------------------------------------
+// --- Bus test -------------------------------------------------------------
 
 static constexpr char kTestPath[] = "/.bustest";
 static constexpr size_t kChunk = 4096;
@@ -126,7 +126,7 @@ static uint32_t sdPass(uint8_t *expected, uint8_t *actual, bool write) {
 }
 
 static void busTestTask(void *) {
-  power::holds++;  // pas de power::Hold : vTaskDelete() ne le détruirait pas
+  power::holds++;  // not power::Hold: vTaskDelete() would not destroy it
   const uint32_t start = millis();
   auto *buf = static_cast<uint8_t *>(ps_malloc(kChunk * 2));
   uint32_t errors = kChunks;
@@ -144,7 +144,7 @@ static void busTestTask(void *) {
   testSdErrors = errors;
   testMillis = millis() - start;
   testState = (errors == 0 && radioErrors == 0 && ops > 0) ? BusTest::Passed : BusTest::Failed;
-  log_i("test SPI : %u erreurs SD, %u/%u erreurs radio, %u ms", errors, radioErrors, ops, millis() - start);
+  log_i("SPI test: %u SD errors, %u/%u radio errors, %u ms", errors, radioErrors, ops, millis() - start);
   power::holds--;
   vTaskDelete(nullptr);
 }
@@ -168,7 +168,7 @@ BusTest busTest() {
   return t;
 }
 
-// --- Divers ---------------------------------------------------------------
+// --- Miscellaneous --------------------------------------------------------
 
 RadioStats radioStats() { return radio::stats(); }
 
@@ -183,24 +183,24 @@ static void applyBacklight() {
   static constexpr uint8_t kDuty[] = {0, 50, 100, 230};
   ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, kDuty[backlightLevel]);
   ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0);
-  // L'oscillateur de la PWM ne reste allumé en veille légère que si l'éclairage sert.
+  // The PWM oscillator only stays on in light sleep when the light is in use.
   esp_sleep_periph_use_8m(backlightLevel > 0);
 }
 
 static void backlightBegin() {
-  // Horloge RC interne et non APB : la PWM continue pendant la veille légère.
+  // Internal RC clock rather than APB: the PWM keeps running during light sleep.
   ledc_timer_config_t timer = {};
   timer.speed_mode = LEDC_LOW_SPEED_MODE;
   timer.timer_num = LEDC_TIMER_0;
   timer.duty_resolution = LEDC_TIMER_8_BIT;
-  timer.freq_hz = 1000;  // maximum conseillé pour le PT4103
+  timer.freq_hz = 1000;  // maximum recommended for the PT4103
   timer.clk_cfg = LEDC_USE_RTC8M_CLK;
   ledc_channel_config_t channel = {};
   channel.gpio_num = PIN_BACKLIGHT;
   channel.speed_mode = LEDC_LOW_SPEED_MODE;
   channel.channel = LEDC_CHANNEL_0;
   channel.timer_sel = LEDC_TIMER_0;
-  if (ledc_timer_config(&timer) != ESP_OK || ledc_channel_config(&channel) != ESP_OK) log_e("PWM de l'éclairage impossible");
+  if (ledc_timer_config(&timer) != ESP_OK || ledc_channel_config(&channel) != ESP_OK) log_e("cannot start the front light PWM");
   applyBacklight();
 }
 
@@ -215,7 +215,7 @@ void setBacklight(int level) {
 void requestQualityRefresh() { display::requestQuality(); }
 void requestCleanRefresh() { display::requestClean(); }
 
-// --- Bouton latéral (S3) --------------------------------------------------
+// --- Side button (S3) -----------------------------------------------------
 
 static bool shortPress = false, longPress = false;
 
@@ -226,7 +226,7 @@ static void pollButton() {
   if (!st.expander || millis() - lastPoll < kPollMs) return;
   lastPoll = millis();
   Wire.beginTransmission(I2C_ADDR_PCA9535);
-  Wire.write(1);  // entrées du port 1 ; leur lecture relâche aussi la ligne d'interruption
+  Wire.write(1);  // port 1 inputs; reading them also releases the interrupt line
   if (Wire.endTransmission() != 0 || Wire.requestFrom(I2C_ADDR_PCA9535, 1) != 1) return;
   const bool low = !(Wire.read() & (PCA_PIN_PC12 >> 8));
   if (low) power::activity();
@@ -276,13 +276,13 @@ void begin() {
   rtc::begin();
   st.charger = chargerBegin();
 
-  // epdiy pilote l'expandeur et abandonne le programme s'il est absent.
-  // Son init met aussi sous tension le rail 3,3 V commun LoRa/GPS (IO0_0).
-  if (!psramFound()) log_e("PSRAM absente");
+  // epdiy drives the expander and aborts the program when it is missing.
+  // Its init also powers the 3.3 V rail shared by LoRa and GPS (IO0_0).
+  if (!psramFound()) log_e("PSRAM missing");
   else if (st.expander) st.display = display::begin();
-  // epdiy reconfigure le bus I2C et ramène à 0,1 ms le temps pendant lequel une puce peut retenir
-  // l'horloge. La jauge le dépasse parfois : « i2cRead returned Error 263 ».
-  i2c_set_timeout(I2C_NUM_0, 22);  // 2^22 cycles à 40 MHz : 105 ms, le maximum du circuit
+  // epdiy reconfigures the I2C bus and brings the time a chip may stretch the clock down to
+  // 0.1 ms. The gauge sometimes exceeds it: "i2cRead returned Error 263".
+  i2c_set_timeout(I2C_NUM_0, 22);  // 2^22 cycles at 40 MHz: 105 ms, the hardware maximum
   st.touch = touch::begin();
   delay(20);
   if (wantRadio) st.radio = radio::begin();
@@ -296,9 +296,9 @@ void begin() {
 
   uint16_t capacity = 0;
   if (st.gauge) gaugeRead(0x3C, &capacity);
-  log_i("jauge réglée pour %u mAh (batterie : 1500)", capacity);
-  log_i("expandeur=%d écran=%d tactile=%s rtc=%d jauge=%d chargeur=%d radio=%d sd=%d (%u Mo)", st.expander, st.display,
-        st.touch ? st.touch : "aucun", st.rtc, st.gauge, st.charger, st.radio, st.sd, st.sdSizeMb);
+  log_i("gauge configured for %u mAh (battery: 1500)", capacity);
+  log_i("expander=%d display=%d touch=%s rtc=%d gauge=%d charger=%d radio=%d sd=%d (%u MB)", st.expander, st.display,
+        st.touch ? st.touch : "none", st.rtc, st.gauge, st.charger, st.radio, st.sd, st.sdSizeMb);
   power::begin();
 }
 

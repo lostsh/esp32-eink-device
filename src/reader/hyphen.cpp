@@ -17,7 +17,7 @@ static constexpr Pattern kPatterns[] = {
 };
 static constexpr size_t kLongest = 16;
 
-// Minuscule en Windows-1252, l'encodage de la table ; 0 si ce n'est pas une lettre française.
+// Lowercase in Windows-1252, the table's encoding; 0 if it is not a French letter.
 static uint8_t fold(uint32_t cp) {
   if (cp == '\'' || cp == 0x2019) return '\'';
   if (cp == 0x152 || cp == 0x153) return 0x9C;
@@ -39,7 +39,7 @@ void hyphenateFrench(const uint32_t *word, size_t size, bool *cuts) {
   for (size_t i = 0; i < size; i++) text[i + 1] = static_cast<char>(fold(word[i]));
 
   for (size_t from = 0; from < total; from++) {
-    // Les motifs sont triés : chaque lettre de plus resserre l'intervalle des candidats.
+    // The patterns are sorted: each extra letter narrows the range of candidates.
     const Pattern *low = std::begin(kPatterns), *high = std::end(kPatterns);
     for (size_t n = 0; n < kLongest && from + n < total && low < high; n++) {
       const uint8_t c = text[from + n];
@@ -49,7 +49,7 @@ void hyphenateFrench(const uint32_t *word, size_t size, bool *cuts) {
       for (size_t i = 0; i <= n + 1; i++) levels[from + i] = std::max(levels[from + i], low->levels[i]);
     }
   }
-  size_t start = 0;  // après la dernière apostrophe : « l'aven-ture », jamais « l'a-venture »
+  size_t start = 0;  // after the last apostrophe: "l'aven-ture", never "l'a-venture"
   for (size_t i = 0; i < size; i++)
     if (text[i + 1] == '\'') start = i + 1;
   for (size_t i = start + 2; i + 3 <= size; i++) cuts[i] = (levels[i + 1] - '0') & 1 && levels[i + 1];

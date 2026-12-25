@@ -1,7 +1,7 @@
 #pragma once
-// Le nœud MeshCore de l'appareil : protocole, contacts, historique, limites d'émission.
-// Aucun matériel ici, ce qui permet de relier deux nœuds dans un test sur PC. Rien n'est
-// protégé contre les accès simultanés : c'est le rôle du service.
+// The device's MeshCore node: protocol, contacts, history, transmission limits.
+// No hardware here, so that two nodes can be connected in a test on PC. Nothing is
+// protected against concurrent access: that is the service's job.
 #include <helpers/BaseChatMesh.h>
 #include <helpers/SimpleMeshTables.h>
 
@@ -12,7 +12,7 @@
 
 namespace messaging {
 
-// Temps d'émission sur l'heure écoulée, minute par minute.
+// Airtime over the past hour, minute by minute.
 class Airtime {
  public:
   void add(uint32_t now, uint32_t ms);
@@ -20,12 +20,12 @@ class Airtime {
 
  private:
   void advance(uint32_t now);
-  uint32_t minutes_[61] = {};  // la minute en cours et les 60 précédentes
-  uint32_t start_ = 0;         // début de la minute en cours
+  uint32_t minutes_[61] = {};  // the current minute and the previous 60
+  uint32_t start_ = 0;         // start of the current minute
   int index_ = 0;
 };
 
-// Seul chemin vers l'émetteur. Refuse d'émettre sans accord ou au-delà du temps légal.
+// The only way to the transmitter. Refuses to transmit without consent or beyond the legal airtime.
 class Gate : public mesh::Radio {
  public:
   Gate(mesh::Radio &radio, mesh::MillisecondClock &clock) : radio_(radio), clock_(clock) {}
@@ -54,11 +54,11 @@ class Gate : public mesh::Radio {
   bool sending_ = false;
 };
 
-// Réserve fixe de paquets, et files d'attente.
+// Fixed packet pool, and queues.
 class PacketPool : public mesh::PacketManager {
  public:
   explicit PacketPool(Gate &gate) : gate_(gate) {}
-  uint32_t nextDue(uint32_t now) const;  // ms avant le prochain paquet à traiter, UINT32_MAX si aucun
+  uint32_t nextDue(uint32_t now) const;  // ms until the next packet to process, UINT32_MAX if none
   void dropOutbound();
 
   mesh::Packet *allocNew() override;
@@ -68,7 +68,7 @@ class PacketPool : public mesh::PacketManager {
   int getOutboundCount(uint32_t now) const override;
   int getOutboundTotal() const override { return count(Out); }
   int getFreeCount() const override { return count(Free); }
-  mesh::Packet *getOutboundByIdx(int) override { return nullptr; }  // jamais appelées par le cœur
+  mesh::Packet *getOutboundByIdx(int) override { return nullptr; }  // never called by the core
   mesh::Packet *removeOutboundByIdx(int) override { return nullptr; }
   void queueInbound(mesh::Packet *packet, uint32_t due) override;
   mesh::Packet *getNextInbound(uint32_t now) override { return take(In, now); }
@@ -89,14 +89,14 @@ class PacketPool : public mesh::PacketManager {
   Slot slots_[16];
 };
 
-// Heure système, ou à défaut une heure plausible qui ne recule jamais : les autres nœuds
-// ignorent une annonce plus ancienne que la précédente.
+// System time, or failing that a plausible time that never goes back: the other nodes
+// ignore an announcement older than the previous one.
 class Clock : public mesh::RTCClock {
  public:
   Clock(uint32_t (*wall)(), mesh::MillisecondClock &millis) : wall_(wall), millis_(millis) {}
-  uint32_t wall() const;  // 0 si l'heure est inconnue
+  uint32_t wall() const;  // 0 if the time is unknown
   uint32_t getCurrentTime() override;
-  void setCurrentTime(uint32_t) override {}  // l'heure système appartient au reste du firmware
+  void setCurrentTime(uint32_t) override {}  // the system time belongs to the rest of the firmware
   void setFloor(uint32_t time) { floor_ = time; }
 
  private:
@@ -109,16 +109,16 @@ class Node : private BaseChatMesh {
  public:
   Node(mesh::Radio &radio, mesh::MillisecondClock &millis, mesh::RNG &rng, uint32_t (*wall)());
 
-  // Une fois l'identité et les fichiers chargés.
+  // Once the identity and the files are loaded.
   void begin();
   void loop();
   bool sending() const { return gate_.sending(); }
-  // Émission en cours, à venir, ou réponse attendue.
+  // Transmission in progress, pending, or an answer is expected.
   bool busy();
-  // Attente possible avant le prochain loop(), UINT32_MAX si seul un paquet reçu compte.
+  // Possible wait before the next loop(), UINT32_MAX if only a received packet matters.
   uint32_t waitMs();
 
-  // --- Sauvegarde : chaque bloc est opaque, un bloc abîmé est refusé en entier. ---
+  // --- Saving: each blob is opaque, a damaged blob is refused as a whole. ---
   void createIdentity(mesh::RNG &entropy);
   std::string saveIdentity();
   bool loadIdentity(const std::string &data);
@@ -129,11 +129,11 @@ class Node : private BaseChatMesh {
   std::string saveHistory() const;
   bool loadHistory(const std::string &data);
   bool settingsDirty = false, contactsDirty = false, historyDirty = false;
-  // Temps d'émission à retrouver après un redémarrage.
+  // Airtime to restore after a restart.
   uint32_t airtimeUsed() { return gate_.used(); }
   void restoreAirtime(uint32_t ms) { gate_.charge(ms); }
 
-  // --- Voir service.h ---
+  // --- See service.h ---
   uint32_t revision() const { return revision_; }
   int unread() const { return unread_; }
   Status status();
@@ -158,8 +158,8 @@ class Node : private BaseChatMesh {
   struct Record {
     Id conversation;
     uint32_t id;
-    uint32_t at;      // à notre horloge, 0 si inconnue
-    uint32_t sentAt;  // à l'horloge de l'expéditeur : reconnaît un message déjà reçu
+    uint32_t at;      // on our clock, 0 if unknown
+    uint32_t sentAt;  // on the sender's clock: recognizes a message already received
     State state;
     bool unread;
     char author[kNameSize];
@@ -172,11 +172,11 @@ class Node : private BaseChatMesh {
     uint8_t power = kDefaultPower;
   };
 
-  // Message en cours d'envoi. Conservé après la fin : un accusé tardif reste reconnu.
+  // Message being sent. Kept after the end: a late acknowledgement is still recognized.
   struct Flight {
     uint32_t message = 0;
     bool active = false;
-    bool onAir = false;     // émis, accusé attendu
+    bool onAir = false;     // transmitted, acknowledgement expected
     int attempt = 0;
     uint32_t acks[kAttempts] = {};
     uint32_t ackTimeout = 0;
@@ -188,7 +188,7 @@ class Node : private BaseChatMesh {
   ContactInfo *findContact(Id id);
   int findChannel(Id id);
   int channelCount();
-  Result ready();  // Ok si un message peut partir
+  Result ready();  // Ok if a message can be sent
   bool setChannelKey(int index, const char *name, const uint8_t key[16]);
 
   Record *findRecord(uint32_t id);
@@ -206,7 +206,7 @@ class Node : private BaseChatMesh {
 
   // --- MeshCore ---
   mesh::DispatcherAction onRecvPacket(mesh::Packet *packet) override;
-  bool allowPacketForward(const mesh::Packet *) override { return false; }  // pas de répétition
+  bool allowPacketForward(const mesh::Packet *) override { return false; }  // no repeating
   float getAirtimeBudgetFactor() const override { return kHourMs / kAirtimeLimitMs - 1; }
   int calcRxDelay(float, uint32_t) const override { return 0; }
   bool shouldAutoAddContactType(uint8_t type) const override { return type == ADV_TYPE_CHAT; }
@@ -221,13 +221,13 @@ class Node : private BaseChatMesh {
   void logTxFail(mesh::Packet *packet, int) override { sent(packet, false); }
   uint32_t calcFloodTimeoutMillisFor(uint32_t airtime) const override;
   uint32_t calcDirectTimeoutMillisFor(uint32_t airtime, uint8_t pathLength) const override;
-  // Commandes à distance, télémétrie, salons : non pris en charge.
+  // Remote commands, telemetry, rooms: not supported.
   void onCommandDataRecv(const ContactInfo &, mesh::Packet *, uint32_t, const char *) override {}
   void onCLICommandRecv(const ContactInfo &, mesh::Packet *, uint32_t, const char *, char *) override {}
   void onSignedMessageRecv(const ContactInfo &, mesh::Packet *, uint32_t, const uint8_t *, const char *) override {}
   uint8_t onContactRequest(const ContactInfo &, uint32_t, const uint8_t *, uint8_t, uint8_t *) override { return 0; }
   void onContactResponse(const ContactInfo &, const uint8_t *, uint8_t) override {}
-  void onSendTimeout() override {}  // voir Flight
+  void onSendTimeout() override {}  // see Flight
 
   mesh::MillisecondClock &millis_;
   Gate gate_;

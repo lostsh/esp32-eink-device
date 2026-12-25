@@ -15,7 +15,7 @@
 #include "hal/rtc.h"
 #include "hal/storage.h"
 
-// Catalogue « Known Exploited Vulnerabilities » de la CISA, tel que servi par CIRCL.
+// CISA "Known Exploited Vulnerabilities" catalog, as served by CIRCL.
 #define CISA_CATALOG "405284c2-e461-4670-8979-7fd2c9755a60"
 
 extern const uint8_t caBundle[] asm("_binary_data_ca_bundle_bin_start");
@@ -25,15 +25,15 @@ namespace feeds {
 static constexpr char kCachePath[] = "/cache/dashboard.json";
 static constexpr uint32_t kSyncPeriodMs = 3 * 3600 * 1000;
 static constexpr uint32_t kRetryPeriodMs = 15 * 60 * 1000;
-static constexpr uint32_t kReadTimeoutMs = 10000;   // silence toléré
-static constexpr uint32_t kFetchBudgetMs = 40000;   // une requête, du début à la fin
-static constexpr uint32_t kSyncBudgetMs = 150000;   // au-delà, plus de nouvelle requête
+static constexpr uint32_t kReadTimeoutMs = 10000;   // tolerated silence
+static constexpr uint32_t kFetchBudgetMs = 40000;   // one request, start to finish
+static constexpr uint32_t kSyncBudgetMs = 150000;   // past this, no new request
 
 static SemaphoreHandle_t mutex;
 static Snapshot shared;
 static uint32_t rev = 0;
-static String userAgent;  // utilisé par la seule tâche de synchro
-static uint32_t syncStart = 0;  // idem
+static String userAgent;  // used by the sync task only
+static uint32_t syncStart = 0;  // same
 static uint32_t lastAttempt = 0;
 static bool attempted = false;
 
@@ -42,13 +42,13 @@ struct Guard {
   ~Guard() { xSemaphoreGive(mutex); }
 };
 
-// Une fois l'échéance passée, se comporte comme une connexion fermée par le serveur.
+// Once the deadline has passed, behaves like a connection closed by the server.
 class TlsClient : public WiFiClientSecure {
  public:
   ~TlsClient() { TlsClient::stop(); }
 
-  // La bibliothèque laisse socket = 0 après stop() : le stop() suivant fermerait le
-  // descripteur 0, qui peut être un fichier de la carte SD.
+  // The library leaves socket = 0 after stop(): the next stop() would close
+  // descriptor 0, which may be a file on the SD card.
   void stop() override {
     WiFiClientSecure::stop();
     sslclient->socket = -1;
@@ -65,7 +65,7 @@ class TlsClient : public WiFiClientSecure {
   const uint32_t start_ = millis();
 };
 
-// --- Sources d'octets -------------------------------------------------------
+// --- Byte sources -----------------------------------------------------------
 
 class HttpBody : public ByteSource {
  public:
@@ -98,7 +98,7 @@ class HttpBody : public ByteSource {
   }
 
   WiFiClient *stream_;
-  int left_;  // -1 : taille inconnue, on lit jusqu'à la fermeture
+  int left_;  // -1: unknown size, read until the connection closes
   uint8_t buffer_[1024];
   size_t pos_ = 0, size_ = 0;
 };
@@ -113,7 +113,7 @@ class StringBody : public ByteSource {
   size_t pos_ = 0;
 };
 
-// --- Réseau -----------------------------------------------------------------
+// --- Network ----------------------------------------------------------------
 
 static bool fetch(const std::string &url, const std::function<bool(ByteSource &)> &parse) {
   for (int attempt = 0; attempt < 2; attempt++) {
@@ -123,7 +123,7 @@ static bool fetch(const std::string &url, const std::function<bool(ByteSource &)
     client.setCACertBundle(caBundle);
     client.setHandshakeTimeout(15);
     HTTPClient http;
-    http.useHTTP10(true);  // pas de découpage « chunked » : le corps se lit tel quel
+    http.useHTTP10(true);  // no chunked encoding: the body can be read as is
     http.setReuse(false);
     http.setConnectTimeout(kReadTimeoutMs);
     http.setTimeout(kReadTimeoutMs);
@@ -136,9 +136,9 @@ static bool fetch(const std::string &url, const std::function<bool(ByteSource &)
       HttpBody body(http);
       ok = parse(body);
     }
-    client.stop();  // avant end(), qui lirait le reste de la réponse
+    client.stop();  // before end(), which would read the rest of the response
     http.end();
-    log_i("%s : HTTP %d, %s, %u octets libres", url.c_str(), code, ok ? "lu" : "échec", ESP.getFreeHeap());
+    log_i("%s: HTTP %d, %s, %u bytes free", url.c_str(), code, ok ? "read" : "failed", ESP.getFreeHeap());
     if (ok) return true;
   }
   return false;
@@ -155,14 +155,14 @@ static std::string urlEncode(const std::string &s) {
 }
 
 static bool fetchWeather(const std::string &city, Weather &w) {
-  // `w` garde la météo précédente tant que la nouvelle n'est pas complète.
+  // `w` keeps the previous weather until the new one is complete.
   Weather fresh;
   if (w.query == city) {
     fresh.city = w.city;
     fresh.latitude = w.latitude;
     fresh.longitude = w.longitude;
   } else {
-    if (!fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&language=fr&name=" + urlEncode(city),
+    if (!fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&name=" + urlEncode(city),
                [&](ByteSource &in) { return parsePlace(in, fresh); }))
       return false;
   }
@@ -187,10 +187,10 @@ static const char *connect(const hal::Config &c) {
     if (WiFi.status() == WL_CONNECTED) return nullptr;
     delay(100);
   }
-  return "Connexion Wi-Fi impossible";
+  return "Cannot connect to Wi-Fi";
 }
 
-// L'heure système peut déjà venir de la RTC : on attend la réponse NTP elle-même.
+// The system time may already come from the RTC: wait for the NTP answer itself.
 static void syncClock() {
   sntp_set_sync_status(SNTP_SYNC_STATUS_RESET);
   configTzTime(rtc::kTimezone, "fr.pool.ntp.org", "pool.ntp.org");
@@ -201,14 +201,14 @@ static void syncClock() {
   }
   sntp_stop();
   if (done) rtc::save();
-  else log_e("pas de réponse NTP");
+  else log_e("no NTP answer");
 }
 
 static std::string nowText() {
   tm t;
   if (!rtc::now(&t)) return "";
   char text[24];
-  strftime(text, sizeof text, "%d/%m à %H:%M", &t);
+  strftime(text, sizeof text, "%d %b, %H:%M", &t);
   return text;
 }
 
@@ -237,7 +237,7 @@ static std::string runSync(Dashboard &d) {
   section("https://lobste.rs/rss", parseLobsters, d.lobsters);
   section("https://linuxfr.org/news.atom", parseLinuxFr, d.linuxfr);
 
-  if (failed == 5) return "Aucune source joignable";
+  if (failed == 5) return "No source could be reached";
   d.syncedAt = now;
   storage::write(kCachePath, serialize(d));
   return "";
@@ -245,13 +245,13 @@ static std::string runSync(Dashboard &d) {
 
 static void syncTask(void *) {
   {
-    // Bloc à part : vTaskDelete() ne détruirait pas ces objets.
+    // Separate block: vTaskDelete() would not destroy these objects.
     const power::Hold awake;
     Dashboard data = snapshot().data;
     const std::string error = runSync(data);
     WiFi.disconnect(true);
     WiFi.mode(WIFI_OFF);
-    log_i("synchro : %s, au plus bas %u octets libres depuis le démarrage", error.empty() ? "réussie" : error.c_str(),
+    log_i("sync: %s, lowest free heap since boot %u bytes", error.empty() ? "OK" : error.c_str(),
           ESP.getMinFreeHeap());
 
     Guard guard;
@@ -278,10 +278,10 @@ void sync() {
   if (shared.state == SyncState::Running) return;
   attempted = true;
   lastAttempt = millis();
-  // Cœur 0, avec la pile Wi-Fi. La négociation TLS demande une grande pile.
+  // Core 0, with the Wi-Fi stack. The TLS handshake needs a large stack.
   const bool started = xTaskCreatePinnedToCore(syncTask, "sync", 16 * 1024, nullptr, 1, nullptr, 0) == pdPASS;
   shared.state = started ? SyncState::Running : SyncState::Failed;
-  shared.message = started ? "" : "Mémoire insuffisante";
+  shared.message = started ? "" : "Out of memory";
   rev++;
 }
 

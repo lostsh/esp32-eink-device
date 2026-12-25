@@ -23,7 +23,7 @@ static bool publish(std::vector<Item> &&items, Section &out) {
 
 namespace {
 
-// Extrait titre, date, lien et première catégorie (dans `meta`) de chaque <item> (RSS) ou <entry> (Atom).
+// Extracts title, date, link and first category (into `meta`) from each <item> (RSS) or <entry> (Atom).
 class FeedReader {
  public:
   explicit FeedReader(ByteSource &in) : in_(in) {}
@@ -74,7 +74,7 @@ class FeedReader {
     text.clear();
   }
 
-  // Lit jusqu'à '>'. Le contenu d'un CDATA est versé dans `text`.
+  // Reads up to '>'. The contents of a CDATA go into `text`.
   std::string readTag(std::string *text) {
     std::string tag;
     for (int c; (c = in_.read()) >= 0 && c != '>';) {
@@ -88,7 +88,7 @@ class FeedReader {
         }
         if (body.size() >= 2 && body.size() < kMaxText) body.resize(body.size() - 2);
         if (text) {
-          // Un CDATA est du texte brut : on le protège du décodage des entités qui suit.
+          // A CDATA is raw text: protect it from the entity decoding that follows.
           for (char b : body) {
             if (text->size() >= kMaxText) break;
             *text += b == '&' ? std::string("&amp;") : std::string(1, b);
@@ -118,10 +118,10 @@ bool parseCertFr(ByteSource &in, Section &out) {
   std::vector<Item> items;
   Item item;
   for (FeedReader reader(in); reader.next(item);) {
-    // Le titre se termine par la date, déjà affichée à part.
+    // The title ends with the date, already shown separately.
     const size_t paren = item.title.rfind(" (");
     if (paren != std::string::npos && item.title.back() == ')' && item.title.size() - paren < 24) item.title.resize(paren);
-    // Le flux n'est pas trié : on garde les plus récentes au fur et à mesure.
+    // The feed is not sorted: keep the most recent ones along the way.
     const auto newer = [](const Item &a, const Item &b) { return a.date > b.date; };
     items.insert(std::upper_bound(items.begin(), items.end(), item, newer), item);
     if (items.size() > kMaxItems) items.pop_back();
@@ -134,7 +134,7 @@ bool parseLobsters(ByteSource &in, Section &out) {
   std::vector<Item> items;
   Item item;
   for (FeedReader reader(in); items.size() < kMaxItems && reader.next(item);) {
-    // `meta` contient la catégorie lue dans le flux.
+    // `meta` holds the category read from the feed.
     item.meta = displayable(item.meta) + (item.meta.empty() ? "" : " · ") + shortDate(item.date);
     items.push_back(item);
   }
@@ -144,7 +144,7 @@ bool parseLobsters(ByteSource &in, Section &out) {
 bool parseLinuxFr(ByteSource &in, Section &out) {
   std::vector<Item> items;
   Item item;
-  // Le flux contient les articles entiers (200 Ko) : on s'arrête dès qu'on a de quoi afficher.
+  // The feed contains the full articles (200 KB): stop as soon as there is enough to show.
   for (FeedReader reader(in); items.size() < 3 && reader.next(item);) {
     item.meta = shortDate(item.date);
     items.push_back(item);
@@ -204,7 +204,7 @@ bool parseExploited(ByteSource &in, Section &out) {
     return false;
 
   std::vector<Item> items;
-  std::vector<int> extra;  // autres failles du même produit, regroupées sur sa ligne
+  std::vector<int> extra;  // other vulnerabilities of the same product, grouped on its line
   std::vector<std::string> suffixes;
   for (const JsonObjectConst entry : doc["data"].as<JsonArrayConst>()) {
     const JsonObjectConst details = entry["evidence"][0]["details"];
@@ -226,7 +226,7 @@ bool parseExploited(ByteSource &in, Section &out) {
     if (items.size() == kMaxItems) break;
     item.url = "https://vulnerability.circl.lu/vuln/" + cve;
     item.meta = cve;
-    suffixes.push_back(str(details["knownRansomwareCampaignUse"]) == "Known" ? " · rançongiciel" : "");
+    suffixes.push_back(str(details["knownRansomwareCampaignUse"]) == "Known" ? " · ransomware" : "");
     items.push_back(item);
     extra.push_back(0);
   }
@@ -311,7 +311,7 @@ bool deserialize(ByteSource &in, Dashboard &out) {
   return true;
 }
 
-// --- Résumé de pluie --------------------------------------------------------
+// --- Rain summary -----------------------------------------------------------
 
 std::string rainSummary(const Weather &w) {
   std::string ranges;
@@ -320,17 +320,17 @@ std::string rainSummary(const Weather &w) {
     const auto wet = [&](int i) { return i < 24 && w.hours[i].rainChance >= 50 && w.hours[i].rainMm >= 0.1f; };
     if (!wet(h)) continue;
     const int start = h;
-    // Une seule heure sèche ne coupe pas l'averse en deux.
+    // A single dry hour does not split the shower in two.
     while (wet(h + 1) || wet(h + 2)) h++;
-    if (++count > 2) return "Pluie intermittente toute la journée";
+    if (++count > 2) return "Intermittent rain all day";
     char text[40];
-    if (start == 0 && h == 23) return "Pluie toute la journée";
-    snprintf(text, sizeof text, "%sde %d h à %d h", count > 1 ? " et " : "", start, h + 1);
+    if (start == 0 && h == 23) return "Rain all day";
+    snprintf(text, sizeof text, "%s%d:00 to %d:00", count > 1 ? " and " : "", start, h + 1);
     ranges += text;
   }
-  if (!ranges.empty()) return "Pluie probable " + ranges;
-  // Le code météo du jour peut annoncer des averses alors que les cumuls horaires sont nuls.
-  return w.code >= 51 ? "Faibles précipitations possibles" : "Pas de pluie prévue";
+  if (!ranges.empty()) return "Rain likely " + ranges;
+  // The weather code of the day may announce showers while the hourly totals are zero.
+  return w.code >= 51 ? "Light rain possible" : "No rain expected";
 }
 
 }  // namespace feeds

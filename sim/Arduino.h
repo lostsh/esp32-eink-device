@@ -1,5 +1,5 @@
 #pragma once
-// Le strict nécessaire pour compiler lib/MeshCore et Crypto sur PC.
+// The bare minimum to compile lib/MeshCore and Crypto on PC.
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -7,6 +7,6 @@
 
 #include "Stream.h"
 
-// Demandées par le générateur aléatoire de Crypto, qui n'est pas utilisé.
+// Required by Crypto's random generator, which is not used.
 inline unsigned long millis() { return 0; }
 inline unsigned long micros() { return 0; }

@@ -10,10 +10,10 @@
 
 namespace reader {
 
-static constexpr char kFile[] = "/cache/liseuse.txt";
+static constexpr char kFile[] = "/cache/reader.txt";
 static constexpr size_t kMaxEntries = 100, kMaxBooks = 500;
 
-// Une ligne par livre : nombres, puis chemin, titre et auteur séparés par des tabulations.
+// One line per book: numbers, then path, title and author separated by tabs.
 void Shelf::load() {
   entries_.clear();
   std::string data;
@@ -82,7 +82,7 @@ static std::string extension(const std::string &name) {
   return ext;
 }
 
-// Clé de tri : sans casse ni accents, pour que « Émile » soit avec les E.
+// Sort key: without case or accents, so that "Émile" goes with the E's.
 static std::string sortKey(const std::string &title) {
   static constexpr char kPlain[] = "aaaaaaaceeeeiiiidnooooo*ouuuuypsaaaaaaaceeeeiiiidnooooo/ouuuuypy";
   std::string key;
@@ -99,11 +99,11 @@ static std::string sortKey(const std::string &title) {
 std::vector<ShelfItem> Shelf::books() const {
   std::vector<ShelfItem> out;
   std::vector<storage::Entry> entries;
-  for (const char *directory : {"/livres", ""}) {
+  for (const char *directory : {"/books", ""}) {
     storage::list(*directory ? directory : "/", entries);
     for (const storage::Entry &e : entries) {
       const std::string ext = extension(e.name);
-      // « ._livre.epub » : doublures laissées par macOS.
+      // "._book.epub": duplicates left by macOS.
       if (e.directory || e.name[0] == '.' || (ext != "epub" && ext != "txt") || out.size() >= kMaxBooks) continue;
       ShelfItem item;
       item.path = std::string(directory) + "/" + e.name;
@@ -117,14 +117,14 @@ std::vector<ShelfItem> Shelf::books() const {
         item.title = e.name.substr(0, e.name.size() - ext.size() - 1);
         std::replace(item.title.begin(), item.title.end(), '_', ' ');
       }
-      if (item.detail.empty()) item.detail = ext == "txt" ? "Texte" : "EPUB";
+      if (item.detail.empty()) item.detail = ext == "txt" ? "Text" : "EPUB";
       out.push_back(std::move(item));
     }
   }
   std::vector<std::pair<std::string, size_t>> order;
   for (size_t i = 0; i < out.size(); i++) {
     char rank[8] = "";
-    // Un livre terminé redevient un livre ordinaire.
+    // A finished book becomes an ordinary book again.
     const Progress *p = out[i].progress;
     if (p && p->percent < 100) snprintf(rank, sizeof rank, "\x01%03u", static_cast<unsigned>(p - entries_.data()));
     order.push_back({rank + (*rank ? "" : sortKey(out[i].title)), i});

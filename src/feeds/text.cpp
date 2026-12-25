@@ -7,6 +7,8 @@
 
 namespace feeds {
 
+static constexpr char kMonths[] = "JanFebMarAprMayJunJulAugSepOctNovDec";
+
 static void appendUtf8(std::string &out, uint32_t cp) {
   if (cp < 0x80) {
     out += static_cast<char>(cp);
@@ -57,7 +59,7 @@ std::string decodeEntities(const std::string &in) {
   return out;
 }
 
-// Décode un caractère et avance `i` ; 0xFFFD si la séquence est invalide.
+// Decodes a character and advances `i`; 0xFFFD if the sequence is invalid.
 static uint32_t nextCodepoint(const std::string &s, size_t &i) {
   const uint8_t lead = s[i++];
   if (lead < 0x80) return lead;
@@ -73,10 +75,10 @@ static uint32_t nextCodepoint(const std::string &s, size_t &i) {
 
 std::string displayable(const std::string &utf8) {
   std::string out;
-  bool space = true;  // supprime aussi les espaces de tête
+  bool space = true;  // also drops leading spaces
   for (size_t i = 0; i < utf8.size();) {
     uint32_t cp = nextCodepoint(utf8, i);
-    if (cp == 0x202F || cp == 0x2009) cp = 0xA0;                                    // espaces fines
+    if (cp == 0x202F || cp == 0x2009) cp = 0xA0;                                    // thin spaces
     if (cp == 0x2010 || cp == 0x2011 || cp == 0x2212) cp = '-';
     if (cp <= ' ') cp = ' ';
     const bool inFont = (cp >= 0x20 && cp < 0x7F) || (cp >= 0xA0 && cp < 0x180 && cp != 0xAD) || cp == 0x2013 ||
@@ -97,7 +99,6 @@ int parseDate(const char *text) {
   if (sscanf(text, "%4d-%2d-%2d", &y, &m, &d) != 3) {
     const char *comma = strchr(text, ',');
     if (sscanf(comma ? comma + 1 : text, " %2d %3s %4d", &d, month, &y) != 3) return 0;
-    static const char kMonths[] = "JanFebMarAprMayJunJulAugSepOctNovDec";
     const char *found = strlen(month) == 3 ? strstr(kMonths, month) : nullptr;
     if (!found) return 0;
     m = static_cast<int>(found - kMonths) / 3 + 1;
@@ -107,23 +108,24 @@ int parseDate(const char *text) {
 }
 
 std::string shortDate(int date) {
-  if (!date) return "";
+  const int m = date / 100 % 100;
+  if (m < 1 || m > 12) return "";
   char buf[16];
-  snprintf(buf, sizeof buf, "%02d/%02d", date % 100, date / 100 % 100);
+  snprintf(buf, sizeof buf, "%d %.3s", date % 100, kMonths + (m - 1) * 3);
   return buf;
 }
 
 std::string longDate(int date) {
-  static const char *const kDays[] = {"dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"};
-  static const char *const kMonths[] = {"janvier", "février", "mars",      "avril",   "mai",      "juin",
-                                        "juillet", "août",    "septembre", "octobre", "novembre", "décembre"};
+  static const char *const kDays[] = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
+  static const char *const kNames[] = {"January", "February", "March",     "April",   "May",      "June",
+                                       "July",    "August",   "September", "October", "November", "December"};
   const int d = date % 100, m = date / 100 % 100;
   int y = date / 10000;
   if (m < 1 || m > 12) return "";
   static const int kShift[] = {0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4};  // Sakamoto
   if (m < 3) y--;
   const int weekday = (y + y / 4 - y / 100 + y / 400 + kShift[m - 1] + d) % 7;
-  return std::string(kDays[weekday]) + " " + (d == 1 ? "1er" : std::to_string(d)) + " " + kMonths[m - 1];
+  return std::string(kDays[weekday]) + " " + std::to_string(d) + " " + kNames[m - 1];
 }
 
 }  // namespace feeds

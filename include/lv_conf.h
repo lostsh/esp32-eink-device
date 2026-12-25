@@ -1,6 +1,6 @@
 #ifndef LV_CONF_H
 #define LV_CONF_H
-// Seuls les écarts par rapport aux valeurs par défaut de LVGL 8.4 sont listés ici.
+// Only the differences from the LVGL 8.4 defaults are listed here.
 #include <stdint.h>
 
 #define LV_COLOR_DEPTH 16
@@ -25,8 +25,8 @@
 #define LV_DISP_DEF_REFR_PERIOD 30
 #define LV_INDEV_DEF_READ_PERIOD 20
 
-// Pas de thème : les thèmes de LVGL animent les appuis, et chaque état
-// intermédiaire coûterait un rafraîchissement e-ink.
+// No theme: LVGL themes animate presses, and every intermediate
+// state would cost an e-ink refresh.
 #define LV_USE_THEME_DEFAULT 0
 #define LV_USE_THEME_BASIC 0
 #define LV_USE_THEME_MONO 0

@@ -29,7 +29,7 @@ static std::string decodeEntities(const std::string &in) {
 std::string Tag::attribute(const char *key) const {
   const std::string &s = raw_;
   size_t i = 0;
-  while (i < s.size() && !isSpace(s[i])) i++;  // nom de l'élément
+  while (i < s.size() && !isSpace(s[i])) i++;  // element name
   while (i < s.size()) {
     while (i < s.size() && (isSpace(s[i]) || s[i] == '/')) i++;
     const size_t name = i;
@@ -133,7 +133,7 @@ void Markup::step(char c) {
         token_ += c;
       } else {
         overflow_ = true;
-        quote_ = 0;  // guillemet jamais refermé : la balise s'arrête au prochain « > »
+        quote_ = 0;  // quote never closed: the tag ends at the next ">"
       }
       break;
     case Bang:
@@ -171,7 +171,7 @@ void Markup::step(char c) {
       if (c == '>') state_ = Text;
       break;
     case Raw: {
-      // depth_ : longueur déjà reconnue de « </nom ».
+      // depth_: length already matched of "</name".
       const size_t at = depth_;
       const char expected = at == 0 ? '<' : at == 1 ? '/' : rawName_[at - 2];
       if (lower(c) == expected) {

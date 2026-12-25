@@ -1,5 +1,5 @@
 #pragma once
-// Livres présents sur la carte et progression de lecture, gardée dans /cache/liseuse.txt.
+// Books on the card and reading progress, kept in /cache/reader.txt.
 #include <stdint.h>
 
 #include <string>
@@ -9,33 +9,33 @@ namespace reader {
 
 struct Progress {
   std::string path;
-  uint32_t fileSize = 0;  // si le fichier change, la position ne veut plus rien dire
+  uint32_t fileSize = 0;  // if the file changes, the position no longer means anything
   uint16_t chapter = 0;
-  uint32_t position = 0;  // dans le texte du chapitre, indépendante de la taille de police
-  int size = 1;           // taille de police, 0 à 2
+  uint32_t position = 0;  // in the chapter text, independent of the font size
+  int size = 1;           // font size, 0 to 2
   int percent = 0;
   std::string title, author;
 };
 
 struct ShelfItem {
   std::string path;
-  const Progress *progress;  // nullptr si le livre n'a jamais été ouvert
+  const Progress *progress;  // nullptr if the book was never opened
   std::string title, detail;
 };
 
 class Shelf {
  public:
   void load();
-  // Livres de /livres puis de la racine : en cours d'abord (le plus récent en tête), puis par titre.
-  // Les pointeurs valent jusqu'au prochain remember().
+  // Books from /books then from the root: started ones first (most recent on top), then by title.
+  // The pointers are valid until the next remember().
   std::vector<ShelfItem> books() const;
-  // Progression connue, sinon une nouvelle avec la dernière taille choisie.
+  // Known progress, otherwise a new one with the last chosen size.
   Progress find(const std::string &path, uint32_t fileSize) const;
-  // Place ce livre en tête et écrit sur la carte. Faux si l'écriture échoue.
+  // Moves this book to the top and writes to the card. False if the write fails.
   bool remember(const Progress &progress);
 
  private:
-  std::vector<Progress> entries_;  // du plus récent au plus ancien
+  std::vector<Progress> entries_;  // most recent to oldest
 };
 
 }  // namespace reader

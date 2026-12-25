@@ -13,8 +13,8 @@ static TouchDrvGT911 gt911;
 static bool homeFlag = false;
 
 static bool readGt911(lv_point_t *p) {
-  // Le contrôleur publie à peu près au rythme où on le lit : un point manquant n'est
-  // un relâchement que s'il dure.
+  // The controller publishes at roughly the rate it is read: a missing point is only
+  // a release if it lasts.
   static constexpr uint32_t kReleaseMs = 60;
   static uint32_t seenAt = 0;
   static bool pressed = false;
@@ -65,7 +65,7 @@ bool homePressed() {
 
 void sleep() {
   if (readPoint == readGt911) gt911.sleep();
-  // Maintenu en reset pendant la veille profonde, comme le fait le firmware d'usine.
+  // Held in reset during deep sleep, as the factory firmware does.
   pinMode(PIN_TOUCH_RST, OUTPUT);
   digitalWrite(PIN_TOUCH_RST, LOW);
   gpio_hold_en(static_cast<gpio_num_t>(PIN_TOUCH_RST));

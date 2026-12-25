@@ -19,10 +19,10 @@ static bool fromBcd(uint8_t raw, int min, int max, int *out) {
   return (raw & 0x0F) <= 9 && *out >= min && *out <= max;
 }
 
-// newlib n'a pas timegm().
+// newlib has no timegm().
 static time_t toEpoch(int year, int month, int day, int h, int m, int s) {
   static constexpr int kBefore[] = {0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334};
-  // Valable de 2001 à 2099 : toutes les années multiples de 4 y sont bissextiles.
+  // Valid from 2001 to 2099: every year that is a multiple of 4 is a leap year.
   const int leapDays = (year - 1969) / 4 + (year % 4 == 0 && month > 2);
   const time_t days = (year - 1970) * 365 + leapDays + kBefore[month - 1] + day - 1;
   return ((days * 24 + h) * 60 + m) * 60 + s;
@@ -34,13 +34,13 @@ static bool readChip(time_t *out) {
   if (Wire.endTransmission() != 0 || Wire.requestFrom(I2C_ADDR_RTC, 7) != 7) return false;
   uint8_t r[7];
   for (uint8_t &b : r) b = Wire.read();
-  // Bit VL : la tension de secours est passée trop bas, l'heure n'est plus garantie.
+  // VL bit: the backup voltage dropped too low, the time is no longer reliable.
   if (r[0] & 0x80) return false;
   int s, m, h, day, month, year;
   if (!fromBcd(r[0] & 0x7F, 0, 59, &s) || !fromBcd(r[1] & 0x7F, 0, 59, &m) || !fromBcd(r[2] & 0x3F, 0, 23, &h) ||
       !fromBcd(r[3] & 0x3F, 1, 31, &day) || !fromBcd(r[5] & 0x1F, 1, 12, &month) || !fromBcd(r[6], 0, 99, &year))
     return false;
-  if (year < 25) return false;  // antérieur à ce firmware
+  if (year < 25) return false;  // older than this firmware
   *out = toEpoch(2000 + year, month, day, h, m, s);
   return true;
 }
@@ -56,9 +56,9 @@ void begin() {
   time_t t;
   if (readChip(&t) && setSystem(t)) reliable = true;
   tm local;
-  char text[24] = "inconnue";
+  char text[24] = "unknown";
   if (now(&local)) strftime(text, sizeof text, "%d/%m/%Y %H:%M:%S", &local);
-  log_i("heure de la RTC : %s", text);
+  log_i("RTC time: %s", text);
 }
 
 bool now(tm *local) {
@@ -75,19 +75,19 @@ void save() {
   reliable = true;
   Wire.beginTransmission(I2C_ADDR_RTC);
   Wire.write(kSecondsReg);
-  Wire.write(toBcd(u.tm_sec));  // remet aussi le bit VL à zéro
+  Wire.write(toBcd(u.tm_sec));  // also clears the VL bit
   Wire.write(toBcd(u.tm_min));
   Wire.write(toBcd(u.tm_hour));
   Wire.write(toBcd(u.tm_mday));
   Wire.write(u.tm_wday);
   Wire.write(toBcd(u.tm_mon + 1));
   Wire.write(toBcd(u.tm_year - 100));
-  if (Wire.endTransmission() != 0) log_e("écriture de la RTC impossible");
-  else log_i("RTC mise à l'heure");
+  if (Wire.endTransmission() != 0) log_e("cannot write the RTC");
+  else log_i("RTC set");
 }
 
 bool set(tm local) {
-  local.tm_isdst = -1;  // déduit de la date
+  local.tm_isdst = -1;  // deduced from the date
   const time_t t = mktime(&local);
   if (t == static_cast<time_t>(-1) || !setSystem(t)) return false;
   save();
@@ -98,7 +98,7 @@ void resync() {
   time_t t;
   if (!reliable || !readChip(&t)) return;
   const long drift = static_cast<long>(time(nullptr) - t);
-  if (labs(drift) >= 2 && setSystem(t)) log_i("heure système recalée de %ld s", -drift);
+  if (labs(drift) >= 2 && setSystem(t)) log_i("system time adjusted by %ld s", -drift);
 }
 
 }  // namespace rtc

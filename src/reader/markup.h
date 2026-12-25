@@ -1,6 +1,6 @@
 #pragma once
-// Lecteur XML/HTML tolérant, au fil de l'eau et à mémoire bornée. Il ne construit pas d'arbre et ne
-// vérifie pas l'imbrication : un livre mal formé se lit quand même.
+// Tolerant XML/HTML reader, streaming and with bounded memory. It builds no tree and does not
+// check nesting: a malformed book can still be read.
 #include "text.h"
 
 namespace reader {
@@ -9,10 +9,10 @@ class Tag {
  public:
   Tag(const std::string &name, const std::string &raw) : name(name), raw_(raw) {}
   bool is(const char *other) const { return name == other; }
-  // Valeur avec entités décodées, vide si l'attribut est absent.
+  // Value with entities decoded, empty if the attribute is missing.
   std::string attribute(const char *key) const;
 
-  const std::string &name;  // en minuscules, sans préfixe d'espace de noms
+  const std::string &name;  // in lowercase, without namespace prefix
 
  private:
   const std::string &raw_;
@@ -43,11 +43,11 @@ class Markup {
   Handler &handler_;
   Decoder decoder_;
   State state_ = Text;
-  std::string token_;     // balise, entité ou début de déclaration en cours
-  std::string rawName_;   // élément dont le contenu est ignoré : script ou style
+  std::string token_;     // current tag, entity or start of declaration
+  std::string rawName_;   // element whose contents are ignored: script or style
   char quote_ = 0, last_ = 0;
   bool overflow_ = false;
-  int depth_ = 0;         // crochets d'un DOCTYPE, ou caractères de fin déjà reconnus
+  int depth_ = 0;         // brackets of a DOCTYPE, or closing characters already matched
 };
 
 }  // namespace reader

@@ -3,19 +3,19 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
 
-// Bus partagé par la SD et le SX1262. SPIClass sérialise déjà chaque transaction ;
-// ce verrou protège les séquences (une commande radio complète, un accès fichier).
-// Règle : le tenir le temps d'un bloc, jamais d'un fichier entier, sinon la radio
-// rate des paquets.
+// Bus shared by the SD card and the SX1262. SPIClass already serializes each transaction;
+// this lock protects sequences (a complete radio command, a file access).
+// Rule: hold it for one block, never for a whole file, otherwise the radio
+// misses packets.
 namespace spi_bus {
 
 void begin();
 
-// Radio et GPS ont leur propre régulateur, commandé ensemble. Radio non voulue : on le coupe hors des
-// accès SD. Pendant un accès il est rallumé, sinon la radio éteinte serait alimentée par les fils du bus.
-void disableRadio();  // une fois, au démarrage
-void idle();          // coupe si le bus ne sert plus ; depuis loop() seulement
-void cutRail();       // coupe tout de suite, verrou tenu
+// Radio and GPS have their own regulator, switched together. When the radio is not wanted it is cut
+// outside SD access. During an access it is turned back on, otherwise the bus lines would power the radio.
+void disableRadio();  // once, at boot
+void idle();          // cuts if the bus is no longer in use; from loop() only
+void cutRail();       // cuts right away, lock held
 
 class Lock {
  public:
@@ -25,7 +25,7 @@ class Lock {
   Lock &operator=(const Lock &) = delete;
 };
 
-// Sans attente : vrai si le bus était libre. Il le reste jusqu'à la destruction.
+// Without waiting: true if the bus was free. It stays so until destruction.
 class TryLock {
  public:
   TryLock();

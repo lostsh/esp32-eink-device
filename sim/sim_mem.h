@@ -1,5 +1,5 @@
 #pragma once
-// Allocateur du simulateur : compte les blocs vivants, pour détecter les fuites entre apps.
+// Simulator allocator: counts live blocks, to detect leaks between apps.
 #include <stddef.h>
 #ifdef __cplusplus
 extern "C" {

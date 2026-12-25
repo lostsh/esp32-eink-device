@@ -76,7 +76,7 @@ class Inflater : public Source {
     inAt_ += in;
     from_ = to_;
     to_ = (to_ + out) % TINFL_LZ_DICT_SIZE;
-    // La taille annoncée fait foi : une archive piégée ne peut pas produire plus.
+    // The announced size is authoritative: a malicious archive cannot produce more.
     ready_ = std::min<size_t>(out, left_);
     done_ = status == TINFL_STATUS_DONE;
     failed_ = status < 0;
@@ -89,7 +89,7 @@ class Inflater : public Source {
   bool inputDone_ = false, done_ = false, failed_ = false;
 };
 
-// Signale un contenu plus court qu'annoncé ou dont la somme de contrôle est fausse.
+// Reports contents shorter than announced or with a wrong checksum.
 class Checked : public Source {
  public:
   Checked(std::unique_ptr<Source> source, const Zip::Entry &e) : source_(std::move(source)), left_(e.size), expected_(e.crc) {}
@@ -123,11 +123,11 @@ bool Zip::step() {
   return stage_ == FindEnd || stage_ == ReadDirectory;
 }
 
-// L'enregistrement de fin (22 octets) peut être suivi d'un commentaire de 64 Ko au plus.
+// The end record (22 bytes) may be followed by a comment of 64 KB at most.
 bool Zip::findEnd() {
   const uint32_t size = file_->size();
   if (scanned_ >= size || scanned_ > 0xFFFF + 22) return false;
-  const uint32_t end = std::min(size, size - scanned_ + 21);  // chevauche le bloc précédent
+  const uint32_t end = std::min(size, size - scanned_ + 21);  // overlaps the previous block
   const uint32_t begin = end > kBlock ? end - kBlock : 0;
   buffer_.resize(end - begin);
   if (!readAt(*file_, begin, buffer_.data(), buffer_.size())) return false;
@@ -147,7 +147,7 @@ bool Zip::findEnd() {
 }
 
 bool Zip::readDirectory() {
-  // Un bloc contient toujours au moins une entrée complète, sauf nom ou extra démesurés.
+  // A block always contains at least one complete entry, unless the name or extra field is oversized.
   buffer_.resize(std::min(left_, 2 * kBlock));
   if (!readAt(*file_, at_, buffer_.data(), buffer_.size())) return false;
   size_t used = 0;
@@ -166,7 +166,7 @@ bool Zip::readDirectory() {
   at_ += used;
   left_ -= used;
   if (entries_.size() < count_ && left_ >= 46) return used > 0;
-  // Un répertoire incomplet reste utilisable si les fichiers essentiels y sont.
+  // An incomplete directory is still usable if the essential files are in it.
   std::stable_sort(entries_.begin(), entries_.end(), [](const Entry &a, const Entry &b) { return a.name < b.name; });
   std::vector<uint8_t>().swap(buffer_);
   stage_ = Ready;

@@ -20,8 +20,8 @@
 #include "spi_bus.h"
 #include "touch.h"
 
-// Fournis par la messagerie mesh, absente de certaines versions du firmware.
-// meshIdleMs() : délai avant sa prochaine échéance, 0 si elle travaille, UINT32_MAX si elle n'en a pas.
+// Provided by mesh messaging, which some firmware versions leave out.
+// meshIdleMs(): time until its next deadline, 0 if it is working, UINT32_MAX if it has none.
 #if __has_include("mesh_power.h") && __has_include("mesh/service.h")
 #include "mesh/service.h"
 #include "mesh_power.h"
@@ -40,10 +40,10 @@ extern const uint8_t offImage3[] asm("_binary_data_off_3_bin_start");
 
 namespace power {
 
-static constexpr uint32_t kBootGraceMs = 30000;  // le temps de flasher une carte qui dormirait mal
-static constexpr uint32_t kIdleMs = 1500;        // après le dernier appui
-static constexpr uint32_t kRadioMs = 100;        // après un réveil par la radio
-static constexpr uint32_t kMaxSleepMs = 5000;    // réveil garanti, qui sert aussi à voir l'USB arriver
+static constexpr uint32_t kBootGraceMs = 30000;  // time to flash a board that would not sleep properly
+static constexpr uint32_t kIdleMs = 1500;        // after the last touch
+static constexpr uint32_t kRadioMs = 100;        // after a wake-up by the radio
+static constexpr uint32_t kMaxSleepMs = 5000;    // guaranteed wake-up, also used to notice USB
 static constexpr uint32_t kMinSleepMs = 20;
 static constexpr uint32_t kOffWaitMs = 10000;
 static constexpr uint32_t kReportMs = 30 * 60000;
@@ -52,8 +52,8 @@ static constexpr int kEmptyMv = 3300;
 static constexpr uint64_t kOffCheckUs = 10 * 60 * 1000000ULL;
 
 static constexpr uint32_t kMagic = 0x51EE9A5E;
-RTC_NOINIT_ATTR static uint32_t sleepMark;  // vaut kMagic pendant une veille légère
-RTC_DATA_ATTR static uint32_t offMark;      // vaut kMagic si la veille profonde remplace l'extinction
+RTC_NOINIT_ATTR static uint32_t sleepMark;  // kMagic during a light sleep
+RTC_DATA_ATTR static uint32_t offMark;      // kMagic when deep sleep stands in for power-off
 
 static Preferences prefs;
 static bool sleepWanted = true;
@@ -94,7 +94,7 @@ void activity() {
   stayAwake(kIdleMs);
 }
 
-// --- Chargeur ---------------------------------------------------------------
+// --- Charger ----------------------------------------------------------------
 
 static bool chargerRead(uint8_t reg, uint8_t *value) {
   Wire.beginTransmission(I2C_ADDR_CHARGER);
@@ -111,48 +111,48 @@ static bool chargerWrite(uint8_t reg, uint8_t value) {
   return Wire.endTransmission() == 0;
 }
 
-// La broche VBUS du BQ25896 est reliée au connecteur USB. REG0B : source d'entrée (bits 7-5)
-// et entrée valide (bit 2). Dans le doute, on suppose l'USB branché : la carte reste joignable.
+// The BQ25896 VBUS pin is wired to the USB connector. REG0B: input source (bits 7-5)
+// and input good (bit 2). When in doubt, assume USB is plugged in: the board stays reachable.
 static bool vbusPresent() {
   uint8_t status;
   return !chargerRead(0x0B, &status) || (status & 0xE4);
 }
 
 bool usbPresent() {
-  // Second témoin : les trames qu'un ordinateur envoie chaque milliseconde.
+  // Second witness: the frames a computer sends every millisecond.
   return HWCDC::isPlugged() || vbusPresent();
 }
 
-// 1 A au plus sur l'USB (REG00, bits 5-0). Le BQ25896 revient à 3,25 A à chaque branchement,
-// d'où une vérification régulière.
+// 1 A at most from USB (REG00, bits 5-0). The BQ25896 goes back to 3.25 A each time it is
+// plugged in, hence a regular check.
 static void limitInput() {
   static constexpr uint8_t kLimit = (1000 - 100) / 50;
   uint8_t value;
   if (chargerRead(0x00, &value) && (value & 0x3F) != kLimit) chargerWrite(0x00, (value & 0xC0) | kLimit);
 }
 
-// Coupe le transistor de la batterie (REG09, BATFET_DIS sans délai). Sans USB, la carte
-// s'arrête ici ; seuls le bouton PWR et le branchement de l'USB la rallument.
+// Turns off the battery transistor (REG09, BATFET_DIS without delay). Without USB the board
+// stops here; only the PWR button or plugging in USB turns it back on.
 static void cutBattery() {
   uint8_t value;
   for (int i = 0; i < 3; i++) {
     if (chargerRead(0x09, &value) && chargerWrite(0x09, (value & ~0x08) | 0x20)) {
       delay(2000);
-      chargerWrite(0x09, value & ~0x20);  // toujours là : la batterie doit pouvoir charger
+      chargerWrite(0x09, value & ~0x20);  // still here: the battery must be able to charge
       return;
     }
     delay(50);
   }
 }
 
-// --- Veille légère ----------------------------------------------------------
+// --- Light sleep ------------------------------------------------------------
 
 static bool wifiActive() {
   wifi_mode_t mode;
   return esp_wifi_get_mode(&mode) == ESP_OK && mode != WIFI_MODE_NULL;
 }
 
-// Prochain minuteur d'une app. La lecture du tactile est à part : c'est la broche qui réveille.
+// Next timer of an app. Touch polling is separate: its pin does the waking.
 static uint32_t nextTimerMs() {
   uint32_t next = UINT32_MAX;
   for (lv_timer_t *t = lv_timer_get_next(nullptr); t; t = lv_timer_get_next(t)) {
@@ -165,7 +165,7 @@ static uint32_t nextTimerMs() {
   return next;
 }
 
-// Durée de veille possible, 0 si quelque chose l'interdit.
+// Possible sleep duration, 0 if something forbids it.
 static uint32_t sleepBudget(bool busy) {
   if (busy || holds > 0 || static_cast<int32_t>(awakeUntil - millis()) > 0) return 0;
   if (lv_disp_get_inactive_time(nullptr) < kIdleMs || lv_disp_get_default()->inv_p) return 0;
@@ -174,13 +174,13 @@ static uint32_t sleepBudget(bool busy) {
   const uint32_t alarm = alarmUs <= 0 ? 0 : alarmUs / 1000 > UINT32_MAX ? UINT32_MAX : alarmUs / 1000;
   const uint32_t ms = LV_MIN(LV_MIN(kMaxSleepMs, mesh), LV_MIN(alarm, nextTimerMs()));
   if (ms < kMinSleepMs || wifiActive()) return 0;
-  // Une tâche tourne sur l'autre cœur : la veille la figerait au milieu de son travail.
+  // A task is running on the other core: sleeping would freeze it mid-work.
   if (xTaskGetCurrentTaskHandleForCPU(0) != xTaskGetIdleTaskHandleForCPU(0)) return 0;
   return ms;
 }
 
-// Le compteur de FreeRTOS s'arrête en veille : sans rattrapage, les attentes des autres tâches
-// s'allongeraient d'autant. Exécuté sur le cœur 0 pour que ses tâches prêtes démarrent aussitôt.
+// The FreeRTOS counter stops during sleep: without catching up, the waits of the other tasks
+// would last that much longer. Runs on core 0 so that its ready tasks start right away.
 static void catchUpTicks(void *ticks) {
   xTaskCatchUpTicks(reinterpret_cast<uintptr_t>(ticks));
   vTaskSuspendAll();
@@ -189,8 +189,8 @@ static void catchUpTicks(void *ticks) {
 
 static void lightSleep(uint32_t ms) {
   const uint32_t tickOffset = millis() - xTaskGetTickCount() * portTICK_PERIOD_MS;
-  // Le réveil se fait sur un niveau et partage sa configuration avec les interruptions sur front :
-  // sans les couper, la broche encore active au réveil bloquerait le processeur dans l'interruption.
+  // Waking works on a level and shares its configuration with the edge interrupts: unless they are
+  // disabled, a pin still active on wake-up would trap the CPU in the interrupt.
   uint32_t edge[4], enabled[4];
   for (int i = 0; i < 4; i++) {
     edge[i] = GPIO.pin[kWakePins[i].pin].int_type;
@@ -220,7 +220,7 @@ static void lightSleep(uint32_t ms) {
     else GPIO.status1_w1tc.intr_st = 1u << (pin - 32);
     if (enabled[i]) gpio_intr_enable(pin);
   }
-  // Le front du paquet est passé pendant la veille : on rejoue son interruption.
+  // The packet's edge went by during sleep: replay its interrupt.
   if (gpio_get_level(static_cast<gpio_num_t>(PIN_LORA_IRQ))) GPIO.status_w1ts = 1u << PIN_LORA_IRQ;
 
   if (err != ESP_OK) rejected++;
@@ -237,13 +237,13 @@ static void lightSleep(uint32_t ms) {
 
 static void report() {
   const Stats s = stats();
-  log_i("veille : %u s sur %u ; réveils : tactile %u, radio %u, boutons %u, minuterie %u ; refus %u", s.asleepS,
+  log_i("sleep: %u s of %u; wake-ups: touch %u, radio %u, buttons %u, timer %u; refused %u", s.asleepS,
         s.uptimeS, s.touch, s.radio, s.button, s.timer, rejected);
 }
 
 static void housekeeping() {
   static uint32_t resyncAt = 0, reportAt = 0;
-  if (holds == 0 && millis() - resyncAt >= kHourMs) {  // jamais pendant une synchro, qui écrit la RTC
+  if (holds == 0 && millis() - resyncAt >= kHourMs) {  // never during a sync, which writes the RTC
     resyncAt = millis();
     rtc::resync();
   }
@@ -255,17 +255,17 @@ static void housekeeping() {
 }
 
 void idle(bool busy) {
-  // Une échéance passée suit le présent : au-delà de 25 jours, elle paraîtrait à venir.
+  // A past deadline follows the present: beyond 25 days it would seem to be in the future.
   if (static_cast<int32_t>(awakeUntil - millis()) <= 0) awakeUntil = millis();
   housekeeping();
   spi_bus::idle();
   if (lv_disp_get_inactive_time(nullptr) < kIdleMs) lastActivity = millis();
 
   const uint32_t ms = sleepBudget(busy);
-  // Branchée, la carte n'est réinterrogée qu'une fois par seconde.
+  // When plugged in, the board is only queried once per second.
   if (ms && sleepWanted && !sleepCrashed && !(usbSeen && millis() - usbCheckedAt < 1000)) {
-    // Bus SPI pris le temps de la veille : aucune transaction ne peut être coupée en deux.
-    // Le bus I2C n'est utilisé que par loop(), ou par une tâche qui tient un Hold.
+    // SPI bus held for the duration of the sleep: no transaction can be cut in half.
+    // The I2C bus is only used by loop(), or by a task holding a Hold.
     const spi_bus::TryLock bus;
     usbSeen = usbPresent();
     usbCheckedAt = millis();
@@ -277,13 +277,13 @@ void idle(bool busy) {
       return;
     }
   }
-  // Éveillée sans rien à faire : l'APB reste à 80 MHz, donc SPI, I2C et minuteries ne changent pas.
-  // Le rendu remonte la fréquence de lui-même (voir begin).
+  // Awake with nothing to do: APB stays at 80 MHz, so SPI, I2C and timers are unaffected.
+  // Rendering raises the frequency by itself (see begin).
   setCpuFrequencyMhz(ms ? 80 : 240);
   delay(5);
 }
 
-// --- Extinction -------------------------------------------------------------
+// --- Power-off --------------------------------------------------------------
 
 const char *shouldTurnOff() {
   static uint32_t checkedAt = 0;
@@ -291,12 +291,12 @@ const char *shouldTurnOff() {
   if (millis() - checkedAt < 60000) return nullptr;
   checkedAt = millis();
   const hal::Battery b = hal::battery();
-  // La tension plutôt que le pourcentage : la jauge n'est pas forcément réglée pour cette batterie.
+  // Voltage rather than percentage: the gauge may not be configured for this battery.
   low = b.valid && b.milliamps <= 0 && b.millivolts > 2500 && b.millivolts < kEmptyMv ? low + 1 : 0;
   if (low < 3 && !(offHours && millis() - lastActivity > offHours * kHourMs)) return nullptr;
   if (usbPresent()) return nullptr;
-  if (low >= 3) return "Batterie vide : brancher l'USB";
-  // Tant que la radio mesh écoute, elle doit rester joignable.
+  if (low >= 3) return "Battery empty: plug in USB";
+  // While the mesh radio is listening, it must stay reachable.
   return holds > 0 || autoOffPaused() ? nullptr : "";
 }
 
@@ -308,7 +308,7 @@ const uint8_t *offImage(int index) {
 }
 
 [[noreturn]] static void deepSleep() {
-  // Réveil par BOOT (broche tirée à 3,3 V par R79). Le minuteur vérifie si l'USB a été retiré.
+  // Woken by BOOT (pin pulled to 3.3 V by R79). The timer checks whether USB was unplugged.
   offMark = kMagic;
   rtc_gpio_deinit(static_cast<gpio_num_t>(PIN_BOOT));
   esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
@@ -319,15 +319,15 @@ const uint8_t *offImage(int index) {
   for (;;) {}
 }
 
-// Attend les écritures et la radio, puis bloque tout nouvel accès au bus.
+// Waits for writes and the radio, then blocks any new access to the bus.
 static void settle() {
   meshFlush();
   const uint32_t start = millis();
   while ((holds > 0 || meshIdleMs() == 0) && millis() - start < kOffWaitMs) delay(20);
-  meshFlush();  // les accusés arrivés pendant l'attente ; avant le verrou SPI, que la tâche mesh peut attendre
-  log_i("arrêt, %d tâche(s) encore active(s)", holds.load());
+  meshFlush();  // acknowledgements received while waiting; before the SPI lock, which the mesh task may be waiting for
+  log_i("stopping, %d task(s) still active", holds.load());
   report();
-  // Jamais relâché : plus aucune tâche ne peut commencer une écriture.
+  // Never released: no task can start a write any more.
   static spi_bus::Lock *forever = new spi_bus::Lock;
   (void)forever;
   SD.end();
@@ -342,19 +342,19 @@ void off() {
   settle();
   ledc_stop(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, 0);
 
-  delay(500);  // la dalle finit de décharger ses tensions
+  delay(500);  // the panel finishes discharging its voltages
   if (!vbusPresent()) cutBattery();
-  // Encore alimentée : USB branché, ou coupure refusée.
+  // Still powered: USB plugged in, or the cut was refused.
   touch::sleep();
   spi_bus::cutRail();
   gpio_hold_en(static_cast<gpio_num_t>(PIN_LORA_RST));
-  while (digitalRead(PIN_BOOT) == LOW) delay(10);  // sinon réveil immédiat
+  while (digitalRead(PIN_BOOT) == LOW) delay(10);  // otherwise it wakes immediately
   deepSleep();
 }
 
 void resumeOff() {
   if (offMark == kMagic && esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER) {
-    gpio_deep_sleep_hold_dis();  // libère le bus I2C ; radio et tactile gardent leur propre maintien
+    gpio_deep_sleep_hold_dis();  // frees the I2C bus; radio and touch keep their own hold
     Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL);
     if (!vbusPresent()) cutBattery();
     deepSleep();
@@ -366,7 +366,7 @@ void resumeOff() {
   rtc_gpio_deinit(static_cast<gpio_num_t>(PIN_BOOT));
 }
 
-// --- Réglages et état -------------------------------------------------------
+// --- Settings and state -----------------------------------------------------
 
 bool autoSleep() { return sleepWanted; }
 void setAutoSleep(bool on) {
@@ -391,9 +391,9 @@ Stats stats() {
   Stats s = counts;
   s.asleepS = asleepUs / 1000000;
   s.uptimeS = esp_timer_get_time() / 1000000;
-  if (!sleepWanted) s.blocked = "coupée";
-  else if (sleepCrashed) s.blocked = "coupée après un plantage";
-  else if (usbPresent()) s.blocked = "en pause, USB branché";
+  if (!sleepWanted) s.blocked = "off";
+  else if (sleepCrashed) s.blocked = "off after a crash";
+  else if (usbPresent()) s.blocked = "paused, USB plugged in";
   return s;
 }
 
@@ -408,14 +408,14 @@ void begin() {
                      reason == ESP_RST_WDT || reason == ESP_RST_BROWNOUT;
   sleepCrashed = crash && sleepMark == kMagic;
   sleepMark = 0;
-  if (sleepCrashed) log_e("redémarrage pendant une veille (raison %d) : veille coupée jusqu'au prochain démarrage", reason);
-  else log_i("démarrage, raison %d", reason);
+  if (sleepCrashed) log_e("restart during sleep (reason %d): sleep disabled until the next boot", reason);
+  else log_i("boot, reason %d", reason);
 
   pinMode(PIN_BOOT, INPUT_PULLUP);
   pinMode(PIN_EXPANDER_INT, INPUT_PULLUP);
-  // La PSRAM est sur la même alimentation que la flash : la couper effacerait l'écran et les apps.
+  // The PSRAM shares the flash power supply: cutting it would erase the screen and the apps.
   esp_sleep_pd_config(ESP_PD_DOMAIN_VDDSDIO, ESP_PD_OPTION_ON);
-  // La dalle est pilotée ligne à ligne par le processeur : pleine vitesse pendant le rendu.
+  // The CPU drives the panel line by line: full speed while rendering.
   if (lv_disp_t *disp = lv_disp_get_default())
     disp->driver->render_start_cb = [](lv_disp_drv_t *) { setCpuFrequencyMhz(240); };
   limitInput();

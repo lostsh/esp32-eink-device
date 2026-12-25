@@ -1,21 +1,21 @@
 #pragma once
-// Heure de l'appareil : la PCF8563 garde l'heure UTC carte éteinte (pile de secours),
-// l'heure système en est déduite. Fuseau : Europe/Paris.
+// Device time: the PCF8563 keeps UTC while the board is off (backup cell),
+// and the system time is derived from it. Time zone: Europe/Paris.
 #include <time.h>
 
 namespace rtc {
 
 constexpr char kTimezone[] = "CET-1CEST,M3.5.0,M10.5.0/3";
 
-// Règle l'heure système si la puce donne une heure crédible.
+// Sets the system time if the chip gives a credible one.
 void begin();
-// Heure locale. Faux tant qu'aucune source fiable n'a donné l'heure.
+// Local time. False until a reliable source has given the time.
 bool now(tm *local);
-// Réglage à la main, en heure locale. Faux si la date est refusée.
+// Manual setting, in local time. False if the date is rejected.
 bool set(tm local);
-// Après une synchro NTP : l'heure système est juste, on la recopie dans la puce.
+// After an NTP sync: the system time is right, copy it to the chip.
 void save();
-// L'oscillateur interne dérive en veille : à appeler de temps en temps pour se recaler sur le quartz.
+// The internal oscillator drifts during sleep: call from time to time to realign on the crystal.
 void resync();
 
 }  // namespace rtc

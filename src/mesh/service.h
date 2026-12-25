@@ -1,6 +1,6 @@
 #pragma once
-// Messagerie MeshCore vue par les apps. Sur la carte : src/hal/mesh_service.cpp ; sur PC :
-// sim/mesh_sim.cpp. Les deux s'appuient sur Node (node.h), qui contient tout le protocole.
+// MeshCore messaging as seen by the apps. On the board: src/hal/mesh_service.cpp; on PC:
+// sim/mesh_sim.cpp. Both rely on Node (node.h), which contains the whole protocol.
 #include <stddef.h>
 #include <stdint.h>
 
@@ -8,30 +8,30 @@
 
 namespace messaging {
 
-constexpr size_t kNameSize = 32;   // zéro final compris, limite du protocole
-constexpr size_t kTextSize = 161;  // idem
+constexpr size_t kNameSize = 32;   // including the final zero, protocol limit
+constexpr size_t kTextSize = 161;  // same
 
-using Id = uint64_t;  // conversation : un canal ou un contact
+using Id = uint64_t;  // conversation: a channel or a contact
 
-enum class Consent : uint8_t { Unasked, Refused, Granted };  // droit d'émettre
+enum class Consent : uint8_t { Unasked, Refused, Granted };  // right to transmit
 enum class State : uint8_t { Received, Pending, Sent, Delivered, Failed };
 enum class Result : uint8_t { Ok, NoRadio, Forbidden, AirtimeSpent, TooSoon, TooLong, Unknown, Full };
 
 struct Conversation {
   Id id;
   bool channel;
-  char key[5];          // début de la clé publique, distingue deux homonymes ; vide pour un canal
+  char key[5];          // start of the public key, tells two identical names apart; empty for a channel
   uint16_t unread;
-  uint32_t at;          // heure du dernier message, 0 si inconnue ou s'il n'y en a pas
+  uint32_t at;          // time of the last message, 0 if unknown or if there is none
   char name[kNameSize];
-  char preview[72];     // début du dernier message, vide s'il n'y en a pas
+  char preview[72];     // start of the last message, empty if there is none
 };
 
 struct Message {
   uint32_t id;
   State state;
-  uint32_t at;             // 0 si l'heure était inconnue
-  char author[kNameSize];  // canaux seulement ; annoncé par l'expéditeur, invérifiable
+  uint32_t at;             // 0 if the time was unknown
+  char author[kNameSize];  // channels only; announced by the sender, cannot be verified
   char text[kTextSize];
 };
 
@@ -39,35 +39,35 @@ struct Status {
   bool radio;
   Consent consent;
   int powerDbm;
-  uint32_t airtimeMs;       // émis depuis une heure
-  uint32_t airtimeLimitMs;  // maximum légal sur une heure
+  uint32_t airtimeMs;       // transmitted in the last hour
+  uint32_t airtimeLimitMs;  // legal maximum over one hour
   int contacts;
   char name[kNameSize];
-  char key[17];             // début de la clé publique, en hexadécimal
+  char key[17];             // start of the public key, in hexadecimal
 };
 
 void begin();
-// À appeler dans loop() : c'est là que les fichiers sont écrits. Une écriture en flash fige les
-// deux cœurs, elle gâcherait un rafraîchissement e-ink mené au même moment par une autre tâche.
+// Call in loop(): this is where the files are written. A flash write freezes both cores and
+// would spoil an e-ink refresh done at the same moment by another task.
 void update();
-void flush();  // écrit tout de suite ce qui attend, avant une extinction
+void flush();  // writes whatever is pending right away, before a power-off
 
-uint32_t revision();  // change dès qu'un message, un contact, un canal ou un réglage change
-int unread();         // total des non-lus ; très léger
+uint32_t revision();  // changes whenever a message, contact, channel or setting changes
+int unread();         // total unread; very cheap
 
 Status status();
-std::vector<Conversation> conversations();  // canaux et contacts, activité récente d'abord
-std::vector<Message> messages(Id conversation);  // du plus ancien au plus récent
+std::vector<Conversation> conversations();  // channels and contacts, recent activity first
+std::vector<Message> messages(Id conversation);  // oldest to most recent
 void markRead(Id conversation);
 
-size_t maxText(Id conversation);  // en octets UTF-8
+size_t maxText(Id conversation);  // in UTF-8 bytes
 Result send(Id conversation, const char *text);
-Result retry(uint32_t message);  // un message en échec
+Result retry(uint32_t message);  // a failed message
 Result announce();
-Result joinChannel(const char *name);  // canal ouvert « #nom »
-void forget(Id conversation);          // supprime le contact ou le canal, et ses messages
+Result joinChannel(const char *name);  // open channel "#name"
+void forget(Id conversation);          // deletes the contact or channel, and its messages
 
-bool setName(const char *name);  // faux si vide
+bool setName(const char *name);  // false if empty
 void setTransmit(bool allowed);
 void setPower(int dbm);
 

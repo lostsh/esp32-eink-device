@@ -17,13 +17,13 @@ class Launcher : public App {
     for (const AppInfo *app : kTiles) addTile(root, app);
   }
 
-  // Un message reçu se voit depuis l'accueil.
+  // A received message shows on the home screen.
   void onUpdate() override {
     const int unread = messaging::unread();
     if (unread == shown_) return;
     shown_ = unread;
     char text[24] = "";
-    if (unread) snprintf(text, sizeof text, unread > 1 ? "%d non lus" : "%d non lu", unread);
+    if (unread) snprintf(text, sizeof text, "%d unread", unread);
     ui::setText(unread_, text);
   }
 
@@ -50,6 +50,6 @@ class Launcher : public App {
 
 }  // namespace
 
-const AppInfo launcher = {"Accueil", nullptr, []() -> App * { return new Launcher; }};
+const AppInfo launcher = {"Home", nullptr, []() -> App * { return new Launcher; }};
 
 }  // namespace apps

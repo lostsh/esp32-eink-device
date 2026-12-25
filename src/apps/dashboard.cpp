@@ -12,25 +12,25 @@ namespace {
 
 struct Condition {
   const char *text;
-  const char *icon;  // glyphe de font_icons_96
+  const char *icon;  // glyph from font_icons_96
 };
 
-// Codes météo OMM renvoyés par Open-Meteo.
+// WMO weather codes returned by Open-Meteo.
 Condition describe(int code) {
   static constexpr char kSun[] = "\xEF\x86\x85", kSunCloud[] = "\xEF\x9B\x84", kCloud[] = "\xEF\x83\x82",
                         kFog[] = "\xEF\x9D\x9F", kRain[] = "\xEF\x9C\xBD", kShowers[] = "\xEF\x9D\x80",
                         kSnow[] = "\xEF\x8B\x9C", kStorm[] = "\xEF\x83\xA7";
-  if (code == 0) return {"Ciel dégagé", kSun};
-  if (code == 1) return {"Plutôt dégagé", kSun};
-  if (code == 2) return {"Partiellement nuageux", kSunCloud};
-  if (code == 45 || code == 48) return {"Brouillard", kFog};
-  if (code >= 51 && code <= 57) return {"Bruine", kRain};
-  if (code == 65 || code == 67) return {"Forte pluie", kShowers};
-  if (code >= 61 && code <= 67) return {"Pluie", kRain};
-  if ((code >= 71 && code <= 77) || code == 85 || code == 86) return {"Neige", kSnow};
-  if (code >= 80 && code <= 82) return {"Averses", kShowers};
-  if (code >= 95) return {"Orages", kStorm};
-  return {"Couvert", kCloud};
+  if (code == 0) return {"Clear sky", kSun};
+  if (code == 1) return {"Mostly clear", kSun};
+  if (code == 2) return {"Partly cloudy", kSunCloud};
+  if (code == 45 || code == 48) return {"Fog", kFog};
+  if (code >= 51 && code <= 57) return {"Drizzle", kRain};
+  if (code == 65 || code == 67) return {"Heavy rain", kShowers};
+  if (code >= 61 && code <= 67) return {"Rain", kRain};
+  if ((code >= 71 && code <= 77) || code == 85 || code == 86) return {"Snow", kSnow};
+  if (code >= 80 && code <= 82) return {"Showers", kShowers};
+  if (code >= 95) return {"Thunderstorms", kStorm};
+  return {"Overcast", kCloud};
 }
 
 class Dashboard : public App {
@@ -57,7 +57,7 @@ class Dashboard : public App {
  private:
   enum Tab { Today, Cyber, Tech, TabCount };
 
-  // --- Cadre ---
+  // --- Frame ---
 
   void addFooter() {
     lv_obj_t *footer = ui::box(root_);
@@ -75,7 +75,7 @@ class Dashboard : public App {
   }
 
   void addTabs() {
-    static const char *const kNames[] = {"Aujourd'hui", "Cyber", "Tech"};
+    static const char *const kNames[] = {"Today", "Cyber", "Tech"};
     lv_obj_t *bar = ui::box(root_);
     lv_obj_set_size(bar, lv_pct(100), 84);
     lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);
@@ -107,10 +107,10 @@ class Dashboard : public App {
     revision_ = feeds::revision();
     const feeds::Snapshot s = feeds::snapshot();
     const bool running = s.state == feeds::SyncState::Running;
-    std::string text = running ? "Mise à jour en cours…" : s.message;
-    if (text.empty() && !s.data.syncedAt.empty()) text = "Mis à jour le " + s.data.syncedAt;
+    std::string text = running ? "Updating…" : s.message;
+    if (text.empty() && !s.data.syncedAt.empty()) text = "Updated " + s.data.syncedAt;
     ui::setText(status_, text.c_str());
-    // Pendant la synchro les données ne changent pas : ne pas reconstruire la page pour rien.
+    // The data does not change during a sync: do not rebuild the page for nothing.
     if (running && built_) return;
     if (qr_) closeQr();
     data_ = s.data;
@@ -129,18 +129,18 @@ class Dashboard : public App {
     switch (tab_) {
       case Today:
         showWeather();
-        section("Dernière alerte", data_.alerts, 1);
-        section("À lire", data_.lobsters, 1);
+        section("Latest alert", data_.alerts, 1);
+        section("Worth reading", data_.lobsters, 1);
         break;
       case Cyber:
-        section("Alertes CERT-FR", data_.alerts, 3);
-        section("Failles exploitées", data_.exploited, 4);
+        section("CERT-FR alerts", data_.alerts, 3);
+        section("Exploited vulnerabilities", data_.exploited, 4);
         break;
       default:
         section("Lobsters", data_.lobsters, 4);
         section("LinuxFr.org", data_.linuxfr, 2);
     }
-    // Plutôt une ligne en moins qu'une ligne coupée.
+    // Better one line less than a truncated line.
     lv_obj_update_layout(body_);
     while (lv_obj_get_child_cnt(body_) > 0) {
       lv_obj_t *last = lv_obj_get_child(body_, -1);
@@ -151,15 +151,15 @@ class Dashboard : public App {
 
   void showHelp() {
     lv_obj_t *l = ui::label(body_, &font_ui_24,
-                            "Pas encore de données.\n\n"
-                            "1. Copie config.example.json sur la carte SD sous le nom config.json.\n\n"
-                            "2. Remplis ton réseau Wi-Fi et ta ville.\n\n"
-                            "3. Insère la carte SD, redémarre, puis touche l'icône en bas à droite.");
+                            "No data yet.\n\n"
+                            "1. Copy config.example.json to the SD card as config.json.\n\n"
+                            "2. Fill in your Wi-Fi network and your city.\n\n"
+                            "3. Insert the SD card, restart, then tap the icon at the bottom right.");
     lv_obj_set_width(l, lv_pct(100));
     lv_obj_set_style_pad_top(l, 40, 0);
   }
 
-  // --- Météo ---
+  // --- Weather ---
 
   void showWeather() {
     const feeds::Weather &w = data_.weather;
@@ -167,7 +167,7 @@ class Dashboard : public App {
     char text[96];
     const Condition sky = describe(w.code);
 
-    lv_obj_t *head = ui::label(body_, &font_ui_24, (w.city + ", " + feeds::longDate(w.date) + (w.stale ? " (ancien)" : "")).c_str());
+    lv_obj_t *head = ui::label(body_, &font_ui_24, (w.city + ", " + feeds::longDate(w.date) + (w.stale ? " (old)" : "")).c_str());
     lv_label_set_long_mode(head, LV_LABEL_LONG_DOT);
     lv_obj_set_size(head, lv_pct(100), 30);
 
@@ -183,7 +183,7 @@ class Dashboard : public App {
     lv_obj_align(ui::label(main, &font_ui_32, sky.text), LV_ALIGN_BOTTOM_LEFT, 172, -8);
 
     ui::label(body_, &font_ui_24, feeds::rainSummary(w).c_str());
-    snprintf(text, sizeof text, "Vent %d km/h · Soleil %s – %s", rounded(w.wind), w.sunrise.c_str(), w.sunset.c_str());
+    snprintf(text, sizeof text, "Wind %d km/h · Sun %s – %s", rounded(w.wind), w.sunrise.c_str(), w.sunset.c_str());
     lv_obj_set_style_pad_top(ui::label(body_, &font_ui_22, text), 8, 0);
 
     lv_obj_t *strip = ui::box(body_);
@@ -204,17 +204,17 @@ class Dashboard : public App {
 
   static int rounded(float v) { return static_cast<int>(lroundf(v)); }
 
-  // --- Listes ---
+  // --- Lists ---
 
   void section(const char *title, const feeds::Section &s, size_t limit) {
-    lv_obj_t *head = ui::label(body_, &font_ui_24, (std::string(title) + (s.stale ? " (ancien)" : "")).c_str());
+    lv_obj_t *head = ui::label(body_, &font_ui_24, (std::string(title) + (s.stale ? " (old)" : "")).c_str());
     lv_obj_set_width(head, lv_pct(100));
     lv_obj_set_style_pad_top(head, 10, 0);
     lv_obj_set_style_pad_bottom(head, 4, 0);
     lv_obj_set_style_border_width(head, 3, 0);
     lv_obj_set_style_border_side(head, LV_BORDER_SIDE_BOTTOM, 0);
-    lv_obj_set_style_pad_left(head, -3, 0);  // LVGL réserve la bordure des quatre côtés
-    if (s.items.empty()) ui::label(body_, &font_ui_22, "Indisponible");
+    lv_obj_set_style_pad_left(head, -3, 0);  // LVGL reserves the border on all four sides
+    if (s.items.empty()) ui::label(body_, &font_ui_22, "Unavailable");
     for (size_t i = 0; i < s.items.size() && i < limit; i++) row(s.items[i]);
   }
 
@@ -230,7 +230,7 @@ class Dashboard : public App {
 
     lv_obj_t *title = ui::label(line, &font_ui_24, item.title.c_str());
     lv_obj_set_width(title, lv_pct(100));
-    // Deux lignes au plus, une seule si le titre est court.
+    // Two lines at most, only one if the title is short.
     lv_point_t size;
     lv_txt_get_size(&size, item.title.c_str(), &font_ui_24, 0, 0, 492, LV_TEXT_FLAG_NONE);
     const int lineHeight = lv_font_get_line_height(&font_ui_24);
@@ -240,12 +240,12 @@ class Dashboard : public App {
 
     if (item.url.empty()) return;
     lv_obj_add_flag(line, LV_OBJ_FLAG_CLICKABLE);
-    // L'élément appartient à data_, qui ne change qu'avec une reconstruction de la page.
+    // The item belongs to data_, which only changes when the page is rebuilt.
     lv_obj_set_user_data(line, const_cast<feeds::Item *>(&item));
     lv_obj_add_event_cb(line, onItem, LV_EVENT_CLICKED, this);
   }
 
-  // --- QR code : ouvre l'article sur le téléphone ---
+  // --- QR code: opens the article on the phone ---
 
   static void onItem(lv_event_t *e) {
     static_cast<Dashboard *>(lv_event_get_user_data(e))
@@ -269,7 +269,7 @@ class Dashboard : public App {
     lv_obj_t *code = lv_qrcode_create(qr_, 400, lv_color_black(), lv_color_white());
     lv_obj_align(code, LV_ALIGN_CENTER, 0, 50);
     if (lv_qrcode_update(code, item.url.data(), item.url.size()) != LV_RES_OK) lv_obj_del(code);
-    lv_obj_align(ui::label(qr_, &font_ui_24, "Scanne pour lire. Touche pour fermer."), LV_ALIGN_BOTTOM_MID, 0, -50);
+    lv_obj_align(ui::label(qr_, &font_ui_24, "Scan to read. Tap to close."), LV_ALIGN_BOTTOM_MID, 0, -50);
   }
 
   void closeQr() {

@@ -1,5 +1,5 @@
 #pragma once
-// Un livre ouvert, EPUB ou TXT : liste des chapitres, table des matières, titre.
+// An open book, EPUB or TXT: chapter list, table of contents, title.
 #include "chapter.h"
 
 namespace reader {
@@ -7,8 +7,8 @@ namespace reader {
 struct TocEntry {
   uint16_t chapter;
   uint8_t level;
-  uint32_t title;    // position dans Book::titles_
-  uint64_t anchor;   // hash de l'ancre, 0 pour le début du chapitre
+  uint32_t title;    // position in Book::titles_
+  uint64_t anchor;   // hash of the anchor, 0 for the start of the chapter
 };
 
 class Book {
@@ -16,19 +16,19 @@ class Book {
   explicit Book(const std::string &path);
   ~Book();
 
-  // Avance l'ouverture d'un bloc. Faux quand c'est terminé, voir error().
+  // Advances the opening by one block. False when finished, see error().
   bool step();
-  const char *error() const { return error_; }  // nullptr si tout va bien
+  const char *error() const { return error_; }  // nullptr if all is well
 
   const std::string &title() const { return title_; }
   const std::string &author() const { return author_; }
   uint32_t fileSize() const { return fileSize_; }
-  bool isText() const { return isText_; }  // TXT : pas de vrais chapitres
+  bool isText() const { return isText_; }  // TXT: no real chapters
   bool french() const { return french_; }
 
   size_t chapterCount() const { return spine_.size(); }
   std::unique_ptr<Chapter> openChapter(size_t index) const;
-  // Avancement dans le livre, de 0 à 100.
+  // Progress in the book, from 0 to 100.
   int percent(size_t chapter, float fraction) const;
 
   const std::vector<TocEntry> &toc() const { return toc_; }
@@ -43,9 +43,9 @@ class Book {
   class NcxParser;
 
   struct Item {
-    int entry;             // dans l'archive, -1 pour un TXT
-    uint32_t begin, size;  // `begin` : position dans un TXT
-    uint64_t before;       // total des tailles précédentes
+    int entry;             // in the archive, -1 for a TXT
+    uint32_t begin, size;  // `begin`: position in a TXT
+    uint64_t before;       // total of the previous sizes
   };
 
   bool fail(const char *message);
@@ -59,7 +59,7 @@ class Book {
 
   std::shared_ptr<storage::File> file_;
   std::unique_ptr<Zip> zip_;
-  std::unique_ptr<Source> source_;    // fichier interne en cours de lecture
+  std::unique_ptr<Source> source_;    // internal file being read
   std::unique_ptr<Parser> parser_;
   uint32_t parsed_ = 0;
   enum { Directory, Container, Protection, Package, Contents } stage_ = Directory;
@@ -68,7 +68,7 @@ class Book {
   std::vector<Item> spine_;
   std::vector<uint16_t> chapterOfEntry_;
   std::vector<TocEntry> toc_;
-  std::string titles_;  // titres de la table, séparés par '\0' : un seul bloc de mémoire
+  std::string titles_;  // titles of the table, separated by '\0': a single memory block
   uint64_t total_ = 0;
 
   std::string title_, author_, language_, fileName_;

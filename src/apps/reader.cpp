@@ -26,8 +26,8 @@ namespace {
 
 constexpr int kWidth = 540, kHeight = 960;
 constexpr int kMarginX = 30, kMarginTop = 34, kFooter = 54;
-constexpr int kBar = 84, kSide = 170;  // zones « page précédente » et « page suivante »
-constexpr uint32_t kSlowMs = 600;      // au-delà, l'attente est annoncée
+constexpr int kBar = 84, kSide = 170;  // "previous page" and "next page" zones
+constexpr uint32_t kSlowMs = 600;      // beyond this, the wait is announced
 constexpr uint32_t kSaveIdleMs = 20000;
 constexpr int kSaveTurns = 8;
 
@@ -71,13 +71,13 @@ class Reader : public App {
   }
 
   void onUpdate() override {
-    // Une page déjà prête s'affiche avant de préparer les suivantes.
+    // A page that is ready is shown before preparing the next ones.
     const uint32_t start = lv_tick_get();
     for (int i = 0; i < 16 && working() && !pageChanged() && lv_tick_elaps(start) < 12; i++) work();
     if (pageChanged()) showPage();
     if (waitingSince_ && !slowShown_ && lv_tick_elaps(waitingSince_) > kSlowMs) {
       slowShown_ = true;
-      showMessage(opening_ ? "Ouverture du livre…" : "Chargement…", false);
+      showMessage(opening_ ? "Opening the book…" : "Loading…", false);
     }
     if (unsaved_ > 0 && view_ == Reading && (unsaved_ >= kSaveTurns || lv_tick_elaps(turnedAt_) > kSaveIdleMs) && !working()) save();
   }
@@ -88,7 +88,7 @@ class Reader : public App {
  private:
   enum View { Library, Reading, Contents, Message };
 
-  // --- Travail de fond ---
+  // --- Background work ---
 
   bool working() const { return opening_ || pagerBusy_; }
   bool pageChanged() const { return pager_ && pager_->page() && pager_->revision() != shown_; }
@@ -109,7 +109,7 @@ class Reader : public App {
       return;
     }
     pagerBusy_ = pager_->step();
-    if (pager_->failed()) showError("Mémoire insuffisante pour afficher ce livre.");
+    if (pager_->failed()) showError("Not enough memory to show this book.");
   }
 
   void wait() {
@@ -139,10 +139,10 @@ class Reader : public App {
     shelf_.remember(progress_);
   }
 
-  // --- Vues ---
+  // --- Views ---
 
   void clear(View view) {
-    // Peut être appelé depuis l'événement d'un objet de la vue : il est détruit après.
+    // May be called from the event of an object in the view: it is destroyed afterwards.
     if (content_) {
       lv_obj_add_flag(content_, LV_OBJ_FLAG_HIDDEN);
       lv_obj_del_async(content_);
@@ -166,7 +166,7 @@ class Reader : public App {
     lv_obj_center(ui::label(bar, &font_ui_32, title));
   }
 
-  // Liste paginée : la bibliothèque et la table des matières.
+  // Paged list: the library and the table of contents.
   void showList(View view, const char *title, lv_event_cb_t onBack, int count, int rowHeight, int first) {
     static constexpr int kButtons = 92;
     clear(view);
@@ -193,9 +193,9 @@ class Reader : public App {
     snprintf(text, sizeof text, "%d / %d", listFirst_ / listStep_ + 1, (count + listStep_ - 1) / listStep_);
     lv_obj_align(ui::label(content_, &font_ui_24, text), LV_ALIGN_BOTTOM_MID, 0, -32);
     if (listFirst_ > 0)
-      lv_obj_align(listButton("Précédent", [](lv_event_t *e) { self(e)->flip(-1); }), LV_ALIGN_BOTTOM_LEFT, 16, -8);
+      lv_obj_align(listButton("Previous", [](lv_event_t *e) { self(e)->flip(-1); }), LV_ALIGN_BOTTOM_LEFT, 16, -8);
     if (listFirst_ + listStep_ < count)
-      lv_obj_align(listButton("Suivant", [](lv_event_t *e) { self(e)->flip(1); }), LV_ALIGN_BOTTOM_RIGHT, -16, -8);
+      lv_obj_align(listButton("Next", [](lv_event_t *e) { self(e)->flip(1); }), LV_ALIGN_BOTTOM_RIGHT, -16, -8);
   }
 
   lv_obj_t *listButton(const char *text, lv_event_cb_t onPress) {
@@ -221,13 +221,13 @@ class Reader : public App {
 
   void showLibrary(int first = 0) {
     if (!hal::status().sd)
-      return showMessage("Pas de carte SD.\n\nCopie tes livres (EPUB ou TXT) dans un dossier « livres » sur une carte SD "
-                         "formatée en FAT32, insère-la, puis redémarre.", true);
+      return showMessage("No SD card.\n\nCopy your books (EPUB or TXT) to a \"books\" folder on an SD card "
+                         "formatted as FAT32, insert it, then restart.", true);
     if (view_ != Library || books_.empty()) books_ = shelf_.books();
     if (books_.empty())
-      return showMessage("Aucun livre sur la carte SD.\n\nCopie des fichiers EPUB ou TXT dans un dossier « livres » "
-                         "ou à la racine de la carte.", true);
-    showList(Library, "Liseuse", [](lv_event_t *) { app_manager::goHome(); }, books_.size(), 97, first);
+      return showMessage("No books on the SD card.\n\nCopy EPUB or TXT files to a \"books\" folder "
+                         "or to the root of the card.", true);
+    showList(Library, "Reader", [](lv_event_t *) { app_manager::goHome(); }, books_.size(), 97, first);
   }
 
   static lv_obj_t *line(lv_obj_t *parent, const lv_font_t *font, const std::string &text, int x, int y, int width) {
@@ -244,12 +244,12 @@ class Reader : public App {
     lv_obj_set_style_text_color(line(row, &font_ui_22, feeds::displayable(book.detail), 24, 50, width), lv_color_hex(0x444444), 0);
     if (!book.progress) return;
     char text[16];
-    snprintf(text, sizeof text, book.progress->percent >= 100 ? "Lu" : "%d %%", book.progress->percent);
+    snprintf(text, sizeof text, book.progress->percent >= 100 ? "Done" : "%d %%", book.progress->percent);
     lv_obj_align(ui::label(row, &font_ui_32, text), LV_ALIGN_RIGHT_MID, -24, 0);
   }
 
   void showContents(int first) {
-    showList(Contents, "Table des matières", [](lv_event_t *e) { self(e)->showPage(); }, book_->toc().size(), 77, first);
+    showList(Contents, "Contents", [](lv_event_t *e) { self(e)->showPage(); }, book_->toc().size(), 77, first);
   }
 
   int tocIndex() const { return pager_->page() ? std::max(0, pager_->page()->toc) : 0; }
@@ -278,7 +278,7 @@ class Reader : public App {
     lv_obj_align(l, LV_ALIGN_CENTER, 0, withBack ? -60 : 0);
     if (!withBack) return;
     path_.clear();
-    lv_obj_t *b = ui::button(content_, library ? "Bibliothèque" : "Accueil", library ? +[](lv_event_t *e) { self(e)->showLibrary(); }
+    lv_obj_t *b = ui::button(content_, library ? "Library" : "Home", library ? +[](lv_event_t *e) { self(e)->showLibrary(); }
                                                                                        : +[](lv_event_t *) { app_manager::goHome(); }, this);
     lv_obj_set_width(b, 300);
     lv_obj_align(b, LV_ALIGN_BOTTOM_MID, 0, -120);
@@ -287,7 +287,7 @@ class Reader : public App {
   // --- Page ---
 
   void showPage() {
-    if (!pager_ || !pager_->page()) return;  // en préparation : elle s'affichera une fois prête
+    if (!pager_ || !pager_->page()) return;  // still being prepared: it will show once ready
     const reader::Page &page = *pager_->page();
     waitingSince_ = 0;
     if (pager_->revision() != shown_) {
@@ -309,7 +309,7 @@ class Reader : public App {
       lv_obj_set_style_text_align(percentLabel_, LV_TEXT_ALIGN_RIGHT, 0);
       for (lv_obj_t *l : {chapterLabel_, percentLabel_}) lv_obj_set_style_text_color(l, lv_color_hex(0x444444), 0);
       if (page.runs.empty()) {
-        lv_obj_t *l = ui::label(content_, &font_ui_24, "Aucun texte à afficher : ce livre ne contient peut-être que des images.");
+        lv_obj_t *l = ui::label(content_, &font_ui_24, "No text to show: this book may contain only images.");
         lv_obj_set_width(l, 440);
         lv_obj_center(l);
       }
@@ -321,8 +321,8 @@ class Reader : public App {
     lv_obj_invalidate(content_);
   }
 
-  // Tourner la page réagit dès le contact ; le menu attend le relâchement, sinon ses boutons
-  // recevraient la fin du même appui.
+  // Turning the page reacts on touch-down; the menu waits for the release, otherwise its buttons
+  // would receive the end of the same press.
   void onTap(lv_event_code_t code) {
     if (menu_) {
       if (code == LV_EVENT_CLICKED) showPage();
@@ -339,7 +339,7 @@ class Reader : public App {
       wait();
       if (!pager_->waiting()) waitingSince_ = 0;
     } else if (!turned_ && !turns) {
-      showMenu();  // au centre, ou après la dernière page
+      showMenu();  // in the center, or after the last page
     }
   }
 
@@ -404,13 +404,13 @@ class Reader : public App {
       lv_obj_set_style_text_color(sample, lv_color_white(), 0);
     }
     if (!book_->toc().empty())
-      menuButton("Table des matières", [](lv_event_t *e) { self(e)->showContents(self(e)->tocIndex()); });
-    menuButton("Bibliothèque", [](lv_event_t *e) {
+      menuButton("Contents", [](lv_event_t *e) { self(e)->showContents(self(e)->tocIndex()); });
+    menuButton("Library", [](lv_event_t *e) {
       self(e)->close();
       self(e)->showLibrary();
     });
-    menuButton("Accueil", [](lv_event_t *) { app_manager::goHome(); });
-    menuButton("Reprendre la lecture", [](lv_event_t *e) { self(e)->showPage(); });
+    menuButton("Home", [](lv_event_t *) { app_manager::goHome(); });
+    menuButton("Resume reading", [](lv_event_t *e) { self(e)->showPage(); });
   }
 
   void menuButton(const char *text, lv_event_cb_t onPress) { lv_obj_set_width(ui::button(menu_, text, onPress, this), 406); }
@@ -442,12 +442,12 @@ class Reader : public App {
   reader::Progress progress_;
   bool opening_ = false, pagerBusy_ = false, slowShown_ = false, turned_ = false;
   uint32_t shown_ = 0, waitingSince_ = 0, turnedAt_ = 0;
-  int unsaved_ = 0;  // pages tournées depuis la dernière sauvegarde
+  int unsaved_ = 0;  // pages turned since the last save
 };
 
 }  // namespace
 
-// Glyphe FontAwesome : book-open.
-const AppInfo reader = {"Liseuse", "\xEF\x94\x98", []() -> App * { return new Reader; }, true};
+// FontAwesome glyph: book-open.
+const AppInfo reader = {"Reader", "\xEF\x94\x98", []() -> App * { return new Reader; }, true};
 
 }  // namespace apps

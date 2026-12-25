@@ -4,18 +4,18 @@
 
 namespace display {
 
-static constexpr int kPanelWidth = 960, kPanelHeight = 540;  // dalle vue en paysage
+static constexpr int kPanelWidth = 960, kPanelHeight = 540;  // panel seen in landscape
 
-// Demi-octet écrit par epd_draw_pixel() pour cette couleur.
+// Nibble written by epd_draw_pixel() for this color.
 inline uint8_t gray4(lv_color_t c) {
   if (c.full == 0xFFFF) return 0xF;
   if (c.full == 0) return 0;
   return lv_color_brightness(c) >> 4;
 }
 
-// Équivaut à epd_draw_pixel() sur chaque point avec EPD_ROT_INVERTED_PORTRAIT (vérifié dans
-// sim/test_reader.cpp), sans recalculer la rotation à chaque fois : (x, y) va en colonne y de la
-// ligne 539 - x, deux points voisins en y partageant un octet, y pair en poids faible.
+// Equivalent to epd_draw_pixel() on every point with EPD_ROT_INVERTED_PORTRAIT (checked in
+// sim/test_reader.cpp), without recomputing the rotation each time: (x, y) goes to column y of
+// row 539 - x, two neighbors in y sharing a byte, even y in the low nibble.
 inline void blitInvertedPortrait(const lv_area_t &area, const lv_color_t *px, uint8_t *framebuffer) {
   static constexpr int kStride = kPanelWidth / 2;
   const int width = area.x2 - area.x1 + 1;

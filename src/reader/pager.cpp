@@ -52,14 +52,14 @@ void Pager::applyTurn() {
   if (target.state == Slot::Pending) return;
   const bool forward = wanted_ > 0;
   wanted_ = 0;
-  if (target.state == Slot::None) return;  // début ou fin du livre
+  if (target.state == Slot::None) return;  // start or end of the book
   Slot old = std::move(current_);
   current_ = std::move(target);
   if (forward) {
     previous_ = std::move(old);
     next_ = after(current_.page);
   } else {
-    // La page quittée ne suit celle-ci que si elles se touchent.
+    // The page being left only follows this one if they touch.
     const Page &p = current_.page, &q = old.page;
     const bool adjacent = p.chapter == q.chapter ? p.end == q.start : p.last && q.start == 0;
     next_ = adjacent ? std::move(old) : after(p);
@@ -85,7 +85,7 @@ bool Pager::step() {
   return next_.state == Slot::Pending || previous_.state == Slot::Pending;
 }
 
-// Deux chapitres au plus en mémoire : celui de la page affichée et un voisin.
+// Two chapters in memory at most: the one of the page shown and a neighbor.
 Chapter &Pager::chapter(size_t index) {
   for (Cached &c : cache_)
     if (c.chapter && c.index == index) return *c.chapter;
@@ -99,7 +99,7 @@ Chapter &Pager::chapter(size_t index) {
 bool Pager::resolve(Slot &slot) {
   Chapter *source = &chapter(slot.chapter);
   const uint32_t begin = source->text().begin();
-  // Le début du texte utile a été recyclé : seul un nouveau passage depuis le début le rendra.
+  // The start of the useful text was recycled: only a new pass from the beginning will bring it back.
   if (begin > 0 && slot.mode != Slot::End && slot.mode != Slot::Entry && slot.at < begin + Layout::kReach) {
     for (Cached &c : cache_)
       if (c.chapter.get() == source) c.chapter.reset();
@@ -114,7 +114,7 @@ bool Pager::resolve(Slot &slot) {
       slot.at = m.at;
       break;
     }
-    if (slot.mode == Slot::Entry && ready) slot.mode = Slot::From, slot.at = 0;  // ancre absente
+    if (slot.mode == Slot::Entry && ready) slot.mode = Slot::From, slot.at = 0;  // missing anchor
   }
   if (slot.mode == Slot::From) ready = ready || source->text().end() >= slot.at + Layout::kReach;
   if (slot.mode == Slot::Before) ready = ready || source->text().end() >= slot.at;
@@ -125,7 +125,7 @@ bool Pager::resolve(Slot &slot) {
   }
 
   const TextStore &text = source->text();
-  if (text.end() == 0) {  // chapitre vide (couverture en image) : passer au voisin
+  if (text.end() == 0) {  // empty chapter (cover image): move on to its neighbor
     const size_t last = book_.chapterCount() - 1;
     const bool edge = slot.direction > 0 ? slot.chapter == last : slot.chapter == 0;
     if (!edge) {
@@ -155,7 +155,7 @@ void Pager::describe(const Chapter &chapter, Page &page) const {
   page.toc = -1;
   const std::vector<TocEntry> &toc = book_.toc();
   uint32_t best = 0;
-  // Garde l'entrée la plus avancée dans le livre qui commence avant la fin de la page.
+  // Keeps the entry furthest into the book that starts before the end of the page.
   const auto consider = [&](uint32_t index, uint32_t at) {
     if (page.toc >= 0) {
       const uint16_t kept = toc[page.toc].chapter;

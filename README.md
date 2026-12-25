@@ -1,80 +1,81 @@
 # esp32-eink-device
 
-Firmware multi-apps pour LilyGo T5 E-Paper S3 Pro (H752-01, 868 MHz).
+Multi-app firmware for the LilyGo T5 E-Paper S3 Pro (H752-01, 868 MHz).
 
-## Compiler
+## Build
 
-PlatformIO s'installe avec `uv tool install platformio==6.1.19` (à refaire après une reconstruction du devcontainer).
+Install PlatformIO with `uv tool install platformio==6.1.19` (again after rebuilding the devcontainer).
 
 ```sh
 pio run                  # firmware
-pio run -e sim -t exec   # interface sur PC : contrôles + captures dans sim/out/
+pio run -e sim -t exec   # interface on PC: checks + captures in sim/out/
 ```
 
-## Flasher
+## Flash
 
-Le conteneur ne voit pas l'USB. Depuis la machine hôte (Nix requis), carte branchée :
+The container cannot see USB. From the host machine (Nix required), with the board plugged in:
 
 ```sh
 ./flash/flash.sh
 ```
 
-Le menu sauvegarde, flashe, restaure et affiche les messages de la carte. Caches et fichiers
-temporaires restent dans `flash/.work`, effacé en quittant avec les paquets ajoutés à `/nix/store`.
-Les sauvegardes sont gardées dans `flash/backups/`.
+The menu backs up, flashes, restores and shows the board's messages. Caches and temporary files stay in
+`flash/.work`, deleted on exit along with the packages added to `/nix/store`.
+Backups are kept in `flash/backups/`.
 
-Si la carte n'est pas détectée : maintenir BOOT, appuyer sur RST, relâcher BOOT.
-Écrire à `0x0` efface aussi les réglages (NVS). Le firmware d'usine est dans le dossier
-`firmware/` du [dépôt LilyGo](https://github.com/Xinyuan-LilyGO/T5S3-4.7-e-paper-PRO).
+If the board is not detected: hold BOOT, press RST, release BOOT.
+Writing at `0x0` also erases the settings (NVS). The factory firmware is in the `firmware/` folder of the
+[LilyGo repository](https://github.com/Xinyuan-LilyGO/T5S3-4.7-e-paper-PRO).
 
-## Configurer
+## Configure
 
-Copier `config.example.json` à la racine de la carte SD (FAT32) sous le nom `config.json`.
-Au-delà de 32 Go, les cartes sont souvent vendues en exFAT, que le firmware ne lit pas : reformater en FAT32.
+Copy `config.example.json` to the root of the SD card (FAT32) as `config.json`.
+Cards above 32 GB are often sold as exFAT, which the firmware cannot read: reformat them as FAT32.
 
-Options :
-- `"vcom_mv": 1560` : tension VCOM propre à la dalle, visible dans les réglages du firmware d'usine.
-- `"contact": "…"` : site ou adresse transmis aux services interrogés. CIRCL le demande aux clients automatiques.
+Options:
+- `"vcom_mv": 1560`: VCOM voltage of the panel, shown in the settings of the factory firmware.
+- `"contact": "…"`: site or address given to the queried services. CIRCL asks automated clients for it.
 
-L'heure vient du Wi-Fi à chaque mise à jour du dashboard, ou de Réglages > Régler l'heure. Une puce la conserve carte éteinte.
+The time comes from Wi-Fi at every dashboard update, or from Settings > Set clock. A chip keeps it while the board is off.
 
-## Éteindre et rallumer
+## Power off and on
 
-Réglages > Éteindre, ou appui long sur le bouton latéral (à gauche, en bas). Pour rallumer : maintenir PWR deux secondes
-ou brancher l'USB. Éteinte avec l'USB branché, la carte se rallume par BOOT ou RST,
-et par PWR seulement dix minutes après avoir été débranchée.
+Settings > Power off, or hold the side button (left, bottom). To turn it back on: hold PWR for two seconds
+or plug in USB. If it was turned off with USB plugged in, BOOT or RST turns it back on,
+and PWR only ten minutes after unplugging.
 
-Image affichée une fois éteinte : `/extinction.bmp` sur la carte SD (540x960, 24 bits, non compressé),
-sinon celle choisie dans Réglages > Image d'arrêt. Pour en changer une dans le firmware :
-`uv run --with pillow python scripts/gen_off_image.py photo.jpg data/off_1.bin`. Ces images sont dans le
-binaire : les retirer avant de le partager, si elles sont personnelles.
+Image shown while off: `/poweroff.bmp` on the SD card (540x960, 24-bit, uncompressed),
+otherwise the one chosen in Settings > Off image. To change one in the firmware:
+`uv run --with pillow python scripts/gen_off_image.py photo.jpg data/off_1.bin`. These images are part of the
+binary: remove personal ones before sharing it.
 
-## Autonomie
+## Battery life
 
-Le GPS L76K, inutilisé, ne sait pas dormir et partage l'alimentation de la radio. Sans besoin de MeshCore :
-Réglages > Radio, pour couper les deux. Ils se rallument brièvement pendant les accès à la carte SD.
+The L76K GPS is not used, cannot sleep, and shares the radio's power supply. If you do not need MeshCore,
+Settings > Radio turns both off. They come back on briefly during SD card access.
 
-## Lire
+## Read
 
-Copier des `.epub` (sans DRM) ou des `.txt` dans un dossier `livres` de la carte SD, ou à sa racine.
-Toucher à droite : page suivante ; à gauche : page précédente ; au centre : menu.
-La position et la taille du texte sont gardées par livre dans `/cache/liseuse.txt`. Les images ne sont pas affichées.
+Copy `.epub` (without DRM) or `.txt` files to a `books` folder on the SD card, or to its root.
+Tap right: next page; left: previous page; center: menu.
+Position and text size are kept per book in `/cache/reader.txt`. Images are not shown.
 
 ## MeshCore
 
-Émission interdite tant qu'elle n'est pas acceptée dans l'app : visser l'antenne 868 MHz avant. Préréglage « EU/UK (Narrow) »,
-10 % de temps d'émission par heure au plus. L'identité est dans la mémoire interne, donc aussi dans `flash/backups/` :
-ne pas partager ces fichiers.
+Transmission is blocked until accepted in the app: screw on the 868 MHz antenna first. "EU/UK (Narrow)" preset,
+10% airtime per hour at most. The identity is in the internal memory, hence also in `flash/backups/`:
+do not share those files.
 
-## Organisation
+## Layout
 
-- `src/hal/` : matériel. `hal.h` est la seule interface vue par les apps.
-- `src/core/` : cycle de vie des apps. `src/apps/` : une app par fichier. `src/ui/` : composants communs.
-- `src/reader/` : moteur de la liseuse, sans Arduino ni LVGL. Polices et césures sont générées par `scripts/`.
-- `sim/` : matériel factice pour exécuter l'interface sur PC. `make_books.py` y fabrique les livres de test.
-- `lib/epdiy` : copie du dépôt LilyGo, avec un délai maximal ajouté dans `epd_board_poweron`.
+- `src/hal/`: hardware. `hal.h`, `power.h`, `rtc.h` and `storage.h` are the interfaces seen by the apps.
+- `src/core/`: app lifecycle. `src/apps/`: one app per file. `src/ui/`: shared components.
+- `src/feeds/`: dashboard sources. `src/mesh/`: MeshCore messaging, without hardware.
+- `src/reader/`: reader engine, without Arduino or LVGL. Fonts and hyphenation are generated by `scripts/`.
+- `sim/`: fake hardware to run the interface on PC. `make_books.py` builds the test books.
+- `lib/epdiy`: copy of the LilyGo repository, with a timeout added in `epd_board_poweron`.
 
-Tout accès à la SD ou à la radio se fait sous `spi_bus::Lock`, bloc par bloc.
+Every access to the SD card or the radio goes through `spi_bus::Lock`, block by block.
 
 ## License
 

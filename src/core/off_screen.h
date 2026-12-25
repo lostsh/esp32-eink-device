@@ -1,6 +1,6 @@
 #pragma once
 
-// Affiche l'image d'extinction en plein écran : /extinction.bmp de la carte SD si elle
-// convient (540x960, 24 bits, non compressée), sinon celle choisie dans les réglages.
-// `note` : court texte ajouté en bas, ou nullptr.
+// Shows the power-off image full screen: /poweroff.bmp from the SD card if it is
+// suitable (540x960, 24-bit, uncompressed), otherwise the one chosen in the settings.
+// `note`: short text added at the bottom, or nullptr.
 void showOffScreen(const char *note);

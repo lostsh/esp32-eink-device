@@ -14,19 +14,19 @@ class PowerOff : public App {
     lv_obj_set_style_pad_all(root, 36, 0);
     lv_obj_set_style_pad_row(root, 36, 0);
 
-    ui::label(root, &font_ui_32, "Éteindre l'appareil ?");
+    ui::label(root, &font_ui_32, "Turn off the device?");
     lv_obj_t *help = ui::label(root, &font_ui_24,
                                power::usbPresent()
-                                   ? "USB branché : la batterie continue de charger. L'arrêt complet se fait dans "
-                                     "les dix minutes après le débranchement.\n\nPour rallumer : bouton BOOT, "
-                                     "ou PWR maintenu deux secondes une fois débranché."
-                                   : "Pour rallumer : maintenir le bouton PWR deux secondes, ou brancher l'USB.");
+                                   ? "USB is plugged in: the battery keeps charging. The device shuts down fully within "
+                                     "ten minutes of being unplugged.\n\nTo turn it back on: BOOT button, "
+                                     "or hold PWR for two seconds once unplugged."
+                                   : "To turn it back on: hold the PWR button for two seconds, or plug in USB.");
     lv_label_set_long_mode(help, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(help, lv_pct(100));
 
     lv_obj_t *buttons[] = {
-        ui::button(root, "Éteindre", [](lv_event_t *) { app_manager::shutdown(); }),
-        ui::button(root, "Annuler", [](lv_event_t *) { app_manager::goHome(); }),
+        ui::button(root, "Turn off", [](lv_event_t *) { app_manager::shutdown(); }),
+        ui::button(root, "Cancel", [](lv_event_t *) { app_manager::goHome(); }),
     };
     for (lv_obj_t *b : buttons) lv_obj_set_width(b, lv_pct(100));
   }
@@ -34,6 +34,6 @@ class PowerOff : public App {
 
 }  // namespace
 
-const AppInfo powerOff = {"Extinction", nullptr, []() -> App * { return new PowerOff; }};
+const AppInfo powerOff = {"Power off", nullptr, []() -> App * { return new PowerOff; }};
 
 }  // namespace apps

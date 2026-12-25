@@ -6,7 +6,7 @@
 
 #include "feeds/byte_source.h"
 
-// Réponses réelles des services, enregistrées le 25/12/2026.
+// Real responses from the services, recorded on December 25, 2026.
 inline std::string fixture(const char *name) {
   const std::string path = std::string("sim/fixtures/") + name;
   FILE *f = fopen(path.c_str(), "rb");

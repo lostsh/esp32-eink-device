@@ -1,5 +1,5 @@
-// Déroule un scénario dans l'interface réelle (core/, apps/, ui/) avec un matériel
-// factice, enregistre les écrans en PGM dans sim/out et échoue si un contrôle échoue.
+// Plays a scenario in the real interface (core/, apps/, ui/) with fake
+// hardware, saves the screens as PGM in sim/out and fails if a check fails.
 #include <lvgl.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -103,7 +103,7 @@ static void finish(const char *error) {
     parseExploited(exploited, d.exploited);
     parseLobsters(lobsters, d.lobsters);
     parseLinuxFr(linuxfr, d.linuxfr);
-    d.syncedAt = "25/12 à 14:05";
+    d.syncedAt = "25 Dec, 14:05";
   }
   current.state = *error ? SyncState::Failed : SyncState::Idle;
   current.message = error;
@@ -113,7 +113,7 @@ static void finish(const char *error) {
 
 static void flush(lv_disp_drv_t *drv, const lv_area_t *a, lv_color_t *px) {
   for (int y = a->y1; y <= a->y2; y++)
-    for (int x = a->x1; x <= a->x2; x++) screen[y * kW + x] = lv_color_brightness(*px++) & 0xF0;  // 16 gris
+    for (int x = a->x1; x <= a->x2; x++) screen[y * kW + x] = lv_color_brightness(*px++) & 0xF0;  // 16 grays
   if (lv_disp_flush_is_last(drv)) refreshes++;
   lv_disp_flush_ready(drv);
 }
@@ -149,7 +149,7 @@ static bool findText(lv_obj_t *o, const char *text) {
 }
 static int failures = 0;
 void check(bool ok, const char *what) {
-  printf("%s  %s\n", ok ? "ok   " : "ÉCHEC", what);
+  printf("%s  %s\n", ok ? "ok   " : "FAILED", what);
   failures += !ok;
 }
 bool shows(const char *text) { return findText(lv_scr_act(), text); }
@@ -176,76 +176,76 @@ int main() {
 
   app_manager::begin();
   run(200);
-  save("1-accueil");
-  check(shows("Liseuse") && shows("Dashboard"), "le launcher affiche ses tuiles");
-  check(refreshes == 1, "un seul rafraîchissement à l'ouverture");
+  save("1-home");
+  check(shows("Reader") && shows("Dashboard"), "the launcher shows its tiles");
+  check(refreshes == 1, "a single refresh on opening");
 
   int before = refreshes;
   run(30000);
-  check(refreshes == before, "aucun rafraîchissement au repos");
+  check(refreshes == before, "no refresh at rest");
 
   tap(400, 700);
-  save("2-reglages");
-  check(shows("Carte SD"), "la tuile Réglages s'ouvre");
+  save("2-settings");
+  check(shows("SD card"), "the Settings tile opens");
   before = refreshes;
   tap(140, 634);
-  check(light == 1 && shows("faible"), "le bouton éclairage change le niveau");
-  check(refreshes == before + 1, "un appui = un seul rafraîchissement");
+  check(light == 1 && shows("low"), "the light button changes the level");
+  check(refreshes == before + 1, "one press = a single refresh");
   tap(270, 534);
-  check(shows("en cours"), "le test SPI démarre");
+  check(shows("running"), "the SPI test starts");
   bus = {hal::BusTest::Passed, 0, 1840, 0, 1312};
   run(100);
-  check(shows("OK, 1840"), "le résultat du test SPI s'affiche");
-  save("3-test-spi");
+  check(shows("OK, 1840"), "the SPI test result is shown");
+  save("3-spi-test");
   before = fullRequests;
   tap(400, 722);
-  check(fullRequests == before + 1, "« Nettoyer l'écran » demande un rafraîchissement complet");
+  check(fullRequests == before + 1, "\"Clean screen\" requests a full refresh");
 
   tap(40, 40);
-  check(shows("Liseuse"), "le bouton retour ramène à l'accueil");
+  check(shows("Reader"), "the back button returns to the home screen");
 
   // --- Dashboard ---
   tap(140, 700);
-  check(feeds::syncs == 1 && shows("en cours") && shows("config.json"), "le dashboard s'ouvre, se synchronise et explique la configuration");
-  feeds::finish("Connexion Wi-Fi impossible");
+  check(feeds::syncs == 1 && shows("Updating") && shows("config.json"), "the dashboard opens, syncs and explains the configuration");
+  feeds::finish("Cannot connect to Wi-Fi");
   run(100);
-  check(shows("Wi-Fi impossible"), "un échec de synchro est affiché");
-  save("4-dashboard-vide");
+  check(shows("connect to Wi-Fi"), "a sync failure is shown");
+  save("4-dashboard-empty");
   before = refreshes;
   tap(500, 845);
-  check(feeds::syncs == 2 && refreshes == before + 1, "le bouton relance la synchro");
+  check(feeds::syncs == 2 && refreshes == before + 1, "the button starts the sync again");
   before = refreshes;
   feeds::finish("");
   run(200);
-  check(refreshes == before + 1 && shows("Papercut") && shows("25/12 à 14:05"), "un seul rafraîchissement quand les données arrivent");
-  save("5-aujourdhui");
+  check(refreshes == before + 1 && shows("Papercut") && shows("25 Dec, 14:05"), "a single refresh when the data arrives");
+  save("5-today");
   before = refreshes;
   run(60000);
-  check(refreshes == before, "dashboard : aucun rafraîchissement au repos");
+  check(refreshes == before, "dashboard: no refresh at rest");
   feeds::due = true;
   run(100);
-  check(feeds::syncs == 3 && shows("en cours"), "dashboard laissé ouvert : resynchronisation automatique");
+  check(feeds::syncs == 3 && shows("Updating"), "dashboard left open: automatic resync");
   feeds::finish("");
   run(200);
   tap(270, 920);
-  check(shows("Failles exploitées") && shows("CVE-2026-125615"), "onglet Cyber");
+  check(shows("Exploited vulnerabilities") && shows("CVE-2026-125615"), "Cyber tab");
   save("6-cyber");
   tap(270, 180);
-  check(shows("Scanne pour lire"), "toucher un article ouvre son QR code");
+  check(shows("Scan to read"), "tapping an article opens its QR code");
   save("7-qrcode");
   tap(270, 500);
-  check(!shows("Scanne pour lire") && shows("Failles exploitées"), "toucher le QR code le ferme");
+  check(!shows("Scan to read") && shows("Exploited vulnerabilities"), "tapping the QR code closes it");
   tap(450, 920);
-  check(shows("LinuxFr.org"), "onglet Tech");
+  check(shows("LinuxFr.org"), "Tech tab");
   save("8-tech");
   tap(270, 180);
   feeds::finish("");
   run(200);
-  check(!shows("Scanne pour lire"), "des données reçues pendant l'affichage d'un QR code ne plantent pas");
+  check(!shows("Scan to read"), "data received while a QR code is shown does not crash");
   tap(270, 180);
   homeFlag = true;
   run(200);
-  check(shows("Liseuse"), "retour à l'accueil depuis un QR code");
+  check(shows("Reader"), "back to the home screen from a QR code");
 
   auto cycle = [] {
     tap(140, 700);
@@ -256,8 +256,8 @@ int main() {
   cycle();
   const long before200 = liveBlocks;
   for (int i = 0; i < 200; i++) cycle();
-  check(shows("Liseuse"), "le bouton home ramène à l'accueil");
-  check(liveBlocks == before200, "aucun bloc mémoire perdu après 200 ouvertures/fermetures");
+  check(shows("Reader"), "the home button returns to the home screen");
+  check(liveBlocks == before200, "no memory block lost after 200 openings/closings");
   testReader();
   testMesh();
   testPower();

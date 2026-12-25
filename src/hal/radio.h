@@ -5,22 +5,22 @@
 
 #include "hal.h"
 
-// SX1262 sur le canal MeshCore Europe. begin() met en écoute ; ensuite seule la tâche mesh
-// s'en sert, à travers messaging::Gate qui décide si une émission est permise.
+// SX1262 on the European MeshCore channel. begin() starts listening; after that only the mesh
+// task uses it, through messaging::Gate, which decides whether a transmission is allowed.
 namespace radio {
 
 bool begin();
 hal::RadioStats stats();
 
 mesh::Radio &driver();
-void attach(TaskHandle_t task);  // tâche réveillée à chaque interruption de la radio
-bool interruptPending();  // un paquet attend d'être lu, ou une émission est finie
-bool deaf();              // l'écoute n'a pas pu reprendre, la tâche mesh doit réessayer
+void attach(TaskHandle_t task);  // task woken by every radio interrupt
+bool interruptPending();  // a packet is waiting to be read, or a transmission is over
+bool deaf();              // listening could not resume, the mesh task must try again
 bool setPower(int dbm);
-// Bruit radio brut, pour créer une clé. Lent : 10 ms par octet.
+// Raw radio noise, to create a key. Slow: 10 ms per byte.
 void noise(uint8_t *out, size_t size);
 
-// Pendant le test de bus, la tâche mesh appelle stressOnce() sans arrêt au lieu de travailler.
+// During the bus test, the mesh task keeps calling stressOnce() instead of working.
 void setStress(bool on);
 bool stressing();
 void stressOnce();

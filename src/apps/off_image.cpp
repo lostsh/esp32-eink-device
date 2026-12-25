@@ -8,7 +8,7 @@
 namespace apps {
 namespace {
 
-// Miniatures au tiers : 180x320.
+// Thumbnails at one third: 180x320.
 constexpr int kScale = 3, kWidth = 540 / kScale, kHeight = 960 / kScale, kPalette = 64;
 constexpr int kStride = kWidth / 2;
 
@@ -19,8 +19,8 @@ class OffImage : public App {
     lv_obj_set_flex_align(root, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_SPACE_EVENLY);
     for (int i = 0; i < power::kOffImages; i++) addTile(root, i);
     lv_obj_t *note = ui::label(root, &font_ui_24,
-                               storage::open("/extinction.bmp") ? "extinction.bmp, sur la carte SD, est prioritaire."
-                                                                : "Affichée quand l'appareil est éteint.");
+                               storage::open("/poweroff.bmp") ? "poweroff.bmp on the SD card takes precedence."
+                                                                : "Shown while the device is off.");
     lv_obj_set_width(note, lv_pct(100));
     lv_obj_set_style_text_align(note, LV_TEXT_ALIGN_CENTER, 0);
     showChoice();

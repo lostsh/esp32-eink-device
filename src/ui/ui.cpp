@@ -47,8 +47,8 @@ void setText(lv_obj_t *l, const char *text) {
   if (strcmp(lv_label_get_text(l), text) != 0) lv_label_set_text(l, text);
 }
 
-// L'heure profite des rafraîchissements demandés par autre chose et n'en provoque pas, sauf un
-// seul pour s'effacer quand plus personne ne touche l'écran : mieux vaut rien qu'une heure fausse.
+// The time takes advantage of refreshes requested by something else and causes none, except a
+// single one to disappear once nobody touches the screen any more: no time beats a wrong time.
 static void showClock() {
   char text[8] = "";
   tm now;
@@ -58,7 +58,7 @@ static void showClock() {
 
 static bool idle() { return lv_disp_get_inactive_time(nullptr) >= kClockIdleMs; }
 
-// Remplace le minuteur de rendu de LVGL : dernier moment où l'heure peut rejoindre un rafraîchissement.
+// Replaces LVGL's render timer: last moment when the time can join a refresh.
 static void onRefresh(lv_timer_t *timer) {
   if (clockLabel && lv_disp_get_default()->inv_p && !idle()) showClock();
   _lv_disp_refr_timer(timer);

@@ -66,7 +66,7 @@ uint32_t entity(const std::string &name) {
     if (*end || v == 0 || v > 0x10FFFF || (v >= 0xD800 && v < 0xE000)) return 0;
     return v < 0x100 ? fromWindows1252(v) : v;
   }
-  // Latin-1, dans l'ordre des codes à partir de U+00A0.
+  // Latin-1, in code order from U+00A0.
   static constexpr char kLatin1[] =
       "nbsp iexcl cent pound curren yen brvbar sect uml copy ordf laquo not shy reg macr deg plusmn sup2 sup3 acute "
       "micro para middot cedil sup1 ordm raquo frac14 frac12 frac34 iquest Agrave Aacute Acirc Atilde Auml Aring AElig "

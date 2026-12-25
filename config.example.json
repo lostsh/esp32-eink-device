@@ -1,5 +1,5 @@
 {
-  "wifi_ssid": "NomDuReseau",
-  "wifi_password": "MotDePasse",
+  "wifi_ssid": "NetworkName",
+  "wifi_password": "Password",
   "city": "Paris"
 }

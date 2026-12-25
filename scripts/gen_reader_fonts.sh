@@ -1,6 +1,6 @@
 #!/bin/sh
-# Régénère les polices de la liseuse (Noto Serif SemiCondensed, licence OFL dans src/reader/fonts/OFL.txt).
-# Usage : scripts/gen_reader_fonts.sh <dossier des .ttf>, téléchargés depuis
+# Regenerates the reader fonts (Noto Serif SemiCondensed, OFL license in src/reader/fonts/OFL.txt).
+# Usage: scripts/gen_reader_fonts.sh <folder with the .ttf files>, downloaded from
 # https://github.com/notofonts/notofonts.github.io/tree/main/fonts/NotoSerif/hinted/ttf
 set -eu
 ttf=$1
@@ -10,7 +10,7 @@ for size in 26 30 36; do
   for face in regular: italic:Italic bold:Bold; do
     npx --yes lv_font_conv@1.5.3 --bpp 4 --size $size --no-compress --format lvgl --lv-include lvgl.h \
       --font "$ttf/NotoSerif-SemiCondensed${face#*:}.ttf" -r $range -o "$out/font_read_${face%:*}_$size.c"
-    # L'en-tête généré contient le chemin local du .ttf.
+    # The generated header contains the local path of the .ttf.
     sed -i '/^ \* Opts:/d' "$out/font_read_${face%:*}_$size.c"
   done
 done

@@ -4,15 +4,15 @@
 namespace app_manager {
 
 void begin();
-// À appeler en boucle depuis la tâche qui possède LVGL.
+// Call in a loop from the task that owns LVGL.
 void update();
-// Le changement est appliqué au prochain update() : appelable depuis un événement LVGL.
+// The change is applied by the next update(): safe to call from an LVGL event.
 void open(const AppInfo &app);
 void goHome();
-// Au prochain update() : ferme l'app (qui sauvegarde dans onExit), affiche l'image d'extinction
-// et coupe l'alimentation. `note` : texte ajouté à l'image, constante.
+// On the next update(): closes the app (which saves in onExit), shows the power-off image
+// and cuts the power. `note`: text added to the image, a constant.
 void shutdown(const char *note = nullptr);
-// L'app au premier plan a un travail en cours, ou un changement d'app est demandé.
+// The foreground app has work in progress, or an app change is pending.
 bool busy();
 
 }  // namespace app_manager

@@ -8,18 +8,18 @@
 namespace hal {
 
 const char *readConfig(Config &out) {
-  if (!status().sd) return "Carte SD absente";
+  if (!status().sd) return "No SD card";
   std::string text;
-  if (!storage::read("/config.json", text)) return "config.json absent de la carte SD";
+  if (!storage::read("/config.json", text)) return "No config.json on the SD card";
   JsonDocument doc;
-  if (deserializeJson(doc, text) != DeserializationError::Ok) return "config.json est mal formé";
+  if (deserializeJson(doc, text) != DeserializationError::Ok) return "config.json is malformed";
   out.ssid = doc["wifi_ssid"] | "";
   out.password = doc["wifi_password"] | "";
   out.city = doc["city"] | "Paris";
   out.contact = doc["contact"] | "";
   const int vcom = doc["vcom_mv"] | EPD_VCOM_MV;
   if (vcom >= 500 && vcom <= 3000) out.vcomMv = vcom;
-  return out.ssid.empty() ? "wifi_ssid manque dans config.json" : nullptr;
+  return out.ssid.empty() ? "wifi_ssid is missing from config.json" : nullptr;
 }
 
 }  // namespace hal

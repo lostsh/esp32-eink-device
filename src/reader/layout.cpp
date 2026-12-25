@@ -50,7 +50,7 @@ bool Layout::load(const TextStore &text, uint32_t start) {
 
 void Layout::breakLines() {
   int left = 0, right = 0, indent = 0;
-  // Des retours à la ligne voulus : vers ou adresse, à ne ni couper ni étirer.
+  // Intended line breaks: verse or address, neither to be cut nor stretched.
   const bool verse = std::any_of(glyphs_.begin(), glyphs_.end(), [](const Glyph &g) { return g.cp == LineBreak; });
   if (kind_ == Body && !verse) indent = m_.em * 5 / 4;
   if (kind_ == ListItem || kind_ == ListText) left = m_.em * 5 / 4;
@@ -58,7 +58,7 @@ void Layout::breakLines() {
   if (kind_ == Quote) left = right = m_.em * 5 / 4;
 
   lines_.clear();
-  int hyphens = 0;  // césures d'affilée
+  int hyphens = 0;  // consecutive hyphenations
   for (size_t at = 0; at < glyphs_.size();) {
     const int x = left + (at == 0 ? indent : 0);
     lines_.push_back(breakLine(at, x, m_.width - right - x, hyphens < 2 && !verse && !isCentered(kind_)));
@@ -68,11 +68,11 @@ void Layout::breakLines() {
   }
 }
 
-// Ponctuation française : une espace oubliée comme insécable ne doit pas envoyer « ! » à la ligne.
+// French punctuation: a space that should have been non-breaking must not push "!" to the next line.
 static bool sticksToPrevious(uint32_t cp) { return cp == '!' || cp == '?' || cp == ';' || cp == ':' || cp == 0xBB; }
 
 Layout::Line Layout::breakLine(size_t from, int x, int width, bool hyphenate) {
-  size_t cut = 0, next = 0;  // meilleure coupure connue
+  size_t cut = 0, next = 0;  // best break known
   int cutUsed = 0, cutSpaces = 0, used = 0, spaces = 0;
   for (size_t i = from; i < glyphs_.size(); i++) {
     const uint32_t cp = glyphs_[i].cp;
@@ -80,7 +80,7 @@ Layout::Line Layout::breakLine(size_t from, int x, int width, bool hyphenate) {
     if (cp == LineBreak) return {from, i, i + 1, x, width, false, false};
     if (cp == ' ') {
       const uint32_t before = i > from ? static_cast<uint32_t>(glyphs_[i - 1].cp) : 0;
-      const bool speech = i == from + 1 && (before == 0x2014 || before == 0x2013);  // tiret de dialogue
+      const bool speech = i == from + 1 && (before == 0x2014 || before == 0x2013);  // dialogue dash
       if (i > from && !speech && before != 0xAB && !sticksToPrevious(after)) {
         cut = i;
         next = i + 1;
@@ -98,12 +98,12 @@ Layout::Line Layout::breakLine(size_t from, int x, int width, bool hyphenate) {
         if (split > 0) return {from, split, split, x, width, true, true};
       }
       if (cut > 0) return {from, cut, next, x, width, false, true};
-      const size_t end = std::max(i, from + 1);  // mot plus long que la ligne
+      const size_t end = std::max(i, from + 1);  // word longer than the line
       return {from, end, end, x, width, false, false};
     }
     used += glyphs_[i].width;
     const bool dash = cp == '-' || cp == 0x2013 || cp == 0x2014 || cp == '/';
-    const bool liaison = i >= from + 2 && glyphs_[i - 2].cp == '-';  // « demanda-t-elle » : jamais après le t
+    const bool liaison = i >= from + 2 && glyphs_[i - 2].cp == '-';  // "demanda-t-elle": never after the t
     if (dash && !liaison && i > from && isWordLetter(glyphs_[i - 1].cp) && isWordLetter(after)) {
       cut = next = i + 1;
       cutUsed = used;
@@ -113,7 +113,7 @@ Layout::Line Layout::breakLine(size_t from, int x, int width, bool hyphenate) {
   return {from, glyphs_.size(), glyphs_.size(), x, width, false, false};
 }
 
-// Cherche où couper le mot qui déborde à `overflow`. `room` : place restante avant ce caractère.
+// Looks for where to break the word that overflows at `overflow`. `room`: space left before that character.
 size_t Layout::hyphenate(size_t from, size_t overflow, int room) const {
   size_t begin = overflow, end = overflow;
   const auto inWord = [this](size_t i) { return glyphs_[i].cp == kSoftHyphen || isWordLetter(glyphs_[i].cp); };
@@ -123,7 +123,7 @@ size_t Layout::hyphenate(size_t from, size_t overflow, int room) const {
 
   uint32_t word[kMaxHyphenWord];
   bool cuts[kMaxHyphenWord];
-  bool soft = false;  // l'éditeur a indiqué lui-même les coupures
+  bool soft = false;  // the publisher marked the breaks
   for (size_t i = begin; i < end; i++) {
     word[i - begin] = glyphs_[i].cp;
     soft = soft || glyphs_[i].cp == kSoftHyphen;
@@ -163,10 +163,10 @@ void Layout::build(const TextStore &text, uint32_t start, Page &page) {
   page.start = page.end = start;
   if (start < text.begin() || start >= text.end()) return;
 
-  // Titres en bas de page : ils passent à la suivante si rien ne les suit.
+  // Headings at the bottom of the page: they move to the next one if nothing follows them.
   uint32_t headingStart = 0;
   size_t headingRuns = 0, headingText = 0;
-  int bottom = 0, below = 0;  // `below` : lignes placées sous le dernier titre
+  int bottom = 0, below = 0;  // `below`: lines placed under the last heading
   bool heading = false;
   Kind above = Body;
 
@@ -230,13 +230,13 @@ uint32_t Layout::startBefore(const TextStore &text, uint32_t end) {
 void Layout::place(const Line &line, int top, Page &page) const {
   const bool centered = isCentered(kind_);
   const int baseline = top + (isHeading(kind_) ? m_.titleBaseline : m_.baseline);
-  // Les espaces de fin de ligne ne comptent pas.
+  // Trailing spaces do not count.
   size_t to = line.to;
   while (to > line.from && glyphs_[to - 1].cp == ' ') to--;
   if (to == line.from) return;
 
   int used = line.hyphen ? hyphenWidth(static_cast<Face>(glyphs_[to - 1].face)) : 0, spaces = 0;
-  size_t firstSpace = line.from;  // l'espace d'un tiret de dialogue garde sa largeur
+  size_t firstSpace = line.from;  // the space of a dialogue dash keeps its width
   if (glyphs_[line.from].cp == 0x2014 || glyphs_[line.from].cp == 0x2013) firstSpace += 2;
   for (size_t i = line.from; i < to; i++) {
     used += glyphs_[i].width;
@@ -245,7 +245,7 @@ void Layout::place(const Line &line, int top, Page &page) const {
   int extra = std::max(0, line.width - used);
   int x = line.x;
   if (centered) x += extra / 2;
-  // Mieux vaut une ligne courte que des trous entre les mots.
+  // Better a short line than gaps between words.
   if (centered || !line.justify || spaces == 0 || extra > spaces * m_.em) extra = spaces = 0;
 
   bool open = false;

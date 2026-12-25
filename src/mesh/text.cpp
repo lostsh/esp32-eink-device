@@ -5,7 +5,7 @@
 
 namespace messaging {
 
-// Longueur de la séquence UTF-8 valide au début de `s`, 0 si elle est invalide.
+// Length of the valid UTF-8 sequence at the start of `s`, 0 if it is invalid.
 static int decode(const uint8_t *s, uint32_t *cp) {
   if (s[0] < 0x80) {
     *cp = s[0];
@@ -16,7 +16,7 @@ static int decode(const uint8_t *s, uint32_t *cp) {
   if (s[0] < 0xC0 || s[0] > 0xF4) return 0;
   *cp = s[0] & (0x7F >> length);
   for (int i = 1; i < length; i++) {
-    if ((s[i] & 0xC0) != 0x80) return 0;  // couvre aussi le zéro final
+    if ((s[i] & 0xC0) != 0x80) return 0;  // also covers the final zero
     *cp = *cp << 6 | (s[i] & 0x3F);
   }
   if (*cp < kSmallest[length] || *cp > 0x10FFFF || (*cp >= 0xD800 && *cp < 0xE000)) return 0;
@@ -44,7 +44,7 @@ size_t clean(char *out, size_t size, const char *in) {
       bytes = " ";
       length = 1;
     } else if (cp == 0x202F || cp == 0x2009) {
-      bytes = "\xC2\xA0";  // espaces fines, absentes des polices
+      bytes = "\xC2\xA0";  // thin spaces, missing from the fonts
       length = 2;
     } else if (invisible(cp)) {
       continue;

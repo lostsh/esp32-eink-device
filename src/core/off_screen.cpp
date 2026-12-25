@@ -14,9 +14,9 @@ static constexpr int kPalette = 64;
 
 static uint32_t le32(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | static_cast<uint32_t>(p[3]) << 24; }
 
-// Convertit le BMP vers le format de l'image intégrée. À libérer par free().
+// Converts the BMP to the format of the built-in images. Release with free().
 static uint8_t *loadCustom() {
-  const std::unique_ptr<storage::File> file = storage::open("/extinction.bmp");
+  const std::unique_ptr<storage::File> file = storage::open("/poweroff.bmp");
   uint8_t header[54];
   if (!file || file->read(header, sizeof header) != sizeof header || header[0] != 'B' || header[1] != 'M') return nullptr;
   const int32_t height = static_cast<int32_t>(le32(header + 22));
@@ -26,14 +26,14 @@ static uint8_t *loadCustom() {
 
   auto *out = static_cast<uint8_t *>(malloc(power::kOffImageSize));
   if (!out) return nullptr;
-  memcpy(out, power::offImage(0), kPalette);  // 16 gris, du noir au blanc
-  uint8_t line[kWidth * 3];                  // 1620 octets : déjà un multiple de 4, donc sans remplissage
+  memcpy(out, power::offImage(0), kPalette);  // 16 grays, black to white
+  uint8_t line[kWidth * 3];                  // 1620 bytes: already a multiple of 4, so no padding
   for (int i = 0; i < kHeight; i++) {
     if (file->read(line, sizeof line) != sizeof line) {
       free(out);
       return nullptr;
     }
-    const int y = height > 0 ? kHeight - 1 - i : i;  // un BMP commence d'ordinaire par le bas
+    const int y = height > 0 ? kHeight - 1 - i : i;  // a BMP usually starts from the bottom
     uint8_t *to = out + kPalette + y * (kWidth / 2);
     for (int x = 0; x < kWidth; x += 2) {
       const auto level = [&](int at) {
@@ -67,10 +67,10 @@ void showOffScreen(const char *note) {
     lv_obj_set_style_bg_opa(banner, LV_OPA_COVER, 0);
     lv_obj_center(ui::label(banner, &font_ui_24, note));
   }
-  // L'image restera des semaines : dalle nettoyée d'abord, pour ne laisser aucune trace.
+  // The image will stay for weeks: clean the panel first so that no trace remains.
   hal::requestCleanRefresh();
   lv_obj_invalidate(screen);
   lv_refr_now(nullptr);
-  lv_obj_clean(screen);  // `image` disparaît avec cette fonction ; rien n'est redessiné avant la coupure
+  lv_obj_clean(screen);  // `image` dies with this function; nothing is redrawn before the power is cut
   free(custom);
 }

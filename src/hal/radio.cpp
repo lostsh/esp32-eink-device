@@ -33,7 +33,7 @@ static void IRAM_ATTR onInterrupt() {
   portYIELD_FROM_ISR(woken);
 }
 
-// Sous spi_bus::Lock. Le préambule est signalé dans les drapeaux, mais ne réveille pas.
+// Under spi_bus::Lock. The preamble is reported in the flags, but does not wake the board.
 static void listen() {
   const int state = chip.startReceive(RADIOLIB_SX126X_RX_TIMEOUT_INF, kRxFlags, RADIOLIB_IRQ_RX_DEFAULT_MASK, 0);
   listening = state == RADIOLIB_ERR_NONE;
@@ -42,7 +42,7 @@ static void listen() {
 class Driver : public mesh::Radio {
  public:
   int recvRaw(uint8_t *bytes, int size) override {
-    // La ligne reste haute tant que le paquet n'est pas lu : elle rattrape une interruption perdue.
+    // The line stays high until the packet is read: it makes up for a lost interrupt.
     const bool ready = !sending && digitalRead(PIN_LORA_IRQ);
     if (sending || (!ready && listening)) return 0;
     spi_bus::Lock lock;
@@ -75,7 +75,7 @@ class Driver : public mesh::Radio {
     listening = false;
     sending = chip.startTransmit(bytes, length) == RADIOLIB_ERR_NONE;
     if (!sending) {
-      log_e("SX1262 : émission refusée");
+      log_e("SX1262: transmission refused");
       chip.finishTransmit();
       listen();
     }
@@ -91,7 +91,7 @@ class Driver : public mesh::Radio {
     listen();
   }
 
-  // Quelqu'un émet-il en ce moment ? Un préambule sans suite est une fausse détection.
+  // Is someone transmitting right now? A preamble with nothing after it is a false detection.
   bool isReceiving() override {
     static constexpr uint32_t kPreambleMs = 200;
     static constexpr uint32_t kPacketMs = messaging::airtimeMs(MAX_TRANS_UNIT);
@@ -105,7 +105,7 @@ class Driver : public mesh::Radio {
     return activity_;
   }
 
-  // Jamais appelées : messaging::Gate répond à leur place.
+  // Never called: messaging::Gate answers in their place.
   uint32_t getEstAirtimeFor(int length) override { return messaging::airtimeMs(length); }
   float packetScore(float, int) override { return 1; }
   bool isInRecvMode() const override { return !sending; }
@@ -128,16 +128,16 @@ bool begin() {
   int state = init(kTcxoVolts);
   if (state == RADIOLIB_ERR_SPI_CMD_FAILED || state == RADIOLIB_ERR_SPI_CMD_INVALID) state = init(0);
   if (state != RADIOLIB_ERR_NONE) {
-    log_e("SX1262 : erreur %d", state);
+    log_e("SX1262: error %d", state);
     return false;
   }
   chip.setDio2AsRfSwitch(true);
-  // RadioLib bride l'ampli à 60 mA ; il en demande environ 120 à 22 dBm.
-  if (chip.setCurrentLimit(140) != RADIOLIB_ERR_NONE) log_e("SX1262 : limite de courant refusée");
+  // RadioLib limits the amplifier to 60 mA; it needs about 120 at 22 dBm.
+  if (chip.setCurrentLimit(140) != RADIOLIB_ERR_NONE) log_e("SX1262: current limit refused");
   chip.setRxBoostedGainMode(true);
-  chip.setPacketReceivedAction(onInterrupt);  // sert aussi à la fin d'une émission
+  chip.setPacketReceivedAction(onInterrupt);  // also used at the end of a transmission
   listen();
-  if (!listening) log_e("SX1262 : écoute impossible");
+  if (!listening) log_e("SX1262: cannot listen");
   return listening;
 }
 

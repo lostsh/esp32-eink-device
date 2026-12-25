@@ -23,9 +23,9 @@ extern "C" {
 
 namespace messaging {
 
-static constexpr uint32_t kSaveDelayMs = 60 * 1000;  // limite l'usure de la flash
-static constexpr uint32_t kQuietMs = 2000;           // pas d'écriture pendant une saisie
-static constexpr uint32_t kPollMs = 500;             // rattrape une interruption perdue
+static constexpr uint32_t kSaveDelayMs = 60 * 1000;  // limits flash wear
+static constexpr uint32_t kQuietMs = 2000;           // no write while the user is typing
+static constexpr uint32_t kPollMs = 500;             // catches up a lost interrupt
 static constexpr uint32_t kAirtimeStepMs = 30 * 1000;
 static constexpr char kContactsPath[] = "/contacts", kHistoryPath[] = "/history";
 
@@ -39,8 +39,8 @@ class HardwareRng : public mesh::RNG {
   void random(uint8_t *out, size_t size) override { esp_fill_random(out, size); }
 };
 
-// Pour la clé privée. Wi-Fi éteint, le générateur de la puce n'est qu'un algorithme : on lui
-// branche le bruit de l'ADC, puis on y mêle celui du récepteur LoRa.
+// For the private key. With Wi-Fi off the chip's generator is only an algorithm: feed it
+// the ADC noise, then mix in the noise of the LoRa receiver.
 class KeyEntropy : public mesh::RNG {
  public:
   KeyEntropy() { bootloader_random_enable(); }
@@ -60,20 +60,20 @@ class KeyEntropy : public mesh::RNG {
 };
 
 static SemaphoreHandle_t mutex;
-static Node *node;  // en PSRAM ; protégé par `mutex`
+static Node *node;  // in PSRAM; protected by `mutex`
 static TaskHandle_t task;
-static Preferences prefs;  // tâche loop() seulement, comme LittleFS
+static Preferences prefs;  // loop() task only, like LittleFS
 static bool filesReady = false;
 
-// Copies lisibles sans attendre : loop() les consulte à chaque tour.
+// Copies readable without waiting: loop() checks them on every pass.
 static std::atomic<uint32_t> revisionCopy{0};
 static std::atomic<int> unreadCopy{0};
 static std::atomic<bool> working{false}, settingsWaiting{false};
-static std::atomic<uint32_t> saveAt{0};  // 0 : rien à écrire
+static std::atomic<uint32_t> saveAt{0};  // 0: nothing to write
 static std::atomic<uint8_t> airtimeStep{0};
 static uint8_t savedStep = 0;
 
-// Donne accès au nœud, et publie son nouvel état en sortant.
+// Gives access to the node, and publishes its new state on the way out.
 class Session {
  public:
   Session() { xSemaphoreTake(mutex, portMAX_DELAY); }
@@ -105,7 +105,7 @@ static void run(void *) {
       Session session;
       if (power != session->power() && !session->sending()) {
         power = session->power();
-        if (!radio::setPower(power)) log_e("SX1262 : puissance %d dBm refusée", power);
+        if (!radio::setPower(power)) log_e("SX1262: power %d dBm refused", power);
       }
       session->loop();
       wait = session->waitMs();
@@ -116,7 +116,7 @@ static void run(void *) {
   }
 }
 
-// --- Fichiers : toujours depuis la tâche loop() ---------------------------------
+// --- Files: always from the loop() task -----------------------------------------
 
 static std::string readBlob(const char *key) {
   std::string data(prefs.getBytesLength(key), 0);
@@ -149,7 +149,7 @@ static void saveSettings() {
     data = session->saveSettings();
     session->settingsDirty = false;
   }
-  if (prefs.putBytes("settings", data.data(), data.size()) != data.size()) log_e("réglages MeshCore non enregistrés");
+  if (prefs.putBytes("settings", data.data(), data.size()) != data.size()) log_e("MeshCore settings not saved");
 }
 
 static void saveFiles() {
@@ -164,7 +164,7 @@ static void saveFiles() {
   const bool contactsOk = contacts.empty() || writeFile(kContactsPath, contacts);
   const bool historyOk = history.empty() || writeFile(kHistoryPath, history);
   if (contactsOk && historyOk) return;
-  log_e("écriture des messages impossible");
+  log_e("cannot write the messages");
   Session session;
   session->contactsDirty |= !contactsOk;
   session->historyDirty |= !historyOk;
@@ -178,7 +178,7 @@ void begin() {
   mutex = xSemaphoreCreateMutex();
   void *memory = ps_malloc(sizeof(Node));
   if (!mutex || !memory) {
-    log_e("mémoire insuffisante pour MeshCore");
+    log_e("not enough memory for MeshCore");
     return;
   }
   node = new (memory) Node(radio::driver(), clock, rng, [] { return static_cast<uint32_t>(time(nullptr)); });
@@ -188,25 +188,25 @@ void begin() {
     KeyEntropy entropy;
     node->createIdentity(entropy);
     const std::string data = node->saveIdentity();
-    if (prefs.putBytes("identity", data.data(), data.size()) != data.size()) log_e("identité MeshCore non enregistrée");
-    log_i("nouvelle identité MeshCore");
+    if (prefs.putBytes("identity", data.data(), data.size()) != data.size()) log_e("MeshCore identity not saved");
+    log_i("new MeshCore identity");
   }
   node->loadSettings(readBlob("settings"));
   savedStep = prefs.getUChar("airtime", 0);
   node->restoreAirtime(savedStep * kAirtimeStepMs);
-  filesReady = LittleFS.begin(true);  // la partition « spiffs », formatée la première fois
-  if (!filesReady) log_e("mémoire interne illisible, messages non conservés");
+  filesReady = LittleFS.begin(true);  // the "spiffs" partition, formatted the first time
+  if (!filesReady) log_e("internal storage unreadable, messages will not be kept");
   node->loadContacts(readFile(kContactsPath));
   node->loadHistory(readFile(kHistoryPath));
   node->begin();
   { Session publish; }
 
   if (!hal::status().radio) return;
-  // Même cœur et même priorité que l'ancienne tâche radio. La vérification d'une signature
-  // demande une grande pile.
+  // Same core and priority as the former radio task. Checking a signature
+  // needs a large stack.
   if (xTaskCreatePinnedToCore(run, "mesh", 10 * 1024, nullptr, 5, &task, 0) != pdPASS) {
     task = nullptr;
-    log_e("tâche MeshCore impossible à créer");
+    log_e("cannot create the MeshCore task");
     return;
   }
   radio::attach(task);

@@ -15,7 +15,7 @@
 
 using namespace messaging;
 
-// --- Clavier : frappe rapide, avec une dalle qui bloque tout pendant chaque rafraîchissement ---
+// --- Keyboard: fast typing, with a panel that blocks everything during each refresh ---
 
 namespace {
 
@@ -39,17 +39,17 @@ lv_point_t keyPoint(const std::string &c) {
   }
   static const std::string kThird = "wxcvbn-";
   if (c != " " && kThird.find(c) != std::string::npos) return {static_cast<lv_coord_t>(81 + 27 + 54 * kThird.find(c)), 819};
-  if (c == "MAJ") return {40, 819};
-  if (c == "EFF") return {500, 819};
+  if (c == "SHIFT") return {40, 819};
+  if (c == "DEL") return {500, 819};
   if (c == "123") return {40, 913};
   if (c == ",") return {108, 913};
   if (c == ".") return {378, 913};
   if (c == "?") return {432, 913};
   if (c == "!") return {500, 913};
-  return {240, 913};  // espace
+  return {240, 913};  // space
 }
 
-// Tape `text` d'un trait : `down` ms d'appui, `up` ms entre deux touches.
+// Types `text` in one go: `down` ms pressed, `up` ms between two keys.
 void typeText(const std::string &text, int down, int up) {
   presses.clear();
   uint32_t at = lv_tick_get() + 50;
@@ -85,63 +85,63 @@ void typeText(const std::string &text, int down, int up) {
 }
 
 void testKeyboard() {
-  // Le clavier se place dans l'app affichée ; le launcher ne s'en occupe pas, donc on l'anime ici.
+  // The keyboard goes into the app on screen; the launcher ignores it, so it is driven from here.
   lv_obj_t *root = ui::box(lv_scr_act());
   lv_obj_set_pos(root, 0, 84);
   lv_obj_set_size(root, 540, 876);
   static std::unique_ptr<ui::Keyboard> keyboard;
-  keyboard = std::make_unique<ui::Keyboard>(root, "Essai", "OK", "", 44);
+  keyboard = std::make_unique<ui::Keyboard>(root, "Test", "OK", "", 44);
   lv_timer_t *timer = lv_timer_create([](lv_timer_t *) { keyboard->update(); }, 5, nullptr);
   run(100);
   blockedMs = 70;
   int before = refreshes;
   const std::string sentence = "les filles d'été sont allées à la mer";
   typeText(sentence, 80, 60);
-  check(keyboard->text() == sentence, "clavier : 7 lettres par seconde, aucune perdue malgré les rafraîchissements");
-  if (keyboard->text() != sentence) printf("       « %s »\n", keyboard->text().c_str());
-  check(refreshes - before <= 8 && shows((sentence + "|").c_str()), "clavier : l'affichage suit sans rafraîchir à chaque lettre");
-  printf("       %d rafraîchissements pour 37 caractères\n", refreshes - before);
+  check(keyboard->text() == sentence, "keyboard: 7 letters per second, none lost despite the refreshes");
+  if (keyboard->text() != sentence) printf("       \"%s\"\n", keyboard->text().c_str());
+  check(refreshes - before <= 8 && shows((sentence + "|").c_str()), "keyboard: the display follows without refreshing on every letter");
+  printf("       %d refreshes for 37 characters\n", refreshes - before);
   typeText("éééé", 80, 200);
-  check(keyboard->text() == sentence + "é", "clavier : limite comptée en octets, pas en lettres");
-  save("mesh-clavier-plein");
+  check(keyboard->text() == sentence + "é", "keyboard: limit counted in bytes, not letters");
+  save("mesh-keyboard-full");
   blockedMs = 0;
   before = refreshes;
   run(20000);
-  check(refreshes == before, "clavier : aucun rafraîchissement au repos");
+  check(refreshes == before, "keyboard: no refresh at rest");
   lv_timer_del(timer);
-  keyboard = std::make_unique<ui::Keyboard>(root, "Essai", "OK", "aé", 40);
+  keyboard = std::make_unique<ui::Keyboard>(root, "Test", "OK", "aé", 40);
   timer = lv_timer_create([](lv_timer_t *) { keyboard->update(); }, 5, nullptr);
-  const lv_point_t erase = keyPoint("EFF"), shift = keyPoint("MAJ"), e = keyPoint("é"), z = keyPoint("z");
+  const lv_point_t erase = keyPoint("DEL"), shift = keyPoint("SHIFT"), e = keyPoint("é"), z = keyPoint("z");
   tap(erase.x, erase.y);
-  check(keyboard->text() == "a", "clavier : effacer retire un caractère entier");
+  check(keyboard->text() == "a", "keyboard: delete removes a whole character");
   before = refreshes;
   tap(shift.x, shift.y);
-  check(refreshes == before + 1, "clavier : majuscule, un seul rafraîchissement");
+  check(refreshes == before + 1, "keyboard: shift, a single refresh");
   tap(e.x, e.y);
   tap(z.x, z.y);
-  check(keyboard->text() == "aÉz", "clavier : majuscule accentuée, pour une seule lettre");
+  check(keyboard->text() == "aÉz", "keyboard: accented capital, for one letter only");
   tap(shift.x, shift.y);
   tap(shift.x, shift.y);
   tap(z.x, z.y);
   tap(z.x, z.y);
-  save("mesh-clavier-maj");
-  check(keyboard->text() == "aÉzZZ", "clavier : majuscules verrouillées");
+  save("mesh-keyboard-shift");
+  check(keyboard->text() == "aÉzZZ", "keyboard: caps lock");
   tap(40, 913);
-  save("mesh-clavier-chiffres");
+  save("mesh-keyboard-digits");
   tap(27, 537);
   tap(40, 819);
-  save("mesh-clavier-rares");
+  save("mesh-keyboard-rare");
   tap(27 + 54 * 5, 537);
-  check(keyboard->text() == "aÉzZZ1œ", "clavier : pages de chiffres et de caractères rares");
+  check(keyboard->text() == "aÉzZZ1œ", "keyboard: pages of digits and rare characters");
   tap(420, 134);
-  check(keyboard->update() == ui::Keyboard::Outcome::Confirmed, "clavier : validation");
+  check(keyboard->update() == ui::Keyboard::Outcome::Confirmed, "keyboard: confirmation");
   lv_timer_del(timer);
   keyboard.reset();
   lv_obj_del(root);
   run(100);
 }
 
-// --- L'app ------------------------------------------------------------------
+// --- The app ----------------------------------------------------------------
 
 constexpr int kFoot = 914;
 
@@ -159,66 +159,66 @@ void back() { tap(45, 130); }
 void testApp() {
   ether.hears = [](int, int) { return true; };
   tap(400, 300);
-  check(shows("Activer l'émission") && shows("antenne 868 MHz"), "mesh : l'accord est demandé à la première ouverture");
-  save("mesh-1-accord");
+  check(shows("Enable transmission") && shows("868 MHz antenna"), "mesh: consent is requested on first opening");
+  save("mesh-1-consent");
   tap(270, 906);
-  check(shows("émission désactivée") && shows("Public"), "mesh : lecture seule, le canal Public est là");
-  save("mesh-2-vide");
+  check(shows("transmission disabled") && shows("Public"), "mesh: read only, the Public channel is there");
+  save("mesh-2-empty");
 
   Device alice("Alice"), hugo("Hugo Lefèvre"), camille("Camille");
   int before = refreshes;
   alice.node.announce();
   run(6000);
-  check(shows("Alice") && refreshes == before + 1, "mesh : nouveau contact affiché, un seul rafraîchissement");
+  check(shows("Alice") && refreshes == before + 1, "mesh: new contact shown, a single refresh");
   hugo.node.announce();
   run(6000);
   camille.node.announce();
   run(6000);
   before = refreshes;
   run(60000);
-  check(refreshes == before, "mesh : liste, aucun rafraîchissement au repos");
+  check(refreshes == before, "mesh: list, no refresh at rest");
 
   const int sentBefore = me().sentAt.size();
   tap(140, kFoot);
-  check(shows("Activer l'émission"), "mesh : « S'annoncer » sans accord redemande l'accord");
+  check(shows("Enable transmission"), "mesh: \"Announce\" without consent asks for it again");
   tap(270, 814);
-  check(shows("émission activée") && static_cast<int>(me().sentAt.size()) == sentBefore, "mesh : accepter n'envoie rien tout seul");
+  check(shows("transmission enabled") && static_cast<int>(me().sentAt.size()) == sentBefore, "mesh: accepting sends nothing by itself");
   tap(140, kFoot);
   run(8000);
-  check(shows("Annonce envoyée") && conversationNamed(alice.node, status().name), "mesh : annonce reçue par les autres");
+  check(shows("Announcement sent") && conversationNamed(alice.node, status().name), "mesh: announcement received by the others");
   tap(140, kFoot);
-  check(shows("attends une minute"), "mesh : annonce trop rapprochée refusée, avec la raison");
+  check(shows("wait a minute"), "mesh: announcement too soon refused, with the reason");
 
   openRow(1);
-  check(shows("Aucun message") && shows("Alice ("), "mesh : conversation ouverte");
+  check(shows("No messages") && shows("Alice ("), "mesh: conversation opened");
   tap(440, kFoot);
-  check(shows("Message à Alice") && shows("0/160"), "mesh : clavier ouvert");
+  check(shows("Message to Alice") && shows("0/160"), "mesh: keyboard opened");
   type("on se retrouve à midi ?");
-  save("mesh-3-saisie");
+  save("mesh-3-typing");
   before = refreshes;
   tap(420, 134);
-  check(shows("on se retrouve à midi ?") && shows("en attente") && refreshes == before + 1, "mesh : message affiché, un seul rafraîchissement");
+  check(shows("on se retrouve à midi ?") && shows("pending") && refreshes == before + 1, "mesh: message shown, a single refresh");
   run(15000);
-  check(shows("remis"), "mesh : l'état passe à « remis »");
+  check(shows("delivered"), "mesh: the state changes to \"delivered\"");
   const Id fromAlice = conversationNamed(alice.node, status().name);
-  check(alice.node.messages(fromAlice).size() == 1, "mesh : une seule fois chez Alice");
+  check(alice.node.messages(fromAlice).size() == 1, "mesh: only once at Alice's");
   alice.node.send(fromAlice, "Oui, devant la gare. J'apporte le plan et les piles, prends ta lampe !");
   run(15000);
-  check(shows("devant la gare") && unread() == 0, "mesh : réponse affichée, lue aussitôt");
+  check(shows("devant la gare") && unread() == 0, "mesh: answer shown, read right away");
   ether.hears = [](int, int) { return false; };
   tap(440, kFoot);
   type("ok");
   tap(420, 134);
   run(90000);
-  check(shows("échec, toucher"), "mesh : échec affiché");
+  check(shows("failed, tap"), "mesh: failure shown");
   save("mesh-4-conversation");
   ether.hears = [](int, int) { return true; };
   tap(200, 178 + 200);
   run(20000);
-  check(!shows("échec, toucher"), "mesh : toucher le message en échec le renvoie");
+  check(!shows("failed, tap"), "mesh: tapping the failed message resends it");
   before = refreshes;
   run(60000);
-  check(refreshes == before, "mesh : conversation, aucun rafraîchissement au repos");
+  check(refreshes == before, "mesh: conversation, no refresh at rest");
   back();
 
   hugo.node.joinChannel("rando");
@@ -231,70 +231,70 @@ void testApp() {
   run(8000);
   camille.node.send(conversationNamed(camille.node, status().name), "Tu me reçois ? Je suis au refuge.");
   run(12000);
-  check(unread() == 2 && shows("Je suis au refuge") && shows("premier essai"), "mesh : non-lus et aperçus dans la liste");
-  save("mesh-5-liste");
+  check(unread() == 2 && shows("Je suis au refuge") && shows("premier essai"), "mesh: unread counts and previews in the list");
+  save("mesh-5-list");
   homeFlag = true;
   run(200);
-  check(shows("2 non lus"), "mesh : non-lus annoncés sur l'accueil");
-  save("mesh-10-accueil");
+  check(shows("2 unread"), "mesh: unread count shown on the home screen");
+  save("mesh-10-home");
   tap(400, 300);
 
-  // Conversation longue.
+  // Long conversation.
   for (int i = 1; i <= 25; i++) {
     hugo.node.send(publicId, ("Message " + std::to_string(i) + (i % 3 ? "" : ", un peu plus long que les autres pour occuper deux ou trois lignes de l'écran")).c_str());
     ether.run(12000);
   }
   run(2000);
-  check(unread() == 27, "mesh : 27 non-lus");
+  check(unread() == 27, "mesh: 27 unread");
   openRow(0);
-  check(shows("Message 25") && !shows("Message 1,") && unread() == 1, "mesh : les plus récents d'abord, marqués lus");
+  check(shows("Message 25") && !shows("Message 1,") && unread() == 1, "mesh: most recent first, marked as read");
   save("mesh-6-public");
   before = refreshes;
   tap(95, kFoot);
-  check(!shows("Message 25") && refreshes == before + 1, "mesh : page plus ancienne");
+  check(!shows("Message 25") && refreshes == before + 1, "mesh: older page");
   hugo.node.send(publicId, "Arrivé pendant la lecture");
   before = refreshes;
   run(10000);
-  check(refreshes == before && unread() == 2, "mesh : lire l'ancien n'est pas dérangé par un nouveau message");
+  check(refreshes == before && unread() == 2, "mesh: reading old messages is not disturbed by a new one");
   for (int i = 0; i < 6; i++) tap(95, kFoot);
-  check(shows("premier essai"), "mesh : jusqu'au tout premier message");
+  check(shows("premier essai"), "mesh: up to the very first message");
   for (int i = 0; i < 8; i++) tap(265, kFoot);
-  check(shows("Arrivé pendant") && unread() == 1, "mesh : retour aux plus récents");
+  check(shows("Arrivé pendant") && unread() == 1, "mesh: back to the most recent");
   back();
 
   tap(400, kFoot);
-  check(shows("Puissance : 14 dBm") && shows("sur 360 s"), "mesh : réglages");
-  save("mesh-7-reglages");
+  check(shows("Power: 14 dBm") && shows("of the 360 s"), "mesh: settings");
+  save("mesh-7-settings");
   tap(270, 406);
-  check(shows("Puissance : 17 dBm"), "mesh : puissance suivante");
+  check(shows("Power: 17 dBm"), "mesh: next power level");
   tap(270, 222);
   for (int i = 0; i < 12; i++) tap(500, 819);
   type("béa");
   tap(420, 134);
-  check(shows("Nom : béa") && !strcmp(status().name, "béa"), "mesh : nom modifié");
+  check(shows("Name: béa") && !strcmp(status().name, "béa"), "mesh: name changed");
   tap(270, 498);
   type("rando");
   tap(420, 134);
-  check(shows("#rando"), "mesh : canal rejoint");
+  check(shows("#rando"), "mesh: channel joined");
   hugo.node.send(conversationNamed(hugo.node, "#rando"), "Départ à 8 h \xF0\x9F\xA5\xBE");
   run(8000);
-  check(shows("Départ à 8 h"), "mesh : message reçu sur ce canal");
+  check(shows("Départ à 8 h"), "mesh: message received on this channel");
   openRow(0);
   save("mesh-8-emoji");
   tap(440, 130);
-  check(shows("Sûr ?"), "mesh : oublier demande confirmation");
+  check(shows("Sure?"), "mesh: forgetting asks for confirmation");
   tap(440, 130);
-  check(!shows("#rando") && shows("Public"), "mesh : canal quitté");
+  check(!shows("#rando") && shows("Public"), "mesh: channel left");
   tap(400, kFoot);
   tap(270, 314);
-  check(shows("Émission : désactivée") && status().consent == Consent::Refused, "mesh : émission coupée depuis les réglages");
+  check(shows("Transmission: off") && status().consent == Consent::Refused, "mesh: transmission turned off from the settings");
   back();
   const size_t sent = me().sentAt.size();
   alice.node.send(conversationNamed(alice.node, "béa") ? conversationNamed(alice.node, "béa") : fromAlice, "Toujours là ?");
   run(60000);
-  check(shows("Toujours là ?") && me().sentAt.size() == sent, "mesh : émission coupée, message lu, aucun accusé");
+  check(shows("Toujours là ?") && me().sentAt.size() == sent, "mesh: transmission off, message read, no acknowledgement");
 
-  // Des dizaines de contacts et un nom hostile.
+  // Dozens of contacts and a hostile name.
   {
     std::vector<std::unique_ptr<Device>> crowd;
     for (int i = 0; i < 20; i++) {
@@ -307,27 +307,27 @@ void testApp() {
   run(3000);
   before = refreshes;
   tap(400, 822);
-  check(shows("Voisin") && refreshes == before + 1, "mesh : page suivante des conversations");
+  check(shows("Voisin") && refreshes == before + 1, "mesh: next page of conversations");
   tap(400, 822);
   tap(400, 822);
-  save("mesh-9-fin-de-liste");
+  save("mesh-9-end-of-list");
   tap(140, 822);
   home();
-  check(shows("Liseuse"), "mesh : retour à l'accueil");
+  check(shows("Reader"), "mesh: back to the home screen");
 
   const auto cycle = [] {
     tap(400, 300);
     openRow(0);
     back();
     tap(400, kFoot);
-    tap(270, 222);  // clavier ouvert, puis bouton home
+    tap(270, 222);  // keyboard open, then home button
     home();
   };
   cycle();
   cycle();
   const long blocks = liveBlocks;
   for (int i = 0; i < 100; i++) cycle();
-  check(liveBlocks == blocks, "mesh : aucun bloc perdu après 100 ouvertures/fermetures, clavier compris");
+  check(liveBlocks == blocks, "mesh: no block lost after 100 openings/closings, keyboard included");
 }
 
 }  // namespace

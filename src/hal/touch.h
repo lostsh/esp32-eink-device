@@ -2,11 +2,11 @@
 
 namespace touch {
 
-// Détecte le contrôleur monté sur ce lot (GT911) et le branche sur LVGL.
-// Renvoie son nom, ou nullptr si aucun ne répond.
+// Detects the controller fitted on this batch (GT911) and connects it to LVGL.
+// Returns its name, or nullptr if none answers.
 const char *begin();
 bool homePressed();
-// Avant une veille profonde ou une coupure. Seul un redémarrage réveille le contrôleur.
+// Before a deep sleep or a power cut. Only a restart wakes the controller.
 void sleep();
 
 }  // namespace touch

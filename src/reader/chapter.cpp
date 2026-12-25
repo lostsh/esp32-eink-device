@@ -10,7 +10,7 @@ namespace reader {
 // --- TextStore ---------------------------------------------------------------
 
 static constexpr uint32_t kChunk = 32 * 1024;
-static constexpr size_t kMaxChunks = 24;  // 768 Ko, soit environ 600 pages gardées
+static constexpr size_t kMaxChunks = 24;  // 768 KB, about 600 pages kept
 static constexpr size_t kMinChunks = 3;
 
 bool TextStore::append(const char *data, size_t size) {
@@ -83,7 +83,7 @@ void TextBuilder::put(uint32_t cp) {
     return;
   }
   if (!content_ && (cp == kNbsp || cp == kNarrowNbsp || cp == 0xAD)) {
-    blank_ = true;  // retrait fait à la main, ou paragraphe vide servant de blanc
+    blank_ = true;  // hand-made indent, or empty paragraph used as a gap
     return;
   }
   visible(cp);
@@ -134,7 +134,7 @@ void TextBuilder::lineBreak() {
   }
 }
 
-// Une ligne faite seulement de signes (« * * * », « ⁂ », « ~ ») sépare deux scènes.
+// A line made only of signs ("* * *", "⁂", "~") separates two scenes.
 bool TextBuilder::makeSeparator() {
   static constexpr uint32_t kSigns[] = {'*', '~', '#', '_', '=', '-', '+', 0xB7, 0x2022, 0x2042, 0x2013, 0x2014,
                                         0x25CA, 0x25CF, 0x2605, 0x2606, 0x2665, 0x2666, 0x2726, 0x2736, 0x273D, 0x2756, 0x2766};
@@ -145,7 +145,7 @@ bool TextBuilder::makeSeparator() {
     const uint32_t cp = nextUtf8(p, end);
     if (cp < ' ') continue;
     if (cp != ' ' && cp != kNbsp && std::find(std::begin(kSigns), std::end(kSigns), cp) == std::end(kSigns)) return false;
-    appendUtf8(plain, cp < 0x2100 ? cp : '*');  // les ornements ne sont pas dans la police
+    appendUtf8(plain, cp < 0x2100 ? cp : '*');  // ornaments are not in the font
   }
   text_ = plain;
   return true;
@@ -218,7 +218,7 @@ class Chapter::XhtmlConverter : public Converter, private Markup::Handler {
     if (!skipped_.empty()) {
       if (n == skipped_) skipDepth_++;
       if (n != "body") return;
-      skipped_.clear();  // <head> jamais refermé
+      skipped_.clear();  // <head> never closed
     }
     if (isSkipped(n)) {
       skipped_ = n;
@@ -239,7 +239,7 @@ class Chapter::XhtmlConverter : public Converter, private Markup::Handler {
       }
       updateKind();
       if (n == "li") {
-        // La puce attend le premier texte, qui peut être dans un <p>.
+        // The bullet waits for the first text, which may be inside a <p>.
         int *number = lists_ > 0 && lists_ <= kMaxLists ? &numbers_[lists_ - 1] : nullptr;
         out_.setMarker((number && *number ? std::to_string((*number)++) + "." : "\u2022") + "\u00A0");
       } else if (n == "hr") {
@@ -252,8 +252,8 @@ class Chapter::XhtmlConverter : public Converter, private Markup::Handler {
       out_.lineBreak();
     } else if (n == "img" || n == "image") {
       const std::string alt = tag.attribute("alt");
-      // Une description courte est souvent un nom de fichier ou un ornement.
-      if (alt.size() >= 8 && alt.find('.') == std::string::npos) write("[Image : " + alt.substr(0, 200) + "]");
+      // A short description is often a file name or an ornament.
+      if (alt.size() >= 8 && alt.find('.') == std::string::npos) write("[Image: " + alt.substr(0, 200) + "]");
     } else if (n == "td" || n == "th") {
       out_.put(' ');
     } else if (n == "sup") {
@@ -311,7 +311,7 @@ class Chapter::XhtmlConverter : public Converter, private Markup::Handler {
     out_.put(cp);
   }
 
-  // Les feuilles de style ne sont pas lues, mais leurs noms de classes disent souvent l'essentiel.
+  // Style sheets are not read, but their class names often say the essential.
   static void styleOf(const Tag &tag, bool &italic, bool &bold) {
     std::string s = tag.attribute("class") + " " + tag.attribute("style");
     for (char &c : s) c = lower(c);
@@ -347,7 +347,7 @@ class Chapter::XhtmlConverter : public Converter, private Markup::Handler {
   std::vector<Anchor> anchors_;
   std::vector<Mark> &marks_;
   Markup markup_{*this};
-  std::string skipped_;  // élément dont tout le contenu est ignoré
+  std::string skipped_;  // element whose whole contents are ignored
   int skipDepth_ = 0, lists_ = 0, quotes_ = 0, spans_ = 0, sups_ = 0, italics_ = 0, bolds_ = 0;
   int numbers_[kMaxLists] = {};
   uint32_t spanItalic_ = 0, spanBold_ = 0;
@@ -422,8 +422,8 @@ bool Chapter::pump() {
   } else {
     converter_->finish();
     if (!source_ || source_->failed() || consumed_ >= kMaxSource) {
-      const char *note = consumed_ >= kMaxSource ? "[Chapitre trop long : la suite n'est pas affichée.]"
-                                                 : "[Fichier abîmé : une partie de ce chapitre est illisible.]";
+      const char *note = consumed_ >= kMaxSource ? "[Chapter too long: the rest is not shown.]"
+                                                 : "[Damaged file: part of this chapter is unreadable.]";
       builder_.setKind(Body);
       builder_.setStyle(true, false);
       Decoder d;

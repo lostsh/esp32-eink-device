@@ -1,4 +1,4 @@
-// Ce qui encadre l'émission : temps légal, accord de l'utilisateur, file d'attente.
+// What frames transmission: legal airtime, user consent, queue.
 #include "node.h"
 
 namespace messaging {
@@ -7,7 +7,7 @@ static constexpr uint32_t kMinuteMs = 60 * 1000;
 
 void Airtime::advance(uint32_t now) {
   for (int i = 0; now - start_ >= kMinuteMs; i++) {
-    if (i == 61) {  // tout est périmé
+    if (i == 61) {  // everything has expired
       start_ = now;
       return;
     }
@@ -83,8 +83,8 @@ void PacketPool::free(mesh::Packet *packet) {
 void PacketPool::queueOutbound(mesh::Packet *packet, uint8_t priority, uint32_t due) {
   const uint8_t type = packet->getPayloadType();
   const bool written = type == PAYLOAD_TYPE_TXT_MSG || type == PAYLOAD_TYPE_GRP_TXT || type == PAYLOAD_TYPE_ADVERT;
-  // Accusés et chemins sont envoyés à la demande des autres : ils ne doivent pas pouvoir
-  // épuiser le temps d'émission de l'utilisateur.
+  // Acknowledgements and paths are sent on request from others: they must not be able to
+  // use up the user's airtime.
   if (!gate_.allowed || (!written && gate_.used() > kAirtimeLimitMs / 2)) return free(packet);
   Slot *slot = slotOf(packet);
   slot->use = Out;

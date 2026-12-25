@@ -5,13 +5,13 @@
 
 namespace ui {
 
-// Saisie en plein écran, clavier AZERTY. L'app la garde dans un unique_ptr, appelle update()
-// dans son onUpdate(), et la détruit une fois terminée, ou dans onExit().
+// Full-screen input, AZERTY keyboard. The app keeps it in a unique_ptr, calls update()
+// from its onUpdate(), and destroys it once finished, or in onExit().
 class Keyboard {
  public:
   enum class Outcome { Editing, Confirmed, Cancelled };
 
-  // `maxBytes` : longueur maximale en octets UTF-8, comme les limites des protocoles.
+  // `maxBytes`: maximum length in UTF-8 bytes, like the protocol limits.
   Keyboard(lv_obj_t *parent, const char *title, const char *confirm, std::string text, size_t maxBytes);
   ~Keyboard();
   Keyboard(const Keyboard &) = delete;
@@ -39,11 +39,11 @@ class Keyboard {
   Outcome outcome_ = Outcome::Editing;
   int page_ = 0;
   Shift shift_ = Lower, shownShift_ = Lower;
-  // Dernier contact lu.
+  // Last touch point read.
   bool down_ = false;
   int key_ = -1;
   lv_point_t point_ = {};
-  // Texte ou majuscule modifiés mais pas encore affiché.
+  // Text or shift state changed but not shown yet.
   bool stale_ = false;
   uint32_t staleSince_ = 0, typedAt_ = 0, releasedAt_ = 0;
 };

@@ -15,25 +15,25 @@ class RadioPower : public App {
     lv_obj_set_style_pad_all(root, 36, 0);
     lv_obj_set_style_pad_row(root, 36, 0);
 
-    ui::label(root, &font_ui_32, on ? "Couper la radio et le GPS ?" : "Allumer la radio ?");
+    ui::label(root, &font_ui_32, on ? "Turn off radio and GPS?" : "Turn on the radio?");
     lv_obj_t *help = ui::label(root, &font_ui_24,
-                               on ? "La batterie tiendra bien plus longtemps, mais MeshCore ne recevra et n'enverra "
-                                    "plus rien.\n\nLe GPS, inutilisé, consomme en permanence. Il partage "
-                                    "l'alimentation de la radio : on ne peut couper que les deux."
-                                  : "MeshCore recevra de nouveau les messages. Le GPS se rallume aussi : la batterie "
-                                    "tiendra moins longtemps.");
+                               on ? "The battery will last much longer, but MeshCore will no longer receive or send "
+                                    "anything.\n\nThe GPS, which is not used, draws power all the time. It shares "
+                                    "the radio's power supply: they can only be turned off together."
+                                  : "MeshCore will receive messages again. The GPS turns on too: the battery "
+                                    "will not last as long.");
     lv_label_set_long_mode(help, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(help, lv_pct(100));
 
-    lv_obj_t *confirm = ui::button(root, on ? "Couper et redémarrer" : "Allumer et redémarrer", onConfirm, this);
+    lv_obj_t *confirm = ui::button(root, on ? "Turn off and restart" : "Turn on and restart", onConfirm, this);
     text_ = lv_obj_get_child(confirm, 0);
-    lv_obj_t *cancel = ui::button(root, "Annuler", [](lv_event_t *) { app_manager::open(settings); });
+    lv_obj_t *cancel = ui::button(root, "Cancel", [](lv_event_t *) { app_manager::open(settings); });
     lv_obj_set_width(confirm, lv_pct(100));
     lv_obj_set_width(cancel, lv_pct(100));
   }
 
   void onUpdate() override {
-    // Le temps d'afficher « Redémarrage… ».
+    // Leaves time to show "Restarting…".
     if (!confirmed_ || lv_tick_elaps(confirmedAt_) < 1000) return;
     confirmed_ = false;
     hal::setRadio(!hal::radioWanted());
@@ -47,7 +47,7 @@ class RadioPower : public App {
     if (self->confirmed_) return;
     self->confirmed_ = true;
     self->confirmedAt_ = lv_tick_get();
-    ui::setText(self->text_, "Redémarrage…");
+    ui::setText(self->text_, "Restarting…");
   }
 
   lv_obj_t *text_ = nullptr;

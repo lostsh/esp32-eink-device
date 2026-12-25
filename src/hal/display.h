@@ -1,15 +1,15 @@
 #pragma once
-// Dalle e-ink. Aucun type Arduino : le simulateur en fournit une version factice (sim/display_sim.cpp).
+// E-ink panel. No Arduino type: the simulator provides a fake version (sim/display_sim.cpp).
 
 namespace display {
 
 bool begin();
-// Prochain rafraîchissement : transition soignée (changement d'écran).
+// Next refresh: careful transition (screen change).
 void requestQuality();
-// Prochain rafraîchissement : effacement complet de la dalle.
+// Next refresh: full clean of the panel.
 void requestClean();
-// Prochain rafraîchissement : page de livre tournée. Transition rapide et sans éclat, avec un passage
-// soigné toutes les quelques pages à la place du nettoyage complet des autres écrans.
+// Next refresh: book page turned. Fast, flash-free transition, with a careful pass every few
+// pages instead of the full clean used by the other screens.
 void requestPageTurn();
 void setVcom(int millivolts);
 

@@ -1,8 +1,8 @@
 #pragma once
 #include <stdint.h>
 
-// Millisecondes avant que la messagerie ait besoin du processeur : 0 si elle travaille,
-// UINT32_MAX si seul un paquet radio peut la réveiller. À relire juste avant de s'endormir :
-// un paquet déjà arrivé relance aussi la tâche mesh, dont l'interruption a pu être perdue
-// pendant la veille. L'attente peut finir par une écriture : appeler messaging::update().
+// Milliseconds before messaging needs the CPU: 0 if it is working, UINT32_MAX if only a radio
+// packet can wake it. Read it again right before going to sleep: a packet that already arrived
+// also restarts the mesh task, whose interrupt may have been lost during sleep.
+// The wait may end with a write: call messaging::update().
 uint32_t meshIdleMs();

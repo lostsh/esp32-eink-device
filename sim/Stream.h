@@ -2,7 +2,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-// MeshCore ne s'en sert que pour des fonctions jamais appelées ici.
+// MeshCore only uses it for functions that are never called here.
 class Stream {
  public:
   virtual ~Stream() = default;

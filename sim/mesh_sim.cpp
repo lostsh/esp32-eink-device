@@ -13,7 +13,7 @@ static uint32_t wall() { return ether.epoch ? ether.epoch + ether.now / 1000 : 0
 
 void Ether::run(uint32_t ms) {
   const uint32_t end = now + ms;
-  for (Station *s : stations) s->wakeAt = 0;  // une commande a pu être passée depuis
+  for (Station *s : stations) s->wakeAt = 0;  // a command may have been issued since
   for (;;) {
     for (Station *s : stations) {
       const bool sent = s->sendingUntil && now >= s->sendingUntil;
@@ -39,7 +39,7 @@ void Ether::broadcast(const Station *from, const std::string &packet) {
   for (Station *to : stations) {
     if (!audible(from, to)) continue;
     bool lost = to->sendingUntil;
-    for (const Station *other : stations)  // collision : deux émissions se chevauchent chez le récepteur
+    for (const Station *other : stations)  // collision: two transmissions overlap at the receiver
       if (other != from && !other->sentAt.empty() && (other == to || audible(other, to)))
         lost |= other->sentAt.back().first + other->sentAt.back().second > start;
     if (!lost) to->inbox.push(packet);
@@ -54,7 +54,7 @@ Station::Station() { ether.stations.push_back(this); }
 Station::~Station() { ether.stations.erase(std::find(ether.stations.begin(), ether.stations.end(), this)); }
 
 void Station::random(uint8_t *out, size_t size) {
-  static uint32_t state = 12345;  // suite fixe : les essais sont reproductibles
+  static uint32_t state = 12345;  // fixed sequence: the tests are reproducible
   for (size_t i = 0; i < size; i++) out[i] = (state = state * 1664525 + 1013904223) >> 24;
 }
 
@@ -114,7 +114,7 @@ void begin() {}
 void update() {}
 void flush() {}
 
-// Le temps de l'interface entraîne celui de la radio.
+// The interface's time drives the radio's.
 static Node &node() {
   static uint32_t last = lv_tick_get();
   const uint32_t elapsed = lv_tick_elaps(last);

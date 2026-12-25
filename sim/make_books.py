@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Fabrique les livres de test de la liseuse dans sim/sd/livres : valides, abîmés et hostiles.
+"""Builds the reader's test books in sim/sd/books: valid, damaged and hostile.
 
-Textes du domaine public (Flaubert, Hugo, Verne) ou écrits pour l'occasion.
+Public domain texts (Flaubert, Hugo, Verne) or written for the occasion. In French, to test hyphenation and accents.
 """
 import os
 import random
@@ -10,7 +10,7 @@ import struct
 import sys
 import zipfile
 
-OUT = sys.argv[1] if len(sys.argv) > 1 else "sim/sd/livres"
+OUT = sys.argv[1] if len(sys.argv) > 1 else "sim/sd/books"
 
 FLAUBERT = [
     "Pendant un demi-siècle, les bourgeoises de Pont-l’Évêque envièrent à M<sup>me</sup> Aubain sa servante Félicité.",
@@ -57,7 +57,7 @@ CONTAINER = ('<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:nam
 
 def epub(name, chapters, title="Livre", author="Auteur", language="fr", nav=None, ncx=None, extra=(), method=zipfile.ZIP_DEFLATED,
          spine=None, comment=b""):
-    """chapters : liste de (chemin dans l'archive, référence dans l'OPF, contenu)."""
+    """chapters: list of (path in the archive, reference in the OPF, contents)."""
     path = os.path.join(OUT, name)
     with zipfile.ZipFile(path, "w", method) as z:
         z.writestr("mimetype", "application/epub+zip", zipfile.ZIP_STORED)
@@ -128,7 +128,7 @@ def hostile(source):
     raw("tronque.epub", data[: len(data) * 2 // 3])
     raw("vide.epub", b"")
     raw("pas-un-zip.epub", b"Bonjour, je ne suis pas une archive. " * 500)
-    # Octets modifiés au milieu du deuxième chapitre seulement.
+    # Bytes changed in the middle of the second chapter only.
     info = zipfile.ZipFile(source).getinfo("OEBPS/texte/ch2.xhtml")
     broken = bytearray(data)
     at = info.header_offset + 30 + len(info.filename) + info.compress_size // 2
@@ -151,7 +151,7 @@ def hostile(source):
     entries = "".join(f'<li><a href="a.xhtml#x{i}">Entrée {i} {"très longue " * 40}</a></li>' for i in range(20000))
     epub("table-enorme.epub", [("a.xhtml", "a.xhtml", page("a", "".join(f'<p id="x{i}">Mot {i}.</p>' for i in range(20000))))],
          nav=page("", f'<nav epub:type="toc"><ol>{entries}</ol></nav>'))
-    # Répertoire ZIP qui ment : tailles et positions absurdes.
+    # A lying ZIP directory: absurd sizes and positions.
     lying = bytearray(open(os.path.join(OUT, "drm.epub"), "rb").read())
     end = lying.rfind(b"PK\x05\x06")
     struct.pack_into("<HHII", lying, end + 8, 0xFFFF, 0xFFFF, 0xFFFFFFF0, 0x10)

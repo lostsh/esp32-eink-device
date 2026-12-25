@@ -26,10 +26,10 @@ constexpr int kMargin = 20, kInner = 540 - 2 * kMargin;
 constexpr int kHeadHeight = 92, kFootHeight = 92;
 constexpr int kRowHeight = 108, kRows = 6;
 constexpr int kNoticeHeight = 40;
-// Un canal bavard ne doit pas faire clignoter l'écran sans arrêt.
+// A chatty channel must not keep the screen flashing.
 constexpr uint32_t kRefreshMs = 1500;
 
-// « 14:05 » aujourd'hui, « 24/12 » avant ; vide si l'heure était inconnue.
+// "14:05" today, "24 Dec" before; empty if the time was unknown.
 std::string when(uint32_t at) {
   if (!at) return "";
   const time_t then = at, current = time(nullptr);
@@ -37,7 +37,7 @@ std::string when(uint32_t at) {
   localtime_r(&then, &t);
   localtime_r(&current, &today);
   char text[8];
-  strftime(text, sizeof text, t.tm_yday == today.tm_yday && t.tm_year == today.tm_year ? "%H:%M" : "%d/%m", &t);
+  strftime(text, sizeof text, t.tm_yday == today.tm_yday && t.tm_year == today.tm_year ? "%H:%M" : "%d %b", &t);
   return text;
 }
 
@@ -45,12 +45,12 @@ class Mesh : public App {
  public:
   void onInit(lv_obj_t *root) override {
     root_ = root;
-    lv_obj_update_layout(root);  // sa hauteur sert à placer les éléments
+    lv_obj_update_layout(root);  // its height is used to place the elements
     if (messaging::status().consent == Consent::Unasked) view_ = View::Consent;
     build();
   }
 
-  // Les gestes ne font que changer l'état : la page est refaite ici, une seule fois.
+  // Gestures only change the state: the page is rebuilt here, once.
   void onUpdate() override {
     if (keyboard_) {
       const ui::Keyboard::Outcome outcome = keyboard_->update();
@@ -72,7 +72,7 @@ class Mesh : public App {
 
   bool outdated() const { return messaging::revision() != revision_; }
 
-  // --- Mise à jour ---
+  // --- Update ---
 
   void load() {
     if (view_ == View::Talk && anchors_.empty()) messaging::markRead(peer_.id);
@@ -88,7 +88,7 @@ class Mesh : public App {
     }
   }
 
-  // Ce que la page affiche : inutile de la refaire si rien n'a changé.
+  // What the page shows: no need to rebuild it if nothing changed.
   std::string content() const {
     std::string s = notice();
     if (view_ == View::List) {
@@ -142,7 +142,7 @@ class Mesh : public App {
     stale_ = true;
   }
 
-  // Vrai si l'émission est permise ; sinon propose de l'activer.
+  // True if transmitting is allowed; otherwise offers to enable it.
   bool mayTransmit() {
     if (messaging::status().consent == Consent::Granted) return true;
     back_ = view_;
@@ -150,7 +150,7 @@ class Mesh : public App {
     return false;
   }
 
-  // --- Éléments ---
+  // --- Elements ---
 
   template <void (Mesh::*Action)()>
   static void on(lv_event_t *e) {
@@ -187,13 +187,13 @@ class Mesh : public App {
   std::string notice() const {
     if (!notice_.empty()) return notice_;
     if (view_ != View::List) return "";
-    if (!status_.radio) return hal::radioWanted() ? "Radio absente" : "Radio coupée dans Réglages";
-    if (status_.consent != Consent::Granted) return "À l'écoute, émission désactivée";
-    if (status_.airtimeMs + messaging::airtimeMs(255) > status_.airtimeLimitMs) return "À l'écoute, temps d'émission épuisé";
-    return "À l'écoute, émission activée";
+    if (!status_.radio) return hal::radioWanted() ? "No radio" : "Radio is off in Settings";
+    if (status_.consent != Consent::Granted) return "Listening, transmission disabled";
+    if (status_.airtimeMs + messaging::airtimeMs(255) > status_.airtimeLimitMs) return "Listening, airtime used up";
+    return "Listening, transmission enabled";
   }
 
-  // --- Liste des conversations ---
+  // --- Conversation list ---
 
   void drawList() {
     line(&font_ui_22, notice().c_str(), kMargin, 10, kInner);
@@ -202,18 +202,18 @@ class Mesh : public App {
       row(conversations_[i], y);
 
     y = height() - 2 * kFootHeight + 8;
-    if (page_ > 0) button("Précédents", on<&Mesh::previousRows>, kMargin, y, 240);
-    if (conversations_.size() > static_cast<size_t>(page_ + 1) * kRows) button("Suivants", on<&Mesh::nextRows>, 280, y, 240);
+    if (page_ > 0) button("Previous", on<&Mesh::previousRows>, kMargin, y, 240);
+    if (conversations_.size() > static_cast<size_t>(page_ + 1) * kRows) button("Next", on<&Mesh::nextRows>, 280, y, 240);
     if (conversations_.size() == 1 && !conversations_[0].at) {
       lv_obj_t *help = ui::label(root_, &font_ui_24,
-                                 "Tes contacts apparaîtront ici quand leur appareil s'annoncera.\n\n"
-                                 "Pour qu'ils te voient, touche «\xC2\xA0S'annoncer\xC2\xA0».");
+                                 "Your contacts will appear here when their device announces itself.\n\n"
+                                 "To let them see you, tap \"Announce\".");
       lv_obj_set_width(help, kInner);
       lv_obj_set_pos(help, kMargin, kNoticeHeight + kRowHeight + 40);
     }
     y += kFootHeight;
-    button("S'annoncer", on<&Mesh::announce>, kMargin, y, 240);
-    button("Réglages", on<&Mesh::openSettings>, 280, y, 240);
+    button("Announce", on<&Mesh::announce>, kMargin, y, 240);
+    button("Settings", on<&Mesh::openSettings>, 280, y, 240);
   }
 
   void row(const Conversation &c, int y) {
@@ -221,7 +221,7 @@ class Mesh : public App {
     lv_obj_set_size(box, 540, kRowHeight);
     lv_obj_set_pos(box, 0, y);
     lv_obj_add_flag(box, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_user_data(box, const_cast<Conversation *>(&c));  // conversations_ ne change qu'avec la page
+    lv_obj_set_user_data(box, const_cast<Conversation *>(&c));  // conversations_ only changes with the page
     lv_obj_add_event_cb(box, onRow, LV_EVENT_CLICKED, this);
     lv_obj_t *rule = ui::box(box);
     lv_obj_set_size(rule, kInner, 1);
@@ -231,7 +231,7 @@ class Mesh : public App {
 
     line(&font_ui_32, c.name, kMargin, 12, 390, box);
     lv_obj_align(ui::label(box, &font_ui_22, when(c.at).c_str()), LV_ALIGN_TOP_RIGHT, -kMargin, 18);
-    const char *preview = *c.preview ? c.preview : c.channel ? "Aucun message" : "Nouveau contact";
+    const char *preview = *c.preview ? c.preview : c.channel ? "No messages" : "New contact";
     line(&font_ui_22, preview, kMargin, 62, c.unread ? 420 : kInner, box);
     if (!c.unread) return;
     lv_obj_t *badge = ui::box(box);
@@ -258,7 +258,7 @@ class Mesh : public App {
   void nextRows() { page_++; stale_ = true; }
   void openSettings() { go(View::Settings); }
   void announce() {
-    if (mayTransmit()) report(messaging::announce(), "Annonce envoyée");
+    if (mayTransmit()) report(messaging::announce(), "Announcement sent");
   }
 
   // --- Conversation ---
@@ -273,7 +273,7 @@ class Mesh : public App {
   }
   static int blockHeight(const Message &m) { return lv_font_get_line_height(&font_ui_22) + 4 + textHeight(m) + 20; }
 
-  // Remplit la page en remontant depuis le message le plus récent, ou depuis le repère.
+  // Fills the page going back from the most recent message, or from the anchor.
   void paginate() {
     end_ = messages_.size();
     if (!anchors_.empty()) {
@@ -286,15 +286,15 @@ class Mesh : public App {
   }
 
   static std::string detail(const Message &m) {
-    std::string s = m.state != State::Received ? "Moi" : m.author;
+    std::string s = m.state != State::Received ? "Me" : m.author;
     const std::string at = when(m.at);
     if (!at.empty()) s += (s.empty() ? "" : " · ") + at;
     switch (m.state) {
-      case State::Received: return s.empty() ? "Reçu" : s;
-      case State::Pending: return s + " · en attente";
-      case State::Sent: return s + " · émis";
-      case State::Delivered: return s + " · remis";
-      case State::Failed: return s + " · échec, toucher pour renvoyer";
+      case State::Received: return s.empty() ? "Received" : s;
+      case State::Pending: return s + " · pending";
+      case State::Sent: return s + " · sent";
+      case State::Delivered: return s + " · delivered";
+      case State::Failed: return s + " · failed, tap to resend";
     }
     return s;
   }
@@ -304,21 +304,21 @@ class Mesh : public App {
     if (*peer_.key) title += std::string(" (") + peer_.key + ")";
     const bool removable = strcmp(peer_.name, "Public") != 0 || !peer_.channel;
     head(title, removable ? 250 : 540 - 90 - kMargin);
-    if (removable) button(confirming_ ? "Sûr ?" : "Oublier", on<&Mesh::forget>, 540 - kMargin - 160, 8, 160);
+    if (removable) button(confirming_ ? "Sure?" : "Forget", on<&Mesh::forget>, 540 - kMargin - 160, 8, 160);
 
     details_.clear();
     int y = talkTop();
-    if (messages_.empty()) line(&font_ui_24, "Aucun message", kMargin, y + 20, kInner);
+    if (messages_.empty()) line(&font_ui_24, "No messages", kMargin, y + 20, kInner);
     for (int i = first_; i < end_; i++) {
       const Message &m = messages_[i];
       lv_obj_t *box = ui::box(root_);
       lv_obj_set_size(box, 540, blockHeight(m));
       lv_obj_set_pos(box, 0, y);
       const bool mine = m.state != State::Received;
-      if (mine) {  // trait à gauche : mes messages se repèrent d'un coup d'œil
+      if (mine) {  // line on the left: my messages stand out at a glance
         lv_obj_set_style_border_width(box, 6, 0);
         lv_obj_set_style_border_side(box, LV_BORDER_SIDE_LEFT, 0);
-        lv_obj_set_style_pad_all(box, -6, 0);  // LVGL réserve la bordure des quatre côtés
+        lv_obj_set_style_pad_all(box, -6, 0);  // LVGL reserves the border on all four sides
         lv_obj_add_flag(box, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_set_user_data(box, reinterpret_cast<void *>(static_cast<uintptr_t>(m.id)));
         lv_obj_add_event_cb(box, onMessage, LV_EVENT_CLICKED, this);
@@ -333,9 +333,9 @@ class Mesh : public App {
 
     y = height() - kFootHeight + 8;
     line(&font_ui_22, notice().c_str(), kMargin, y - kNoticeHeight, kInner);
-    if (first_ > 0) button("Avant", on<&Mesh::older>, kMargin, y, 150);
-    if (!anchors_.empty()) button("Après", on<&Mesh::newer>, 190, y, 150);
-    button("Écrire", on<&Mesh::compose>, 360, y, 160);
+    if (first_ > 0) button("Older", on<&Mesh::older>, kMargin, y, 150);
+    if (!anchors_.empty()) button("Newer", on<&Mesh::newer>, 190, y, 150);
+    button("Write", on<&Mesh::compose>, 360, y, 160);
   }
 
   static void onMessage(lv_event_t *e) {
@@ -364,10 +364,10 @@ class Mesh : public App {
   }
   void compose() {
     if (!mayTransmit()) return;
-    ask(Entry::Text, (std::string("Message à ") + peer_.name).c_str(), "Envoyer", draft_, messaging::maxText(peer_.id));
+    ask(Entry::Text, (std::string("Message to ") + peer_.name).c_str(), "Send", draft_, messaging::maxText(peer_.id));
   }
 
-  // --- Saisie ---
+  // --- Input ---
 
   void ask(Entry entry, const char *title, const char *confirm, const std::string &text, size_t maxBytes) {
     entry_ = entry;
@@ -384,50 +384,50 @@ class Mesh : public App {
       else report(result);
     } else {
       const Result result = messaging::send(peer_.id, text.c_str());
-      draft_ = result == Result::Ok ? "" : text;  // refusé : le texte n'est pas perdu
+      draft_ = result == Result::Ok ? "" : text;  // refused: the text is not lost
       anchors_.clear();
       report(result);
     }
   }
 
-  // --- Réglages ---
+  // --- Settings ---
 
   void drawSettings() {
-    head("Réglages MeshCore");
+    head("MeshCore settings");
     char text[96];
     int y = kHeadHeight + 8;
     const auto option = [&](const char *label, lv_event_cb_t action) {
       button(label, action, kMargin, y, kInner);
       y += 92;
     };
-    snprintf(text, sizeof text, "Nom : %s", status_.name);
+    snprintf(text, sizeof text, "Name: %s", status_.name);
     option(text, on<&Mesh::rename>);
-    option(status_.consent == Consent::Granted ? "Émission : activée" : "Émission : désactivée", on<&Mesh::toggleTransmit>);
-    snprintf(text, sizeof text, "Puissance : %d dBm", status_.powerDbm);
+    option(status_.consent == Consent::Granted ? "Transmission: on" : "Transmission: off", on<&Mesh::toggleTransmit>);
+    snprintf(text, sizeof text, "Power: %d dBm", status_.powerDbm);
     option(text, on<&Mesh::nextPower>);
-    option("Rejoindre un canal #", on<&Mesh::joinChannel>);
+    option("Join a # channel", on<&Mesh::joinChannel>);
     if (!notice_.empty()) line(&font_ui_22, notice_.c_str(), kMargin, y, kInner);
 
     const hal::RadioStats radio = hal::radioStats();
     char info[420];
     int n = snprintf(info, sizeof info,
-                     "Émis depuis une heure : %u s sur %u s permises par la loi\n"
-                     "Canal : 869,618 MHz, 62,5 kHz, SF8 (Europe)\n"
-                     "Clé publique : %s…\n"
+                     "Sent in the last hour: %u s of the %u s allowed by law\n"
+                     "Channel: 869.618 MHz, 62.5 kHz, SF8 (Europe)\n"
+                     "Public key: %s…\n"
                      "%d contact%s\n",
                      static_cast<unsigned>((status_.airtimeMs + 999) / 1000), static_cast<unsigned>(status_.airtimeLimitMs / 1000),
-                     status_.key, status_.contacts, status_.contacts > 1 ? "s" : "");
-    if (!status_.radio) snprintf(info + n, sizeof info - n, hal::radioWanted() ? "Radio absente" : "Radio coupée dans Réglages");
-    else if (radio.packets) snprintf(info + n, sizeof info - n, "Radio : %u paquets reçus, dernier à %.0f dBm", static_cast<unsigned>(radio.packets), radio.rssi);
-    else snprintf(info + n, sizeof info - n, "Radio : à l'écoute, rien reçu pour l'instant");
+                     status_.key, status_.contacts, status_.contacts == 1 ? "" : "s");
+    if (!status_.radio) snprintf(info + n, sizeof info - n, hal::radioWanted() ? "No radio" : "Radio is off in Settings");
+    else if (radio.packets) snprintf(info + n, sizeof info - n, "Radio: %u packets received, last at %.0f dBm", static_cast<unsigned>(radio.packets), radio.rssi);
+    else snprintf(info + n, sizeof info - n, "Radio: listening, nothing received yet");
     lv_obj_t *l = ui::label(root_, &font_ui_22, info);
     lv_obj_set_width(l, kInner);
     lv_obj_set_style_text_line_space(l, 8, 0);
     lv_obj_set_pos(l, kMargin, y + 40);
   }
 
-  void rename() { ask(Entry::Name, "Nom visible par les autres", "Valider", status_.name, messaging::kNameSize - 1); }
-  void joinChannel() { ask(Entry::Channel, "Nom du canal, sans #", "Valider", "", messaging::kNameSize - 2); }
+  void rename() { ask(Entry::Name, "Name shown to others", "OK", status_.name, messaging::kNameSize - 1); }
+  void joinChannel() { ask(Entry::Channel, "Channel name, without #", "OK", "", messaging::kNameSize - 2); }
   void toggleTransmit() {
     if (!mayTransmit()) return;
     messaging::setTransmit(false);
@@ -444,21 +444,21 @@ class Mesh : public App {
     stale_ = true;
   }
 
-  // --- Accord ---
+  // --- Consent ---
 
   void drawConsent() {
-    line(&font_ui_32, "Activer l'émission ?", kMargin, 30, kInner);
+    line(&font_ui_32, "Enable transmission?", kMargin, 30, kInner);
     lv_obj_t *l = ui::label(root_, &font_ui_24,
-                            "Visse d'abord l'antenne 868 MHz sur la carte. Émettre sans antenne peut abîmer l'émetteur.\n\n"
-                            "Avec l'émission, la carte envoie tes messages, tes annonces et les accusés de réception. "
-                            "Elle ne répète pas les messages des autres.\n\n"
-                            "En lecture seule, tu reçois les messages mais rien ne part : personne ne sait que tu les as lus.\n\n"
-                            "Ce choix se change dans les réglages de MeshCore.");
+                            "First screw the 868 MHz antenna onto the board. Transmitting without an antenna can damage the transmitter.\n\n"
+                            "With transmission on, the board sends your messages, your announcements and acknowledgements. "
+                            "It does not repeat other people's messages.\n\n"
+                            "In read-only mode you receive messages but nothing is sent: nobody knows that you read them.\n\n"
+                            "You can change this in the MeshCore settings.");
     lv_obj_set_width(l, kInner);
     lv_obj_set_style_text_line_space(l, 6, 0);
     lv_obj_set_pos(l, kMargin, 100);
-    button("Antenne vissée, activer", on<&Mesh::accept>, kMargin, height() - 2 * kFootHeight, kInner);
-    button("Lecture seule", on<&Mesh::refuse>, kMargin, height() - kFootHeight, kInner);
+    button("Antenna attached, enable", on<&Mesh::accept>, kMargin, height() - 2 * kFootHeight, kInner);
+    button("Read only", on<&Mesh::refuse>, kMargin, height() - kFootHeight, kInner);
   }
 
   void accept() {
@@ -472,7 +472,7 @@ class Mesh : public App {
 
   lv_obj_t *root_ = nullptr;
   View view_ = View::List, back_ = View::List;
-  bool stale_ = false;  // page à refaire
+  bool stale_ = false;  // page to rebuild
   std::string drawn_, notice_;
   uint32_t revision_ = 0, loadedAt_ = 0;
   messaging::Status status_ = {};
@@ -482,8 +482,8 @@ class Mesh : public App {
 
   Conversation peer_ = {};
   std::vector<Message> messages_;
-  int first_ = 0, end_ = 0;         // messages affichés
-  std::vector<uint32_t> anchors_;   // dernier message de chaque page plus ancienne ouverte
+  int first_ = 0, end_ = 0;         // messages shown
+  std::vector<uint32_t> anchors_;   // last message of each older page opened
   std::vector<lv_obj_t *> details_;
   bool confirming_ = false;
 

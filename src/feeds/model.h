@@ -6,7 +6,7 @@
 
 namespace feeds {
 
-// Dates au format AAAAMMJJ ; 0 si inconnue.
+// Dates as YYYYMMDD; 0 if unknown.
 struct Item {
   std::string title;
   std::string meta;
@@ -16,7 +16,7 @@ struct Item {
 
 struct Section {
   std::vector<Item> items;
-  bool stale = false;  // la dernière synchro a échoué, contenu d'une synchro précédente
+  bool stale = false;  // the last sync failed, contents come from an earlier one
 };
 
 struct Hour {
@@ -26,11 +26,11 @@ struct Hour {
 };
 
 struct Weather {
-  std::string query;  // ville demandée, à laquelle correspondent les coordonnées
-  std::string city;   // nom officiel
+  std::string query;  // requested city, which the coordinates belong to
+  std::string city;   // official name
   float latitude = 0, longitude = 0;
   int date = 0;
-  int code = -1;  // code météo OMM, -1 si pas de données
+  int code = -1;  // WMO weather code, -1 if no data
   float low = 0, high = 0, wind = 0;
   std::string sunrise, sunset;
   Hour hours[24];

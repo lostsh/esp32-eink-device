@@ -1,6 +1,6 @@
 #pragma once
-// LilyGo T5 E-Paper S3 Pro H752-01, d'après docs/pinmap.md du constructeur.
-// Les broches de l'écran sont définies dans lib/epdiy (epd_board_v7.c).
+// LilyGo T5 E-Paper S3 Pro H752-01, from the vendor's docs/pinmap.md.
+// The display pins are defined in lib/epdiy (epd_board_v7.c).
 
 #define PIN_I2C_SDA 39
 #define PIN_I2C_SCL 40
@@ -17,7 +17,7 @@
 #define PIN_TOUCH_INT 3
 #define PIN_TOUCH_RST 9
 #define PIN_BACKLIGHT 11
-#define PIN_EXPANDER_INT 38  // bas dès qu'une entrée de l'expandeur change, jusqu'à sa lecture
+#define PIN_EXPANDER_INT 38  // low as soon as an expander input changes, until it is read
 #define PIN_BOOT 0
 #define PIN_GPS_TX 43
 #define PIN_GPS_RX 44
@@ -28,5 +28,5 @@
 #define I2C_ADDR_CHARGER 0x6B
 #define I2C_ADDR_TPS65185 0x68
 
-// Tension VCOM de la dalle en mV (valeur par défaut du firmware d'usine).
+// Panel VCOM voltage in mV (default value of the factory firmware).
 #define EPD_VCOM_MV 1560

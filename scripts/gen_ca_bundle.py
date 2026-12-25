@@ -1,4 +1,4 @@
-"""Convertit un fichier PEM d'autorités en data/ca_bundle.bin, au format attendu par WiFiClientSecure.
+"""Converts a PEM file of certificate authorities to data/ca_bundle.bin, in the format WiFiClientSecure expects.
 
 uv run --with cryptography scripts/gen_ca_bundle.py /etc/ssl/certs/ca-certificates.crt
 """
@@ -13,9 +13,9 @@ entries = {}
 for cert in certs:
     key = cert.public_key().public_bytes(Encoding.DER, PublicFormat.SubjectPublicKeyInfo)
     entries[cert.subject.public_bytes()] = key
-# La carte cherche par dichotomie sur le sujet : l'ordre compte.
+# The board does a binary search on the subject: order matters.
 with open("data/ca_bundle.bin", "wb") as out:
     out.write(struct.pack(">H", len(entries)))
     for name, key in sorted(entries.items()):
         out.write(struct.pack(">HH", len(name), len(key)) + name + key)
-print(len(entries), "autorités")
+print(len(entries), "authorities")

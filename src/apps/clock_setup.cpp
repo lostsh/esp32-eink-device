@@ -23,15 +23,15 @@ class ClockSetup : public App {
     lv_obj_set_flex_flow(root, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_all(root, 24, 0);
     lv_obj_set_style_pad_row(root, 16, 0);
-    static const char *const kNames[kFields] = {"Jour", "Mois", "Année", "Heure", "Minute"};
+    static const char *const kNames[kFields] = {"Day", "Month", "Year", "Hour", "Minute"};
     for (int i = 0; i < kFields; i++) addRow(root, i, kNames[i]);
 
     lv_obj_t *note = ui::label(root, &font_ui_24,
-                               "Appui long : de 10 en 10. L'heure d'été est automatique. Avec le Wi-Fi, le dashboard "
-                               "remet l'appareil à l'heure à chaque mise à jour.");
+                               "Hold to step by 10. Daylight saving time is automatic. With Wi-Fi, the dashboard "
+                               "sets the clock at every update.");
     lv_label_set_long_mode(note, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(note, lv_pct(100));
-    lv_obj_t *save = ui::button(root, "Enregistrer", [](lv_event_t *e) {
+    lv_obj_t *save = ui::button(root, "Save", [](lv_event_t *e) {
       if (rtc::set(static_cast<ClockSetup *>(lv_event_get_user_data(e))->draft_)) app_manager::open(settings);
     }, this);
     lv_obj_set_width(save, lv_pct(100));
@@ -46,7 +46,7 @@ class ClockSetup : public App {
     lv_obj_t *row = ui::box(root);
     lv_obj_set_size(row, lv_pct(100), 84);
     lv_obj_align(ui::label(row, &font_ui_32, name), LV_ALIGN_LEFT_MID, 0, 0);
-    // Une boîte de largeur fixe garde la valeur centrée entre ses deux boutons.
+    // A fixed-width box keeps the value centered between its two buttons.
     lv_obj_t *middle = ui::box(row);
     lv_obj_set_size(middle, 110, 84);
     lv_obj_align(middle, LV_ALIGN_RIGHT_MID, -100, 0);
@@ -73,7 +73,7 @@ class ClockSetup : public App {
 
   int monthDays() const {
     static constexpr int kDays[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
-    const bool leap = draft_.tm_year % 4 == 0;  // exact de 1901 à 2099
+    const bool leap = draft_.tm_year % 4 == 0;  // exact from 1901 to 2099
     return kDays[draft_.tm_mon] + (draft_.tm_mon == 1 && leap);
   }
 
@@ -87,7 +87,7 @@ class ClockSetup : public App {
       case Hour: draft_.tm_hour = wrap(draft_.tm_hour + step, 0, 24); break;
       case Minute: draft_.tm_min = wrap(draft_.tm_min + step, 0, 60); break;
     }
-    draft_.tm_mday = LV_MIN(draft_.tm_mday, monthDays());  // 31 janvier, puis février
+    draft_.tm_mday = LV_MIN(draft_.tm_mday, monthDays());  // January 31, then February
     show();
   }
 
@@ -106,6 +106,6 @@ class ClockSetup : public App {
 
 }  // namespace
 
-const AppInfo clockSetup = {"Heure", nullptr, []() -> App * { return new ClockSetup; }};
+const AppInfo clockSetup = {"Clock", nullptr, []() -> App * { return new ClockSetup; }};
 
 }  // namespace apps

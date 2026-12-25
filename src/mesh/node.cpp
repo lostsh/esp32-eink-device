@@ -9,10 +9,10 @@
 
 namespace messaging {
 
-static constexpr uint32_t kQueueTimeoutMs = 60 * 1000;     // canal occupé ou radio muette
-static constexpr uint32_t kAnnouncePeriodMs = 60 * 1000;   // une annonce est relayée par tout le réseau
-static constexpr uint32_t kFirstPlausibleTime = 1767225600;  // 1er janvier 2026
-static constexpr uint8_t kFavourite = 1;  // drapeau MeshCore : jamais remplacé quand la liste est pleine
+static constexpr uint32_t kQueueTimeoutMs = 60 * 1000;     // channel busy or radio silent
+static constexpr uint32_t kAnnouncePeriodMs = 60 * 1000;   // an announcement is relayed by the whole network
+static constexpr uint32_t kFirstPlausibleTime = 1767225600;  // January 1, 2026
+static constexpr uint8_t kFavourite = 1;  // MeshCore flag: never replaced when the list is full
 
 static constexpr char kPublicName[] = "Public";
 static constexpr uint8_t kPublicKey[16] = {0x8b, 0x33, 0x87, 0xe9, 0xc5, 0xcd, 0xea, 0x6a,
@@ -45,7 +45,7 @@ void Node::begin() {
   BaseChatMesh::begin();
 }
 
-// --- Boucle et envoi ----------------------------------------------------------
+// --- Loop and sending ---------------------------------------------------------
 
 void Node::loop() {
   BaseChatMesh::loop();
@@ -68,9 +68,9 @@ bool Node::busy() {
 }
 
 uint32_t Node::waitMs() {
-  if (gate_.sending()) return 100;  // l'interruption de fin d'émission réveille avant
+  if (gate_.sending()) return 100;  // the end-of-transmission interrupt wakes it earlier
   const uint32_t now = millis_.getMillis();
-  uint32_t wait = std::max<uint32_t>(pool_.nextDue(now), 20);  // dû mais canal occupé : on réessaie
+  uint32_t wait = std::max<uint32_t>(pool_.nextDue(now), 20);  // due but channel busy: try again
   if (flight_.active) {
     const long left = static_cast<long>(flight_.deadline - now);
     wait = std::min<uint32_t>(wait, left > 0 ? left + 1 : 0);
@@ -102,7 +102,7 @@ void Node::launch(Record &record) {
     getChannel(index, details);
     queued = sendGroupMessage(record.sentAt, details.channel, settings_.name, record.text, strlen(record.text));
   } else if (ContactInfo *contact = findContact(record.conversation)) {
-    if (flight_.attempt == kAttempts - 1) resetPathTo(*contact);  // chemin connu peut-être périmé
+    if (flight_.attempt == kAttempts - 1) resetPathTo(*contact);  // the known path may be outdated
     queued = sendMessage(*contact, record.sentAt, flight_.attempt, record.text, flight_.acks[flight_.attempt],
                          flight_.ackTimeout) != MSG_SEND_FAILED;
   }
@@ -124,7 +124,7 @@ void Node::finish(State state) {
   }
 }
 
-// Les seuls paquets de texte émis sont ceux de l'utilisateur : rien n'est répété.
+// The only text packets transmitted are the user's own: nothing is repeated.
 void Node::sent(mesh::Packet *packet, bool ok) {
   const uint8_t type = packet->getPayloadType();
   if (!flight_.active || flight_.onAir || (type != PAYLOAD_TYPE_TXT_MSG && type != PAYLOAD_TYPE_GRP_TXT)) return;
@@ -150,16 +150,16 @@ ContactInfo *Node::processAck(const uint8_t *data) {
   return nullptr;
 }
 
-// Mêmes délais que l'application companion de MeshCore.
+// Same delays as MeshCore's companion app.
 uint32_t Node::calcFloodTimeoutMillisFor(uint32_t airtime) const { return 500 + 16 * airtime; }
 uint32_t Node::calcDirectTimeoutMillisFor(uint32_t airtime, uint8_t pathLength) const {
   return 500 + (6 * airtime + 250) * ((pathLength & 63) + 1);
 }
 
-// --- Réception ----------------------------------------------------------------
+// --- Receiving ----------------------------------------------------------------
 
 mesh::DispatcherAction Node::onRecvPacket(mesh::Packet *packet) {
-  // Seulement ce dont la messagerie a besoin : le reste n'est même pas décodé.
+  // Only what messaging needs: the rest is not even decoded.
   switch (packet->getPayloadType()) {
     case PAYLOAD_TYPE_ACK:
     case PAYLOAD_TYPE_PATH:
@@ -190,7 +190,7 @@ void Node::onChannelMessageRecv(const mesh::GroupChannel &channel, mesh::Packet 
 void Node::receive(Id conversation, uint32_t sentAt, const char *author, const char *text) {
   char cleaned[kTextSize];
   if (!clean(cleaned, sizeof cleaned, text)) return;
-  // Si notre accusé s'est perdu, l'expéditeur recommence avec la même heure.
+  // If our acknowledgement was lost, the sender tries again with the same time.
   for (int i = 0; i < historyCount_; i++) {
     const Record &r = history_[i];
     if (r.conversation == conversation && r.state == State::Received && r.sentAt == sentAt &&
@@ -206,7 +206,7 @@ void Node::receive(Id conversation, uint32_t sentAt, const char *author, const c
 }
 
 void Node::onDiscoveredContact(ContactInfo &contact, bool, uint8_t, const uint8_t *) {
-  if (contact.type != ADV_TYPE_CHAT) return;  // relais et capteurs : entendus, pas gardés
+  if (contact.type != ADV_TYPE_CHAT) return;  // repeaters and sensors: heard, not kept
   contactsDirty = true;
   revision_++;
 }
@@ -217,7 +217,7 @@ void Node::onContactOverwrite(const uint8_t *key) {
   removeRecords(id);
 }
 
-// --- Contacts et canaux -------------------------------------------------------
+// --- Contacts and channels ----------------------------------------------------
 
 Id Node::idOf(const ContactInfo &contact) const {
   Id id;
@@ -279,7 +279,7 @@ Result Node::joinChannel(const char *name) {
 
 void Node::forget(Id conversation) {
   const int index = findChannel(conversation);
-  if (index == 0) return;  // le canal Public reste
+  if (index == 0) return;  // the Public channel stays
   if (index > 0) {
     setChannel(index, ChannelDetails());
     settingsDirty = true;
@@ -290,7 +290,7 @@ void Node::forget(Id conversation) {
   removeRecords(conversation);
 }
 
-// --- Historique ---------------------------------------------------------------
+// --- History ------------------------------------------------------------------
 
 Node::Record *Node::findRecord(uint32_t id) {
   for (int i = 0; i < historyCount_; i++)
@@ -300,8 +300,8 @@ Node::Record *Node::findRecord(uint32_t id) {
 
 Node::Record &Node::addRecord(Id conversation, const char *author, const char *text) {
   if (historyCount_ == kHistory) {
-    // La conversation la plus bavarde perd son plus ancien message : un canal inondé
-    // n'efface pas les autres.
+    // The chattiest conversation loses its oldest message: a flooded channel
+    // does not erase the others.
     int victim = 0, most = 0;
     for (int i = 0; i < historyCount_; i++) {
       int same = 0;
@@ -361,7 +361,7 @@ Status Node::status() {
 
 std::vector<Conversation> Node::conversations() {
   struct Entry {
-    int last;  // place du dernier message, -1 si aucun
+    int last;  // index of the last message, -1 if none
     Conversation c;
   };
   std::vector<Entry> entries;
@@ -393,7 +393,7 @@ std::vector<Conversation> Node::conversations() {
     mesh::Utils::toHex(c.key, contact.id.pub_key, 2);
     if (!c.name[0]) strcpy(c.name, c.key);
   }
-  // Sans message, l'ordre ne dépend pas des annonces reçues : l'écran ne bouge pas pour rien.
+  // Without messages, the order does not depend on received announcements: the screen does not move for nothing.
   std::sort(entries.begin(), entries.end(), [](const Entry &a, const Entry &b) {
     if (a.last != b.last) return a.last > b.last;
     if (a.c.channel != b.c.channel) return a.c.channel;
@@ -435,7 +435,7 @@ void Node::markRead(Id conversation) {
 }
 
 size_t Node::maxText(Id conversation) {
-  return findChannel(conversation) < 0 ? MAX_TEXT_LEN : MAX_TEXT_LEN - strlen(settings_.name) - 2;  // « nom: »
+  return findChannel(conversation) < 0 ? MAX_TEXT_LEN : MAX_TEXT_LEN - strlen(settings_.name) - 2;  // "name: "
 }
 
 Result Node::ready() {
@@ -486,7 +486,7 @@ Result Node::announce() {
 bool Node::setName(const char *name) {
   std::string kept;
   for (const char *c = name; *c; c++)
-    if (!strchr("[]\\:,?*", *c)) kept += *c;  // interdits par MeshCore
+    if (!strchr("[]\\:,?*", *c)) kept += *c;  // forbidden by MeshCore
   char cleaned[kNameSize];
   if (!clean(cleaned, sizeof cleaned, kept.c_str())) return false;
   strcpy(settings_.name, cleaned);
@@ -499,7 +499,7 @@ void Node::setTransmit(bool allowed) {
   settings_.consent = allowed ? Consent::Granted : Consent::Refused;
   gate_.allowed = allowed;
   if (!allowed) {
-    // Rien ne doit partir plus tard, au moment où l'émission sera réactivée.
+    // Nothing may go out later, when transmission is enabled again.
     pool_.dropOutbound();
     flight_ = Flight();
     for (int i = 0; i < historyCount_; i++)
@@ -519,24 +519,24 @@ void Node::setPower(int dbm) {
 const char *describe(Result result) {
   switch (result) {
     case Result::Ok: return "";
-    case Result::NoRadio: return "Radio absente";
-    case Result::Forbidden: return "L'émission est désactivée";
-    case Result::AirtimeSpent: return "Temps d'émission épuisé, réessaie plus tard";
-    case Result::TooSoon: return "Annonce déjà envoyée, attends une minute";
-    case Result::TooLong: return "Message trop long";
-    case Result::Unknown: return "Envoi impossible";
-    case Result::Full: return "Plus de place";
+    case Result::NoRadio: return "No radio";
+    case Result::Forbidden: return "Transmission is disabled";
+    case Result::AirtimeSpent: return "Airtime used up, try again later";
+    case Result::TooSoon: return "Already announced, wait a minute";
+    case Result::TooLong: return "Message too long";
+    case Result::Unknown: return "Cannot send";
+    case Result::Full: return "No room left";
   }
   return "";
 }
 
-// --- Sauvegarde ---------------------------------------------------------------
+// --- Saving -------------------------------------------------------------------
 
 namespace {
 
 constexpr size_t kSealSize = 8;
 
-// Type et version, contenu, puis condensé : un fichier tronqué ou d'un autre format est refusé.
+// Type and version, contents, then digest: a truncated file or one in another format is refused.
 std::string seal(uint32_t kind, const std::string &body) {
   std::string out(reinterpret_cast<const char *>(&kind), sizeof kind);
   out += body;
@@ -587,7 +587,7 @@ struct SavedContact {
 void Node::createIdentity(mesh::RNG &entropy) {
   do {
     self_id = mesh::LocalIdentity(&entropy);
-  } while (self_id.pub_key[0] == 0x00 || self_id.pub_key[0] == 0xFF);  // réservés par MeshCore
+  } while (self_id.pub_key[0] == 0x00 || self_id.pub_key[0] == 0xFF);  // reserved by MeshCore
 }
 
 std::string Node::saveIdentity() {
@@ -600,7 +600,7 @@ bool Node::loadIdentity(const std::string &data) {
   const char *body;
   size_t size;
   if (!unseal(kIdentityKind, data, &body, &size) || size != PRV_KEY_SIZE) return false;
-  self_id.readFrom(reinterpret_cast<const uint8_t *>(body), size);  // recalcule la clé publique
+  self_id.readFrom(reinterpret_cast<const uint8_t *>(body), size);  // recomputes the public key
   return true;
 }
 
@@ -663,7 +663,7 @@ bool Node::loadContacts(const std::string &data) {
   uint32_t savedAt;
   if (!unseal(kContactsKind, data, &body, &size) || size < sizeof savedAt) return false;
   memcpy(&savedAt, body, sizeof savedAt);
-  clock_.setFloor(savedAt + 2 * 60);  // après tout ce qui a pu être émis depuis la sauvegarde
+  clock_.setFloor(savedAt + 2 * 60);  // after anything that may have been sent since the save
   for (size_t at = sizeof savedAt; at + sizeof(SavedContact) <= size; at += sizeof(SavedContact)) {
     SavedContact s;
     memcpy(&s, body + at, sizeof s);
@@ -696,7 +696,7 @@ bool Node::loadHistory(const std::string &data) {
   for (int i = 0; i < historyCount_; i++) {
     Record &r = history_[i];
     r.author[sizeof r.author - 1] = r.text[sizeof r.text - 1] = 0;
-    if (r.state == State::Pending) r.state = State::Failed;  // la carte s'est arrêtée avant l'envoi
+    if (r.state == State::Pending) r.state = State::Failed;  // the board stopped before sending
     lastId_ = std::max(lastId_, r.id);
     unread_ += r.unread;
   }

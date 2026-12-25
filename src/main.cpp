@@ -6,20 +6,20 @@
 #include "hal/power.h"
 #include "mesh/service.h"
 
-// LVGL et le rendu e-ink s'exécutent dans loop() ; 8 Ko par défaut, c'est juste.
+// LVGL and e-ink rendering run in loop(); the default 8 KB is tight.
 SET_LOOP_TASK_STACK_SIZE(16 * 1024);
 
 void setup() {
   power::resumeOff();
   Serial.setTxBufferSize(4096);
   Serial.begin(115200);
-  // Journal perdu plutôt qu'attendu si le PC ne lit pas. Écrire avec log_i()/log_e() seulement :
-  // avec ce réglage, un Serial.print() plus long que le tampon peut bloquer.
+  // Drop the log rather than wait when the PC is not reading. Only write with log_i()/log_e():
+  // with this setting, a Serial.print() longer than the buffer can block.
   Serial.setTxTimeoutMs(0);
   Serial.setDebugOutput(true);
   hal::begin();
   if (!hal::status().display) {
-    log_e("écran introuvable, arrêt");
+    log_e("display not found, stopping");
     for (;;) delay(1000);
   }
   feeds::begin();
