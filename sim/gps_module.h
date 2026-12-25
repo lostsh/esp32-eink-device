@@ -34,7 +34,7 @@ struct Drift {
   double sigma, tau, value = 0;
   void step(std::mt19937 &rng, double s = 1) {
     const double k = exp(-s / tau);
-    value = value * k + std::normal_distribution<double>(0, sigma * sqrt(1 - k * k))(rng);
+    value = value * k + sigma * sqrt(1 - k * k) * std::normal_distribution<double>()(rng);
   }
 };
 
@@ -98,7 +98,7 @@ struct Module {
     s += sentence("GNZDA," + time + format(",%02d,%02d,%d,00,00", d.tm_mday, d.tm_mon + 1, d.tm_year + 1900));
     return s + sentence("GPTXT,01,01,01,ANTENNA OK");
   }
-  double white(double sigma) { return used && east.sigma ? std::normal_distribution<double>(0, sigma)(rng) : 0; }
+  double white(double sigma) { return used && east.sigma ? sigma * std::normal_distribution<double>()(rng) : 0; }
   static std::string coordinate(double v, int digits, const char *sides) {
     const double a = fabs(v);
     const int degrees = a;
