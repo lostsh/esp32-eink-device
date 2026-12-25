@@ -4,11 +4,11 @@
 namespace ui {
 
 void styleScreen(lv_obj_t *screen);
-// Barre de titre (retour, titre, batterie) ; renvoie la zone de contenu.
+// Barre de titre (retour, heure, titre, batterie) ; renvoie la zone de contenu.
 lv_obj_t *buildFrame(lv_obj_t *screen, const char *title, bool backButton);
 // Tout l'écran, sans barre de titre.
 lv_obj_t *buildFullScreen(lv_obj_t *screen);
-// Actualise la batterie de la barre, au plus une fois par minute.
+// Actualise la batterie de la barre, au plus une fois par minute, et l'heure.
 void updateFrame();
 
 // Conteneur transparent, sans bordure ni défilement.

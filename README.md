@@ -36,6 +36,14 @@ Options :
 - `"vcom_mv": 1560` : tension VCOM propre à la dalle, visible dans les réglages du firmware d'usine.
 - `"contact": "…"` : site ou adresse transmis aux services interrogés. CIRCL le demande aux clients automatiques.
 
+## Éteindre et rallumer
+
+Réglages > Éteindre, ou appui long sur le bouton de façade. Pour rallumer : maintenir PWR deux secondes
+ou brancher l'USB. Éteinte avec l'USB branché, la carte se rallume par BOOT ou RST.
+
+Image affichée une fois éteinte : `/extinction.bmp` sur la carte SD (540x960, 24 bits, non compressé),
+sinon celle du firmware.
+
 ## Organisation
 
 - `src/hal/` : matériel. `hal.h` est la seule interface vue par les apps.

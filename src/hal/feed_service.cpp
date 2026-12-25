@@ -4,6 +4,7 @@
 #include <HTTPClient.h>
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
+#include <esp_sntp.h>
 
 #include <functional>
 
@@ -11,6 +12,7 @@
 #include "hal/config.h"
 #include "hal/hal.h"
 #include "hal/power.h"
+#include "hal/rtc.h"
 #include "hal/storage.h"
 
 // Catalogue « Known Exploited Vulnerabilities » de la CISA, tel que servi par CIRCL.
@@ -21,7 +23,6 @@ extern const uint8_t caBundle[] asm("_binary_data_ca_bundle_bin_start");
 namespace feeds {
 
 static constexpr char kCachePath[] = "/cache/dashboard.json";
-static constexpr char kTimezone[] = "CET-1CEST,M3.5.0,M10.5.0/3";
 static constexpr uint32_t kSyncPeriodMs = 3 * 3600 * 1000;
 static constexpr uint32_t kRetryPeriodMs = 15 * 60 * 1000;
 static constexpr uint32_t kReadTimeoutMs = 10000;   // silence toléré
@@ -189,10 +190,23 @@ static const char *connect(const hal::Config &c) {
   return "Connexion Wi-Fi impossible";
 }
 
+// L'heure système peut déjà venir de la RTC : on attend la réponse NTP elle-même.
+static void syncClock() {
+  sntp_set_sync_status(SNTP_SYNC_STATUS_RESET);
+  configTzTime(rtc::kTimezone, "fr.pool.ntp.org", "pool.ntp.org");
+  bool done = false;
+  for (int i = 0; i < 80 && !done; i++) {
+    delay(100);
+    done = sntp_get_sync_status() == SNTP_SYNC_STATUS_COMPLETED;
+  }
+  sntp_stop();
+  if (done) rtc::save();
+  else log_e("pas de réponse NTP");
+}
+
 static std::string nowText() {
-  configTzTime(kTimezone, "fr.pool.ntp.org", "pool.ntp.org");
   tm t;
-  if (!getLocalTime(&t, 8000)) return "";
+  if (!rtc::now(&t)) return "";
   char text[24];
   strftime(text, sizeof text, "%d/%m à %H:%M", &t);
   return text;
@@ -206,6 +220,7 @@ static std::string runSync(Dashboard &d) {
   userAgent = "eink-dashboard/1.0";
   if (!config.contact.empty()) userAgent += String(" (+") + config.contact.c_str() + ")";
 
+  syncClock();
   const std::string now = nowText();
   int failed = 0;
   const auto section = [&](const char *url, bool (*parse)(ByteSource &, Section &), Section &s) {

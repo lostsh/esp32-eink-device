@@ -21,4 +21,9 @@ void begin() {
 Lock::Lock() { xSemaphoreTakeRecursive(mutex, portMAX_DELAY); }
 Lock::~Lock() { xSemaphoreGiveRecursive(mutex); }
 
+TryLock::TryLock() : held_(xSemaphoreTakeRecursive(mutex, 0) == pdTRUE) {}
+TryLock::~TryLock() {
+  if (held_) xSemaphoreGiveRecursive(mutex);
+}
+
 }  // namespace spi_bus

@@ -59,8 +59,10 @@ void requestQualityRefresh();
 // Le prochain rafraîchissement efface complètement la dalle (supprime le ghosting).
 void requestCleanRefresh();
 
-// Vrai une fois par appui sur le bouton de façade ou la touche tactile « home ».
+// Vrai une fois par appui bref sur le bouton de façade, ou sur la touche tactile « home ».
 bool homePressed();
+// Vrai une fois quand le bouton de façade est maintenu.
+bool homeHeld();
 
 uint32_t freeHeap();
 uint32_t freePsram();

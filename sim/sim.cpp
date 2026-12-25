@@ -185,17 +185,17 @@ int main() {
   save("2-reglages");
   check(shows("Carte SD"), "la tuile Réglages s'ouvre");
   before = refreshes;
-  tap(270, 700);
+  tap(140, 710);
   check(light == 1 && shows("faible"), "le bouton éclairage change le niveau");
   check(refreshes == before + 1, "un appui = un seul rafraîchissement");
-  tap(270, 790);
+  tap(140, 890);
   check(shows("en cours"), "le test SPI démarre");
   bus = {hal::BusTest::Passed, 0, 1840, 0, 1312};
   run(100);
   check(shows("OK, 1840"), "le résultat du test SPI s'affiche");
   save("3-test-spi");
   before = fullRequests;
-  tap(270, 880);
+  tap(400, 800);
   check(fullRequests == before + 1, "« Nettoyer l'écran » demande un rafraîchissement complet");
 
   tap(40, 40);
@@ -257,5 +257,6 @@ int main() {
   check(liveBlocks == before200, "aucun bloc mémoire perdu après 200 ouvertures/fermetures");
   testReader();
   testMesh();
+  testPower();
   return failures ? 1 : 0;
 }

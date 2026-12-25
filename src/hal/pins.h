@@ -17,10 +17,15 @@
 #define PIN_TOUCH_INT 3
 #define PIN_TOUCH_RST 9
 #define PIN_BACKLIGHT 11
+#define PIN_EXPANDER_INT 38  // bas dès qu'une entrée de l'expandeur change, jusqu'à sa lecture
+#define PIN_BOOT 0
+#define PIN_GPS_TX 43
+#define PIN_GPS_RX 44
 
 #define I2C_ADDR_PCA9535 0x20
 #define I2C_ADDR_RTC 0x51
 #define I2C_ADDR_GAUGE 0x55
+#define I2C_ADDR_CHARGER 0x6B
 #define I2C_ADDR_TPS65185 0x68
 
 // Tension VCOM de la dalle en mV (valeur par défaut du firmware d'usine).

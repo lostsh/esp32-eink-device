@@ -30,7 +30,7 @@ static bool readGt911(lv_point_t *p) {
   return pressed;
 }
 
-static bool (*readPoint)(lv_point_t *);
+static bool (*readPoint)(lv_point_t *) = nullptr;
 
 static void readCb(lv_indev_drv_t *, lv_indev_data_t *data) {
   static lv_point_t last;
@@ -61,6 +61,14 @@ bool homePressed() {
   const bool pressed = homeFlag;
   homeFlag = false;
   return pressed;
+}
+
+void sleep() {
+  if (readPoint == readGt911) gt911.sleep();
+  // Maintenu en reset pendant la veille profonde, comme le fait le firmware d'usine.
+  pinMode(PIN_TOUCH_RST, OUTPUT);
+  digitalWrite(PIN_TOUCH_RST, LOW);
+  gpio_hold_en(static_cast<gpio_num_t>(PIN_TOUCH_RST));
 }
 
 }  // namespace touch

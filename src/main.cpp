@@ -3,11 +3,13 @@
 #include "core/app_manager.h"
 #include "feeds/service.h"
 #include "hal/hal.h"
+#include "hal/power.h"
 
 // LVGL et le rendu e-ink s'exécutent dans loop() ; 8 Ko par défaut, c'est juste.
 SET_LOOP_TASK_STACK_SIZE(16 * 1024);
 
 void setup() {
+  power::resumeOff();
   Serial.setTxBufferSize(4096);
   Serial.begin(115200);
   // Journal perdu plutôt qu'attendu si le PC ne lit pas. Écrire avec log_i()/log_e() seulement :
@@ -25,5 +27,5 @@ void setup() {
 
 void loop() {
   app_manager::update();
-  delay(5);
+  power::idle(app_manager::busy());
 }
