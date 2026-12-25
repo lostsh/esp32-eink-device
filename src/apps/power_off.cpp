@@ -1,5 +1,8 @@
+#include <string>
+
 #include "apps.h"
 #include "core/app_manager.h"
+#include "gps/service.h"
 #include "hal/power.h"
 #include "ui/ui.h"
 
@@ -15,12 +18,14 @@ class PowerOff : public App {
     lv_obj_set_style_pad_row(root, 36, 0);
 
     ui::label(root, &font_ui_32, "Turn off the device?");
-    lv_obj_t *help = ui::label(root, &font_ui_24,
-                               power::usbPresent()
-                                   ? "USB is plugged in: the battery keeps charging. The device shuts down fully within "
-                                     "ten minutes of being unplugged.\n\nTo turn it back on: BOOT button, "
-                                     "or hold PWR for two seconds once unplugged."
-                                   : "To turn it back on: hold the PWR button for two seconds, or plug in USB.");
+    std::string text;
+    if (gps::status().track.state != gps::Recording::Idle)
+      text = "A track is being recorded: it will be saved and stopped.\n\n";
+    text += power::usbPresent() ? "USB is plugged in: the battery keeps charging. The device shuts down fully within "
+                                  "ten minutes of being unplugged.\n\nTo turn it back on: BOOT button, "
+                                  "or hold PWR for two seconds once unplugged."
+                                : "To turn it back on: hold the PWR button for two seconds, or plug in USB.";
+    lv_obj_t *help = ui::label(root, &font_ui_24, text.c_str());
     lv_label_set_long_mode(help, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(help, lv_pct(100));
 

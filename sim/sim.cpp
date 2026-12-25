@@ -186,7 +186,7 @@ int main() {
   run(30000);
   check(refreshes == before, "no refresh at rest");
 
-  tap(400, 700);
+  tap(270, 878);
   save("2-settings");
   check(shows("SD card"), "the Settings tile opens");
   before = refreshes;
@@ -254,7 +254,7 @@ int main() {
     tap(270, 920);
     tap(270, 180);
     homeFlag = true;
-    run(100); tap(400, 700); homeFlag = true; run(100); };
+    run(100); tap(270, 878); homeFlag = true; run(100); };
   cycle();
   const long before200 = liveBlocks;
   for (int i = 0; i < 200; i++) cycle();
@@ -263,5 +263,6 @@ int main() {
   testReader();
   testMesh();
   testPower();
+  testGps();
   return failures ? 1 : 0;
 }

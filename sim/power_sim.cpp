@@ -2,6 +2,7 @@
 
 #include <stdio.h>
 
+#include "gps/service.h"
 #include "hal/hal.h"
 #include "hal/rtc.h"
 #include "sim.h"
@@ -27,7 +28,7 @@ bool autoSleep() { return sleepOn; }
 void setAutoSleep(bool on) { sleepOn = on; }
 int autoOffHours() { return offHours; }
 void setAutoOffHours(int hours) { offHours = hours; }
-const char *autoOffPaused() { return powerSim.meshListening ? "radio" : nullptr; }
+const char *autoOffPaused() { return powerSim.meshListening ? "radio" : gps::status().power != gps::Power::Off ? "GPS" : nullptr; }
 const char *shouldTurnOff() {
   const char *note = powerSim.mustTurnOff;
   powerSim.mustTurnOff = nullptr;
@@ -71,6 +72,10 @@ bool now(tm *local) {
 }
 bool set(tm local) {
   powerSim.clock = local;
+  return powerSim.clockValid = true;
+}
+bool setUtc(time_t utc) {
+  localtime_r(&utc, &powerSim.clock);
   return powerSim.clockValid = true;
 }
 }  // namespace rtc

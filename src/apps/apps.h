@@ -7,9 +7,10 @@ extern const AppInfo launcher;
 extern const AppInfo reader;
 extern const AppInfo mesh;
 extern const AppInfo dashboard;
+extern const AppInfo gps;
 extern const AppInfo settings;
 extern const AppInfo clockSetup;  // manual clock setting
-extern const AppInfo radioPower;  // radio and GPS on or off
+extern const AppInfo radioPower;  // MeshCore radio on or off
 extern const AppInfo offImage;  // choice of the power-off image
 extern const AppInfo powerOff;  // confirmation before powering off
 

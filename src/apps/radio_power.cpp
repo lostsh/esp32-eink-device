@@ -1,5 +1,8 @@
+#include <string>
+
 #include "apps.h"
 #include "core/app_manager.h"
+#include "gps/service.h"
 #include "hal/hal.h"
 #include "ui/ui.h"
 
@@ -15,13 +18,13 @@ class RadioPower : public App {
     lv_obj_set_style_pad_all(root, 36, 0);
     lv_obj_set_style_pad_row(root, 36, 0);
 
-    ui::label(root, &font_ui_32, on ? "Turn off radio and GPS?" : "Turn on the radio?");
-    lv_obj_t *help = ui::label(root, &font_ui_24,
-                               on ? "The battery will last much longer, but MeshCore will no longer receive or send "
-                                    "anything.\n\nThe GPS, which is not used, draws power all the time. It shares "
-                                    "the radio's power supply: they can only be turned off together."
-                                  : "MeshCore will receive messages again. The GPS turns on too: the battery "
-                                    "will not last as long.");
+    ui::label(root, &font_ui_32, on ? "Turn off the radio?" : "Turn on the radio?");
+    std::string text = on ? "The battery will last longer, but MeshCore will no longer receive or send anything.\n\n"
+                            "The GPS does not depend on it: it is turned on and off in its own app."
+                          : "MeshCore will receive messages again. The battery will not last as long.";
+    if (gps::status().track.state != gps::Recording::Idle)
+      text += "\n\nA track is being recorded: the restart saves it and stops it.";
+    lv_obj_t *help = ui::label(root, &font_ui_24, text.c_str());
     lv_label_set_long_mode(help, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(help, lv_pct(100));
 

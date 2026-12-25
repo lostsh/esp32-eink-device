@@ -78,7 +78,7 @@ void testPower() {
   powerSim.clockValid = true;
   powerSim.clock.tm_year = 126; powerSim.clock.tm_mon = 11; powerSim.clock.tm_mday = 25;
   powerSim.clock.tm_hour = 14; powerSim.clock.tm_min = 5;
-  tap(400, 700);
+  tap(270, 878);
   check(shows("14:05") && shows("25 Dec 2026"), "the time shows when an app opens");
   save("power-1-settings");
   powerSim.clock.tm_min = 6;
@@ -104,7 +104,7 @@ void testPower() {
   powerSim.meshListening = false;
   tap(140, 810);
   save("power-11-radio");
-  check(shows("Turn off radio and GPS?") && hal::radioWanted(), "radio: nothing changes without confirmation");
+  check(shows("Turn off the radio?") && hal::radioWanted(), "radio: nothing changes without confirmation");
   before = refreshes;
   for (int y = 500; y < 760 && !shows("Restarting…"); y += 40) tap(270, y);
   check(shows("Restarting…") && hal::radioWanted(), "radio: the restart is announced first");
@@ -142,13 +142,13 @@ void testPower() {
   powerSim.clock.tm_min = 30;
   run(3600000);
   check(refreshes == before + 1 && !shows("14:"), "an hour without a touch: the time disappears once, then nothing more");
-  tap(400, 700);
+  tap(270, 878);
   run(400000);
   before = refreshes;
   homeFlag = true;
   run(10000);
   check(refreshes == before + 1 && shows("14:30"), "home button after a long pause: a single refresh");
-  tap(400, 700);
+  tap(270, 878);
 
   // --- Confirmation ---
   tap(400, 898);
@@ -170,7 +170,7 @@ void testPower() {
   check(matches(captured(), builtin), "the built-in image covers the whole screen");
   run(200);
 
-  tap(400, 700);
+  tap(270, 878);
   tap(400, 810);
   check(shows("Shown while"), "the image selection screen opens");
   save("power-8-choice");
@@ -216,11 +216,11 @@ void testPower() {
   run(200);
 
   const auto cycle = [] {
-    tap(400, 700);
+    tap(270, 878);
     tap(400, 810);
     homeFlag = true;
     run(100);
-    tap(400, 700);
+    tap(270, 878);
     tap(400, 898);
     tap(270, 560);
     turnOff(nullptr);

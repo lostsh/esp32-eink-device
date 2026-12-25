@@ -36,6 +36,7 @@
   LV_FONT_DECLARE(font_ui_22)  \
   LV_FONT_DECLARE(font_ui_24)  \
   LV_FONT_DECLARE(font_ui_32)  \
+  LV_FONT_DECLARE(font_digits_48) \
   LV_FONT_DECLARE(font_digits_72) \
   LV_FONT_DECLARE(font_icons_96)
 #define LV_FONT_DEFAULT &font_ui_32

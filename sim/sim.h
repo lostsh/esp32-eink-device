@@ -15,3 +15,4 @@ void check(bool ok, const char *what);
 void testReader();
 void testMesh();
 void testPower();
+void testGps();
