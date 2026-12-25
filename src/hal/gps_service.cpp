@@ -13,6 +13,7 @@ static constexpr uint32_t kFastBaud = 38400;    // MIA-M10Q; the L76K is switche
 static constexpr uint32_t kSilentMs = 4000;     // without a valid sentence: try the other speed
 static constexpr uint32_t kMissingMs = 12000;
 static constexpr uint32_t kTickMs = 200;
+static constexpr uint32_t kOffTickMs = 3600000;  // the engine's clock would freeze after 25 days without a call
 
 // The module sends one burst of sentences per second; the CPU can sleep in between.
 static constexpr uint32_t kPeriodMs = 1000;
@@ -28,6 +29,11 @@ static constexpr uint32_t kFirstPointMs = 5 * kMinuteMs;
 static constexpr uint32_t kAttemptMs = 150000;
 static constexpr uint32_t kNothingHeardMs = 45000;
 static constexpr uint32_t kMinRestMs = 20000;
+
+// A reset during a recording (crash, brownout, reset button) starts a new one by itself.
+static constexpr uint32_t kRestartDelayMs = 5000;           // after the first screen
+static constexpr uint32_t kRestartStableMs = 2 * kMinuteMs;  // without another reset: the count starts over
+static constexpr uint8_t kMaxRestarts = 3;                  // in a row
 
 static Engine *engine;
 static Preferences prefs;
@@ -55,6 +61,14 @@ static uint32_t irregular = 0;
 
 static uint32_t attemptAt = 0, nextAt = 0, shownMinutes = 0;
 static uint32_t missesInARow = 0;
+
+static uint8_t mark = 0;  // copy of the "recording" setting: 0 not recording, otherwise 1 + restarts in a row
+static uint32_t begunAt = 0;
+static bool restartDue = false, restarted = false;
+
+static void setMark(uint8_t value) {
+  if (value != mark) prefs.putUChar("recording", mark = value);
+}
 
 static bool hiking() { return interval && recording == Recording::Active; }
 
@@ -170,6 +184,7 @@ static void watchModule(uint32_t now) {
     fastAsked = false;
     if (!found) {
       found = true;
+      if (baud == kDefaultBaud) keepsSettings = false;  // its backup supply is empty
       if (baud == kDefaultBaud && !isL76k) prefs.putBool("l76k", isL76k = true);
       log_i("GPS %s: sentences at %u baud, %u ms after power-on", isL76k ? "L76K" : "MIA-M10Q", baud, now - openedAt);
       if (isL76k && baud == kFastBaud) {
@@ -234,6 +249,15 @@ void begin() {
   for (int minutes : kIntervals)
     if (minutes == saved) interval = saved;
   engine->setInterval(interval);
+  begunAt = millis();
+  mark = prefs.getUChar("recording", 0);
+  if (mark > kMaxRestarts) {
+    log_e("GPS: %u resets in a row while recording, recording given up", mark);
+    setMark(0);
+  } else if (mark) {
+    setMark(mark + 1);  // now: the next reset may come before the recording starts
+    restartDue = true;
+  }
   // The module starts with the radio. A MIA-M10Q can be put to sleep: find it, then update() closes it.
   if (powerShared() && !isL76k) open(millis());
 }
@@ -260,10 +284,12 @@ void setInterval(int minutes) {
 }
 
 Result start() {
+  hal::mountSd();  // a card inserted after the boot
   const uint32_t now = millis();
   const Result result = engine->start(now);
   if (result != Result::Ok) return result;
   recording = Recording::Active;
+  if (!mark) setMark(1);
   missesInARow = 0;
   attemptAt = now;
   turnOn();
@@ -272,6 +298,7 @@ Result start() {
 
 void pause() {
   if (recording != Recording::Active) return;
+  setMark(0);
   const uint32_t now = millis();
   engine->pause(now);
   recording = Recording::Paused;
@@ -286,16 +313,36 @@ void resume() {
   const uint32_t now = millis();
   engine->resume(now);
   recording = Recording::Active;
+  setMark(1);
   attemptAt = now;
   if (resting) open(now);
 }
 
 void stop() {
   if (recording == Recording::Idle) return;
+  setMark(0);
   engine->stop(millis());
   recording = Recording::Idle;
   // The hike is over: do not turn the module back on just because it is no longer resting.
   if (resting) wanted = resting = false;
+}
+
+static void restartRecording(uint32_t now) {
+  if (restartDue && now - begunAt >= kRestartDelayMs) {
+    restartDue = false;
+    if (recording != Recording::Idle) return;  // the user was faster
+    restarted = start() == Result::Ok;
+    if (restarted) {
+      log_i("GPS: reset during a recording, a new one is started (%u of %u in a row)", mark - 1, kMaxRestarts);
+    } else {
+      log_e("GPS: reset during a recording, no new one: no SD card");
+      setMark(0);
+    }
+  }
+  if (restarted && now - begunAt >= kRestartStableMs) {
+    restarted = false;
+    if (mark) setMark(1);
+  }
 }
 
 static Power currentPower(uint32_t now) {
@@ -307,14 +354,15 @@ static Power currentPower(uint32_t now) {
 
 void update() {
   if (!engine) return;
+  restartRecording(millis());
   const uint32_t now = millis();
   if (opened) {
     readPort(now);
     watchModule(now);
   }
-  if (now - tickAt >= kTickMs) {
+  if (now - tickAt >= (wanted || opened ? kTickMs : kOffTickMs)) {
     tickAt = now;
-    if (wanted || opened) engine->tick(now);
+    engine->tick(now);
     if (opened && !located && engine->status().fix.valid) {
       located = true;  // about 30 s: cold start; a few seconds: the module kept its orbit data
       log_i("GPS: position after %u s", (now - openedAt) / 1000);
@@ -334,8 +382,12 @@ void update() {
   shownMinutes = minutes;
 }
 
+// Before a deliberate power-off or restart, which ends the recording.
 void flush() {
-  if (engine) engine->flush();
+  if (!engine) return;
+  restartDue = false;
+  setMark(0);
+  engine->flush();
 }
 
 uint32_t idleMs() {

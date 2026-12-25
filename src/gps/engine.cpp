@@ -686,7 +686,7 @@ void Engine::flush() { s_->writeAll(); }
 const char *describe(Result result) {
   switch (result) {
     case Result::Ok: return "";
-    case Result::NoCard: return "No SD card: insert one to record";
+    case Result::NoCard: return "No SD card, or not formatted as FAT32";
     case Result::NoTime: return "The satellite time is not known yet";
     case Result::WriteFailed: return "Cannot write to the SD card";
   }

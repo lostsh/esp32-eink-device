@@ -43,6 +43,7 @@ struct BusTest {
 // Initializes all the hardware, including the display and LVGL input.
 void begin();
 const Status &status();
+bool mountSd();  // if there was no card so far; blocks for more than a second if there is still none
 
 Battery battery();
 RadioStats radioStats();

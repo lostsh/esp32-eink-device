@@ -2,6 +2,8 @@
 
 #include <Arduino.h>
 #include <SD.h>
+#include <fcntl.h>
+#include <unistd.h>
 
 #include "hal.h"
 #include "spi_bus.h"
@@ -9,6 +11,7 @@
 namespace storage {
 
 static constexpr size_t kBlock = 4096;
+static const std::string kMount = "/sd";  // default of SD.begin()
 
 class SdFile : public File {
  public:
@@ -92,7 +95,8 @@ bool write(const std::string &path, const std::string &data) {
   {
     spi_bus::Lock lock;
     const size_t slash = path.rfind('/');
-    if (slash != std::string::npos && slash > 0) SD.mkdir(path.substr(0, slash).c_str());
+    // Without a card each attempt blocks for 0.3 s: stop at the first one.
+    if (slash != std::string::npos && slash > 0 && !SD.mkdir(path.substr(0, slash).c_str())) return false;
     file = SD.open(tmp.c_str(), FILE_WRITE);
     if (!file) return false;
   }
@@ -104,8 +108,11 @@ bool write(const std::string &path, const std::string &data) {
     done += want;
   }
   spi_bus::Lock lock;
+  // The last bytes only leave here, and a full card is not reported: the size tells.
+  file.flush();
+  const bool whole = done == data.size() && (data.empty() || file.size() == data.size());
   file.close();
-  if (done != data.size()) {
+  if (!whole) {
     SD.remove(tmp.c_str());
     return false;
   }
@@ -113,34 +120,37 @@ bool write(const std::string &path, const std::string &data) {
   return SD.rename(tmp.c_str(), path.c_str());
 }
 
+// Without fs::File, which hides the errors of flush() and close(): a lost write would pass for a success.
 bool writeAt(const std::string &path, uint32_t offset, const std::string &data) {
   if (!hal::status().sd) return false;
-  fs::File file;
+  const std::string real = kMount + path;
+  int file;
   {
     spi_bus::Lock lock;
-    if (SD.exists(path.c_str())) {
-      file = SD.open(path.c_str(), "r+");
-    } else if (!offset) {
+    file = ::open(real.c_str(), O_RDWR);
+    if (file < 0 && !offset) {
       const size_t slash = path.rfind('/');
       if (slash != std::string::npos && slash > 0) SD.mkdir(path.substr(0, slash).c_str());
-      file = SD.open(path.c_str(), FILE_WRITE);
+      file = ::open(real.c_str(), O_RDWR | O_CREAT | O_EXCL, 0666);  // O_CREAT alone creates nothing on FAT
     }
+    if (file < 0) return false;
     // Beyond the end, FAT would fill the gap with whatever the card contained.
-    if (!file || file.isDirectory() || offset > file.size() || !file.seek(offset)) return false;
+    const off_t size = lseek(file, 0, SEEK_END);
+    if (size < 0 || offset > static_cast<uint32_t>(size) || lseek(file, offset, SEEK_SET) < 0) {
+      ::close(file);
+      return false;
+    }
   }
   size_t done = 0;
   while (done < data.size()) {
     const size_t want = min(data.size() - done, kBlock);
     spi_bus::Lock lock;
-    if (file.write(reinterpret_cast<const uint8_t *>(data.data()) + done, want) != want) break;
+    if (::write(file, data.data() + done, want) != static_cast<ssize_t>(want)) break;
     done += want;
   }
   spi_bus::Lock lock;
-  file.flush();
-  // Neither flush() nor close() reports a full or removed card: the size does.
-  const bool ok = done == data.size() && file.size() >= offset + data.size();
-  file.close();
-  return ok;
+  const bool synced = fsync(file) == 0;
+  return ::close(file) == 0 && synced && done == data.size();
 }
 
 bool remove(const std::string &path) {

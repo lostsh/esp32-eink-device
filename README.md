@@ -63,7 +63,7 @@ Position and text size are kept per book in `/cache/reader.txt`. Images are not 
 
 ## MeshCore
 
-Transmission is blocked until accepted in the app: screw on the 868 MHz antenna first. "EU/UK (Narrow)" preset,
+Transmission is blocked until accepted in the app: first check that an 868 MHz antenna is clipped onto the radio module (IPEX socket, behind the LORA hatch). "EU/UK (Narrow)" preset,
 10% airtime per hour at most. The identity is in the internal memory, hence also in `flash/backups/`:
 do not share those files.
 

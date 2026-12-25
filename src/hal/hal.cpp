@@ -90,6 +90,8 @@ static bool sdBegin() {
   return true;
 }
 
+bool mountSd() { return st.sd || (st.sd = sdBegin()); }
+
 // --- Bus test -------------------------------------------------------------
 
 static constexpr char kTestPath[] = "/.bustest";
