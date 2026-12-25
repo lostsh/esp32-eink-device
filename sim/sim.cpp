@@ -35,6 +35,7 @@ void *operator new(size_t size) {
   if (void *p = sim_malloc(size)) return p;
   throw std::bad_alloc();
 }
+void *operator new(size_t size, const std::nothrow_t &) noexcept { return sim_malloc(size); }  // std::stable_sort
 void operator delete(void *ptr) noexcept { sim_free(ptr); }
 void operator delete(void *ptr, size_t) noexcept { sim_free(ptr); }
 
@@ -175,7 +176,7 @@ int main() {
   check(shows("Liseuse") && shows("Dashboard"), "le launcher affiche ses tuiles");
   check(refreshes == 1, "un seul rafraîchissement à l'ouverture");
 
-  tap(140, 300);
+  tap(400, 300);
   check(shows("Liseuse"), "une tuile « à venir » ne s'ouvre pas");
   int before = refreshes;
   run(30000);

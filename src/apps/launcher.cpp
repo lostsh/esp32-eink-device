@@ -4,8 +4,7 @@
 
 namespace apps {
 
-// Glyphes FontAwesome : book-open, broadcast-tower.
-const AppInfo reader = {"Liseuse", "\xEF\x94\x98", nullptr};
+// Glyphe FontAwesome : broadcast-tower.
 const AppInfo mesh = {"MeshCore", "\xEF\x94\x99", nullptr};
 
 namespace {

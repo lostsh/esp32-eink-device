@@ -1,0 +1,7 @@
+{
+  "name": "tinfl",
+  "version": "3.0.2",
+  "description": "Deflate decompression, extracted from miniz",
+  "license": "MIT",
+  "build": { "srcDir": "src", "includeDir": "src" }
+}

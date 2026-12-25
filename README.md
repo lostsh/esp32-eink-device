@@ -44,11 +44,18 @@ ou brancher l'USB. Éteinte avec l'USB branché, la carte se rallume par BOOT ou
 Image affichée une fois éteinte : `/extinction.bmp` sur la carte SD (540x960, 24 bits, non compressé),
 sinon celle du firmware.
 
+## Lire
+
+Copier des `.epub` (sans DRM) ou des `.txt` dans un dossier `livres` de la carte SD, ou à sa racine.
+Toucher à droite : page suivante ; à gauche : page précédente ; au centre : menu.
+La position et la taille du texte sont gardées par livre dans `/cache/liseuse.txt`. Les images ne sont pas affichées.
+
 ## Organisation
 
 - `src/hal/` : matériel. `hal.h` est la seule interface vue par les apps.
 - `src/core/` : cycle de vie des apps. `src/apps/` : une app par fichier. `src/ui/` : composants communs.
-- `sim/` : matériel factice pour exécuter l'interface sur PC.
+- `src/reader/` : moteur de la liseuse, sans Arduino ni LVGL. Polices et césures sont générées par `scripts/`.
+- `sim/` : matériel factice pour exécuter l'interface sur PC. `make_books.py` y fabrique les livres de test.
 - `lib/epdiy` : copie du dépôt LilyGo, avec un délai maximal ajouté dans `epd_board_poweron`.
 
 Tout accès à la SD ou à la radio se fait sous `spi_bus::Lock`, bloc par bloc.

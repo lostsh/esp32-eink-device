@@ -9,12 +9,17 @@ extern "C" {
 #include <board/pca9555.h>
 }
 
+#include "eink_pixels.h"
 #include "pins.h"
 
 namespace display {
 
 // Nombre de mises à jour avant un nettoyage complet de la dalle.
 static constexpr int kUpdatesBeforeClean = 12;
+// Lecture : GL16 ne touche pas au blanc, donc pas d'éclat, mais laisse des traces. GC16 repasse aussi sur
+// les zones blanches et les efface en ~350 ms : un nettoyage complet (~1 s) n'est utile que rarement.
+static constexpr int kPagesPerQuality = 6;
+static constexpr int kPagesBeforeClean = 60;
 static constexpr int kBufferLines = 120;
 static constexpr int kTemperature = 20;  // la carte n'expose pas de sonde exploitable
 
@@ -22,7 +27,9 @@ static EpdiyHighlevelState hl;
 static uint8_t *white;  // image blanche, pour les nettoyages
 static bool cleanRequested = true;
 static bool qualityRequested = false;
+static bool pageTurn = false;
 static int updates = 0;
+static int pages = 0;  // pages tournées depuis le dernier nettoyage
 static int failures = 0;  // échecs consécutifs
 static lv_area_t dirty;
 static bool hasDirty = false;
@@ -61,23 +68,24 @@ static void refresh() {
   }
 
   int err = EPD_DRAW_SUCCESS;
-  if (cleanRequested || updates >= kUpdatesBeforeClean) {
+  if (pageTurn) pages++;
+  if (cleanRequested || (pageTurn ? pages >= kPagesBeforeClean : updates >= kUpdatesBeforeClean)) {
     kind = "nettoyage";
     err = clean();
     err |= epd_hl_update_screen(&hl, MODE_GC16, kTemperature);
-    updates = 0;
-  } else if (qualityRequested) {
+    updates = pages = 0;
+  } else if (qualityRequested || (pageTurn && pages % kPagesPerQuality == 0)) {
     kind = "complet";
     err = epd_hl_update_screen(&hl, MODE_GC16, kTemperature);
-    updates++;
+    updates += !pageTurn;
   } else {
     const EpdRect rect = {dirty.x1, dirty.y1, lv_area_get_width(&dirty), lv_area_get_height(&dirty)};
     err = epd_hl_update_area(&hl, MODE_GL16, kTemperature, rect);
-    updates++;
+    updates += !pageTurn;
   }
   epd_poweroff();
 
-  qualityRequested = false;
+  qualityRequested = pageTurn = false;
   cleanRequested = err != EPD_DRAW_SUCCESS;
   if (err != EPD_DRAW_SUCCESS) {
     log_e("rafraîchissement e-ink : erreur 0x%x", err);
@@ -89,11 +97,7 @@ static void refresh() {
 }
 
 static void flush(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *px) {
-  for (int y = area->y1; y <= area->y2; y++) {
-    for (int x = area->x1; x <= area->x2; x++) {
-      epd_draw_pixel(x, y, lv_color_brightness(*px++), hl.front_fb);
-    }
-  }
+  blitInvertedPortrait(*area, px, hl.front_fb);
   if (hasDirty) {
     _lv_area_join(&dirty, &dirty, area);
   } else {
@@ -110,6 +114,7 @@ static void flush(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *px) {
 
 void requestQuality() { qualityRequested = true; }
 void requestClean() { cleanRequested = true; }
+void requestPageTurn() { pageTurn = true; }
 void setVcom(int millivolts) { epd_set_vcom(millivolts); }
 
 bool begin() {
