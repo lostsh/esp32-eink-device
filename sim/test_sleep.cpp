@@ -66,7 +66,7 @@ void testSleep() {
   run(4 * 60000);
   check(!shows("Hold the side button"), "sleep: not before five minutes");
   run(70000);
-  check(asleep() && shows("GPS: every 10 min, 4.2 km"), "sleep: alone after five minutes, with the hike in progress");
+  check(asleep() && shows("GPS: every 10 min") && shows("Track: 12 points, 4.2 km"), "sleep: alone after five minutes, with the hike in progress");
   hal::setRadio(true);
   before = refreshes;
   gpsSim.status.track.error = "SD card removed";
@@ -77,7 +77,7 @@ void testSleep() {
   run(30000);
   check(shows("not being saved"), "sleep: at most one refresh per minute");
   run(31000);
-  check(shows("every 10 min, 4.2 km"), "sleep: problem solved");
+  check(shows("every 10 min") && !shows("not being saved"), "sleep: problem solved");
   hold();
   check(shows("Position") && !powerSim.touchAsleep, "sleep: back to the app left open");
   side();
@@ -85,7 +85,7 @@ void testSleep() {
 
   gpsSim.status.track.state = gps::Recording::Paused;
   side();
-  check(shows("recording paused"), "sleep: recording paused");
+  check(shows("recording paused") && shows("12 points"), "sleep: recording paused");
   hold();
   gpsSim.status = keptGps;
   powerSim.sleepsAlone = false;

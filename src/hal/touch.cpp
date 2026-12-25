@@ -39,10 +39,13 @@ static void readCb(lv_indev_drv_t *, lv_indev_data_t *data) {
   data->point = last;
 }
 
+// Also resets the chip, on every call.
+static bool beginGt911() { return gt911.begin(Wire, GT911_SLAVE_ADDRESS_L, PIN_I2C_SDA, PIN_I2C_SCL); }
+
 const char *begin() {
   const char *name = nullptr;
   gt911.setPins(PIN_TOUCH_RST, PIN_TOUCH_INT);
-  if (gt911.begin(Wire, GT911_SLAVE_ADDRESS_L, PIN_I2C_SDA, PIN_I2C_SCL)) {
+  if (beginGt911()) {
     gt911.setInterruptMode(LOW_LEVEL_QUERY);
     gt911.setHomeButtonCallback([](void *) { homeFlag = true; }, nullptr);
     readPoint = readGt911;
@@ -70,26 +73,13 @@ bool doze() {
   return dozing = true;
 }
 
+// The chip's own wake-up (a pulse on the interrupt pin) can leave it answering on I2C but blind to
+// touches: do the same hardware reset as at boot instead, about 50 ms.
 void wake() {
   if (!dozing) return;
-  gt911.wakeup();
-  bool answers = false;
-  for (int i = 0; i < 10 && !answers; i++) {
-    delay(20);
-    answers = gt911.getChipID() == GT911_DEV_ID;
-  }
-  if (!answers) {
-    log_e("touch: no answer after the wake-up, reset");
-    digitalWrite(PIN_TOUCH_RST, LOW);
-    pinMode(PIN_TOUCH_INT, OUTPUT);
-    digitalWrite(PIN_TOUCH_INT, LOW);  // selects the I2C address
-    delay(10);
-    digitalWrite(PIN_TOUCH_RST, HIGH);
-    delay(60);
-    pinMode(PIN_TOUCH_INT, INPUT);
-    delay(100);
-  }
-  gt911.setInterruptMode(LOW_LEVEL_QUERY);
+  bool ready = false;
+  for (int i = 0; i < 3 && !ready; i++) ready = beginGt911() && gt911.setInterruptMode(LOW_LEVEL_QUERY);
+  if (!ready) log_e("touch: no answer after the wake-up");
   dozing = homeFlag = false;
 }
 
