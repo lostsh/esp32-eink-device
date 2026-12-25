@@ -251,6 +251,8 @@ static void syncTask(void *) {
     const std::string error = runSync(data);
     WiFi.disconnect(true);
     WiFi.mode(WIFI_OFF);
+    log_i("synchro : %s, au plus bas %u octets libres depuis le démarrage", error.empty() ? "réussie" : error.c_str(),
+          ESP.getMinFreeHeap());
 
     Guard guard;
     shared.data = std::move(data);

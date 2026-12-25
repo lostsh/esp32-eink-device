@@ -368,6 +368,22 @@ void testApp() {
   check(shows("Liseuse") && shows("1 / 3"), "liseuse : retour à la bibliothèque après un refus");
   home();
 
+  // Retour demandé alors que la page visée, loin dans un gros chapitre, se prépare encore.
+  storage::remove("/cache/liseuse.txt");
+  openReader();
+  tap(270, 84 + 5 * 97 + 40);  // enorme.epub
+  run(3000);
+  tap(270, 500);
+  tap(270, 438);
+  for (int i = 0; i < 30; i++) tap(450, 910);
+  tap(270, 84 + 30, 35, 35);
+  tap(45, 42, 35, 35);
+  const bool loading = shows("Partie");
+  run(20000);
+  save("reader-13-retour");
+  check(loading && !shows("Table des matières") && shows(" %"), "liseuse : retour pendant la préparation d'une page lointaine");
+  home();
+
   const auto cycle = [](int row) {
     openReader();
     tap(270, 84 + row * 97 + 40);

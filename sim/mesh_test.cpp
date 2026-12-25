@@ -365,6 +365,22 @@ static void testClock() {
   ether.epoch = epoch;
 }
 
+// millis() est un compteur de 32 bits : une échéance vieille de 25 jours ne doit pas sembler à venir.
+static void testSilence() {
+  const auto start = ether.now;
+  Device alice("Alice"), bob("Bob");
+  meet(alice, bob);
+  const Id toBob = conversationNamed(alice.node, "Bob");
+  for (int hour = 0; hour < 26 * 24; hour++) {
+    ether.now += kHourMs - 50;
+    ether.run(50);
+  }
+  alice.node.send(toBob, "toujours là ?");
+  ether.run(60000);
+  check(last(alice, toBob).state == State::Delivered, "mesh : émet encore après 26 jours de silence");
+  ether.now = start;  // les autres essais n'ont pas vécu ces 26 jours
+}
+
 void testMeshProtocol() {
   const std::vector<Station *> others = std::move(ether.stations);  // l'appareil du simulateur ne participe pas
   ether.stations.clear();
@@ -375,5 +391,6 @@ void testMeshProtocol() {
   ether.hears = [](int, int) { return true; };
   testHostile();
   testClock();
+  testSilence();
   ether.stations = others;
 }

@@ -120,12 +120,12 @@ void run(int ms) {
     app_manager::update();
   }
 }
-void tap(int x, int y) {
+void tap(int x, int y, int holdMs, int waitMs) {
   touchAt = {static_cast<lv_coord_t>(x), static_cast<lv_coord_t>(y)};
   touching = true;
-  run(100);
+  run(holdMs);
   touching = false;
-  run(200);
+  run(waitMs);
 }
 void save(const char *name) {
   char path[64];

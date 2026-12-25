@@ -247,7 +247,7 @@ static void report() {
 
 static void housekeeping() {
   static uint32_t resyncAt = 0, reportAt = 0;
-  if (millis() - resyncAt >= kHourMs) {
+  if (holds == 0 && millis() - resyncAt >= kHourMs) {  // jamais pendant une synchro, qui écrit la RTC
     resyncAt = millis();
     rtc::resync();
     gps::keepAsleep();
@@ -260,6 +260,8 @@ static void housekeeping() {
 }
 
 void idle(bool busy) {
+  // Une échéance passée suit le présent : au-delà de 25 jours, elle paraîtrait à venir.
+  if (static_cast<int32_t>(awakeUntil - millis()) <= 0) awakeUntil = millis();
   housekeeping();
   if (lv_disp_get_inactive_time(nullptr) < kIdleMs) lastActivity = millis();
 
@@ -325,6 +327,7 @@ void off() {
   meshFlush();
   const uint32_t start = millis();
   while ((holds > 0 || meshIdleMs() == 0) && millis() - start < kOffWaitMs) delay(20);
+  meshFlush();  // les accusés arrivés pendant l'attente ; avant le verrou SPI, que la tâche mesh peut attendre
   log_i("extinction, %d tâche(s) encore active(s)", holds.load());
   report();
   // Jamais relâché : plus aucune tâche ne peut commencer une écriture.

@@ -252,6 +252,8 @@ class Reader : public App {
     showList(Contents, "Table des matières", [](lv_event_t *e) { self(e)->showPage(); }, book_->toc().size(), 77, first);
   }
 
+  int tocIndex() const { return pager_->page() ? std::max(0, pager_->page()->toc) : 0; }
+
   void fillEntry(lv_obj_t *row, int index) {
     const bool here = pager_->page() && pager_->page()->toc == index;
     const int indent = 24 + 28 * book_->toc()[index].level;
@@ -285,6 +287,7 @@ class Reader : public App {
   // --- Page ---
 
   void showPage() {
+    if (!pager_ || !pager_->page()) return;  // en préparation : elle s'affichera une fois prête
     const reader::Page &page = *pager_->page();
     waitingSince_ = 0;
     if (pager_->revision() != shown_) {
@@ -401,7 +404,7 @@ class Reader : public App {
       lv_obj_set_style_text_color(sample, lv_color_white(), 0);
     }
     if (!book_->toc().empty())
-      menuButton("Table des matières", [](lv_event_t *e) { self(e)->showContents(std::max(0, self(e)->pager_->page()->toc)); });
+      menuButton("Table des matières", [](lv_event_t *e) { self(e)->showContents(self(e)->tocIndex()); });
     menuButton("Bibliothèque", [](lv_event_t *e) {
       self(e)->close();
       self(e)->showLibrary();
