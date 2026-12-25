@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pipx run clang-format==20.1.8 --dry-run --Werror $(git ls-files 'src/*.cpp' 'src/*.h' 'sim/*.cpp' 'sim/*.h')
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-${{ hashFiles('platformio.ini') }}
+      - run: pip install platformio==6.1.19
+      - name: Checks in the simulator
+        run: |
+          python3 sim/make_books.py
+          pio run -e sim
+          .pio/build/sim/program
+      - name: Firmware
+        run: pio run -e t5s3-pro
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens
+          path: sim/out
+          if-no-files-found: ignore

@@ -1,31 +1,69 @@
 # esp32-eink-device
 
-Multi-app firmware for the LilyGo T5 E-Paper S3 Pro (H752-01, 868 MHz).
+Firmware for the **LilyGo T5 E-Paper S3 Pro** (H752-01): a pocket e-paper device to read, hike, and send messages
+without a phone or a network.
+
+| Home | GPS track | Sleep |
+|---|---|---|
+| ![Home screen, with a track being recorded](docs/screenshots/home.png) | ![GPS track with its map](docs/screenshots/gps.png) | ![Sleep screen](docs/screenshots/sleep.png) |
+
+| Reader | Messages | Dashboard |
+|---|---|---|
+| ![A page of a book](docs/screenshots/reader.png) | ![A MeshCore conversation](docs/screenshots/mesh.png) | ![Weather and news](docs/screenshots/dashboard.png) |
+
+- **GPS**: position, GPX recording, long hikes with a point every 2 to 30 minutes, return to the start.
+- **Messages**: [MeshCore](https://github.com/meshcore-dev/MeshCore) over LoRa, private and in channels.
+- **Reader**: EPUB and TXT, with French hyphenation.
+- **Dashboard**: weather and security news, over Wi-Fi.
+- **Sleep and power off**: a picture and the state of the device, touch screen off.
+
+The [user guide](sdcard/documentation.txt) explains every screen. Copy it to the SD card to read it on the device.
+
+> [!WARNING]
+> A personal project, tested on one device. It is not an emergency beacon: do not rely on it for your safety.
+> The firmware comes without warranty. Back up the factory firmware before the first installation.
+
+## Hardware
+
+Only the H752-01 with the GT911 touch controller and the L76K GPS is supported. The radio is set for Europe, 868 MHz band.
+Other batches may have another touch controller: the screen would then not respond to touch.
+
+Made in France: the time zone is Europe/Paris (`kTimezone` in `src/hal/rtc.h`), the on-screen keyboard is AZERTY, and
+part of the news is in French.
 
 ## Build
 
-Install PlatformIO with `uv tool install platformio==6.1.19` (again after rebuilding the devcontainer).
+With [PlatformIO](https://platformio.org) 6.1, for example `uv tool install platformio==6.1.19`:
 
 ```sh
-pio run                  # firmware
-pio run -e sim -t exec   # interface on PC: checks + captures in sim/out/
+pio run                          # firmware
+
+python3 sim/make_books.py        # once: test books for the simulator
+pio run -e sim -t exec           # interface on a PC: checks, and one picture per screen in sim/out/
 ```
 
 ## Flash
 
-The container cannot see USB. From the host machine (Nix required), with the board plugged in:
+Hold BOOT, press RST and release BOOT if the board is not detected.
 
 ```sh
-./flash/flash.sh
+uv tool install esptool
+
+# Back up the factory firmware first. It takes a few minutes.
+mkdir -p flash/backups
+esptool --chip esp32s3 read_flash 0 0x1000000 flash/backups/factory.bin
+
+pio run -t upload                # installs or updates, and keeps the settings
 ```
 
-The menu backs up, flashes, restores and shows the board's messages. Caches and temporary files stay in
-`flash/.work`, deleted on exit along with the packages added to `/nix/store`.
-Backups are kept in `flash/backups/`.
-
-If the board is not detected: hold BOOT, press RST, release BOOT.
-Writing at `0x0` also erases the settings (NVS). The factory firmware is in the `firmware/` folder of the
+To restore a backup: `esptool --chip esp32s3 write_flash 0x0 flash/backups/factory.bin`. The same command writes
+`.pio/build/t5s3-pro/firmware-merged.bin`, a complete image: both erase the settings.
+The factory firmware is in the `firmware/` folder of the
 [LilyGo repository](https://github.com/Xinyuan-LilyGO/T5S3-4.7-e-paper-PRO).
+
+With Nix, `./flash/flash.sh` does the same from a menu, once the firmware is built, and removes what it downloaded when
+it exits.
+Do not share a backup: it contains the settings and the private key of MeshCore.
 
 ## Configure
 
@@ -38,25 +76,33 @@ Options:
 
 The time comes from Wi-Fi at every dashboard update, or from Settings > Set clock. A chip keeps it while the board is off.
 
-`sdcard/documentation.txt` is the user guide: copy it to the SD card to read it on the device, and keep it up to date.
-
 ## Power off and on
 
 Settings > Power off, or hold the side button (left, bottom). To turn it back on: hold PWR for two seconds
 or plug in USB. If it was turned off with USB plugged in, BOOT or RST turns it back on,
 and PWR only ten minutes after unplugging.
 
-Image shown while off or sleeping: `/poweroff.bmp` on the SD card (540x960, 24-bit, uncompressed),
-otherwise the one chosen in Settings > Off image. To change one in the firmware:
-`uv run --with pillow python scripts/gen_off_image.py photo.jpg data/off_1.bin`. These images are part of the
-binary: remove personal ones before sharing it.
+## Your own pictures
+
+`/poweroff.bmp` on the SD card (540x960, 24-bit, uncompressed) replaces the picture shown while off or sleeping.
+Otherwise it is one of the four in the firmware, chosen in Settings > Off image. To replace those four without changing
+the repository:
+
+1. Convert your pictures, to `off_0.bin` up to `off_3.bin` in a folder outside the repository:
+   `uv run --with pillow python scripts/gen_off_image.py photo.jpg ../pictures/off_0.bin`
+2. Create `platformio.local.ini`, which Git ignores:
+   ```ini
+   [off_images]
+   dir = ../pictures
+   ```
+3. Run `pio run -t clean`, then `pio run`. Do not share this binary: it contains your pictures.
 
 ## Sleep
 
 On the home screen, a short press of the side button shows the sleep screen; it also comes by itself after 5 minutes
 without a touch (15 while reading), except with USB plugged in, or with Settings > Auto sleep off. The touch screen and
 the light are off; the GPS recording and the radio go on. The status is updated every hour and when something happens.
-Hold the side button for one second to come back where you were.
+Hold the side button for one second to come back to the app you left. A message being typed is lost.
 
 ## Battery life
 
@@ -109,10 +155,27 @@ GPS > Time compares the satellite time with the device time; only its button set
 - `src/reader/`: reader engine, without Arduino or LVGL. Fonts and hyphenation are generated by `scripts/`.
 - `sim/`: fake hardware to run the interface on PC. `make_books.py` builds the test books. `gps_board.cpp` runs the real
   `src/hal/gps_service.cpp` with a simulated GPS module.
-- `lib/epdiy`: copy of the LilyGo repository, with a timeout added in `epd_board_poweron`.
+- `lib/`: modified copies of epdiy and MeshCore, and tinfl, see [THIRD_PARTY.md](THIRD_PARTY.md).
 
 Every access to the SD card or the radio goes through `spi_bus::Lock`, block by block.
 
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## License
 
-GPL-3.0-or-later. The components in `lib/` and the fonts keep their own licenses, next to them.
+Copyright (C) 2026 Yohann Vernhes
+
+This program is free software: you can redistribute it and/or modify it under the terms of the
+[GNU General Public License](LICENSE), version 3 or any later version. It comes without any warranty.
+In short: if you share this firmware or a device that contains it, modified or not, share its source code too.
+
+The components listed in [THIRD_PARTY.md](THIRD_PARTY.md) keep their own licenses.
+
+Additional permission under section 7 of the GNU GPL version 3: you may link or combine this program with the libraries
+that Espressif provides for its chips, including those available only in binary form (Wi-Fi, Bluetooth and PHY), and
+convey the resulting work.
+
+Weather data by [Open-Meteo](https://open-meteo.com) (CC BY 4.0), places by [GeoNames](https://www.geonames.org).
+Not affiliated with LilyGo or MeshCore.
