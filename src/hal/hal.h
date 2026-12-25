@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 // Hardware interface seen by the apps. No Arduino type here: the simulator
 // (sim/) provides a second implementation.

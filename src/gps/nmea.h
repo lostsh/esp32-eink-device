@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 // NMEA 0183: bytes in, one Epoch per one-second burst out. No allocation.
 #include <stddef.h>
@@ -13,9 +15,9 @@ struct Epoch {
   double latitude = 0, longitude = 0;
   bool hasAltitude = false, hasSpeed = false, hasCourse = false;
   float altitudeM = 0, speedMs = 0, courseDeg = 0;
-  float hdop = 0;    // 0 if unknown
-  int used = -1;     // satellites used, -1 if unknown
-  int fixType = 0;   // 0 unknown, 1 none, 2 = 2D, 3 = 3D
+  float hdop = 0;       // 0 if unknown
+  int used = -1;        // satellites used, -1 if unknown
+  int fixType = 0;      // 0 unknown, 1 none, 2 = 2D, 3 = 3D
   bool hasSky = false;  // `heard` and `bestDb` are known
   int heard = 0, bestDb = 0;
 };
@@ -33,7 +35,9 @@ class Decoder {
   static constexpr size_t kMaxLine = 120;  // 82 in the standard, exceeded by some modules
   static constexpr int kMaxFields = 26;
   enum Kind : uint8_t { GGA = 1, RMC = 2, GSA = 4, GSV = 8, VTG = 16, ZDA = 32 };
-  struct Sky { uint8_t signal, best; };  // satellites heard on the current and on the best signal
+  struct Sky {
+    uint8_t signal, best;
+  };  // satellites heard on the current and on the best signal
 
   bool sentence(Epoch &done);
   void merge(Kind kind, const char *const *f, int n);

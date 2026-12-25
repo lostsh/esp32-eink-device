@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "display.h"
 
 #include <Arduino.h>
@@ -29,7 +31,7 @@ static bool cleanRequested = true;
 static bool qualityRequested = false;
 static bool pageTurn = false;
 static int updates = 0;
-static int pages = 0;  // pages turned since the last clean
+static int pages = 0;     // pages turned since the last clean
 static int failures = 0;  // consecutive failures
 static lv_area_t dirty;
 static bool hasDirty = false;
@@ -50,7 +52,8 @@ static EpdDrawError clean() {
 // Requests a full redraw after a failure, three times at most: 2, 4, then 8 s later.
 static void retryLater() {
   if (failures >= 3) return;
-  lv_timer_t *timer = lv_timer_create([](lv_timer_t *) { lv_obj_invalidate(lv_scr_act()); }, 2000 << failures++, nullptr);
+  lv_timer_t *timer =
+      lv_timer_create([](lv_timer_t *) { lv_obj_invalidate(lv_scr_act()); }, 2000 << failures++, nullptr);
   lv_timer_set_repeat_count(timer, 1);
 }
 

@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "config.h"
 
 #include <ArduinoJson.h>

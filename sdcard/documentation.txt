@@ -41,7 +41,7 @@ SLEEP is for the bag. The picture stays on the screen with a summary: time, batt
 
 To sleep: press the side button on the home screen. It also happens by itself after 5 minutes without a touch, or 15 minutes in a book. It does not when USB is plugged in or when "Auto sleep" is off.
 
-To wake up: hold the side button for one second. You come back to where you were. Short presses are ignored, so nothing happens by accident in the bag.
+To wake up: hold the side button for one second. You come back to the app you left. The reader opens on your books, with your page kept, and a message being typed is lost. Short presses are ignored, so nothing happens by accident in the bag.
 
 The summary is updated every hour, when a message arrives and when there is a problem.
 
@@ -135,6 +135,8 @@ With the radio off, messages sent to you are not received.
 9. DASHBOARD AND WI-FI
 
 Today: the weather, the latest security alert and an article. Cyber: CERT-FR alerts and exploited vulnerabilities. Tech: Lobsters and LinuxFr.
+
+The weather comes from Open-Meteo.com and GeoNames.
 
 Tap a title to show a QR code, and scan it with your phone to read the article.
 

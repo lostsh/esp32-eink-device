@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "rtc.h"
 
 #include <Arduino.h>
@@ -82,8 +84,10 @@ void save() {
   Wire.write(u.tm_wday);
   Wire.write(toBcd(u.tm_mon + 1));
   Wire.write(toBcd(u.tm_year - 100));
-  if (Wire.endTransmission() != 0) log_e("cannot write the RTC");
-  else log_i("RTC set");
+  if (Wire.endTransmission() != 0)
+    log_e("cannot write the RTC");
+  else
+    log_i("RTC set");
 }
 
 bool set(tm local) {

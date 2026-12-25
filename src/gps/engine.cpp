@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "engine.h"
 
 #include <math.h>
@@ -11,42 +13,42 @@
 namespace gps {
 
 // --- Position ---
-constexpr int kFixTimeoutMs = 5000;    // no valid position for this long: lost
-constexpr int kLockEpochs = 3;         // positions that agree before they are believed, after a start or a loss
-constexpr float kMaxHdop = 20;         // beyond that, not even worth showing
+constexpr int kFixTimeoutMs = 5000;  // no valid position for this long: lost
+constexpr int kLockEpochs = 3;       // positions that agree before they are believed, after a start or a loss
+constexpr float kMaxHdop = 20;       // beyond that, not even worth showing
 constexpr float kStartKmh = 1.5f, kStopKmh = 0.8f;  // standing still, the modules report up to 1 km/h
-constexpr float kSpeedTauS = 4;        // smoothing of the speed shown
-constexpr float kMotionTauS = 10;      // and of the velocity: its noise has no direction, a walk has one
-constexpr float kAltitudeTauS = 20;    // smoothing of the altitude: 2 m late on a steep path
-constexpr int kSkyTimeoutMs = 10000;   // GSA and GSV may come less often than the position
+constexpr float kSpeedTauS = 4;                     // smoothing of the speed shown
+constexpr float kMotionTauS = 10;                   // and of the velocity: its noise has no direction, a walk has one
+constexpr float kAltitudeTauS = 20;                 // smoothing of the altitude: 2 m late on a steep path
+constexpr int kSkyTimeoutMs = 10000;                // GSA and GSV may come less often than the position
 
 // --- Time ---
-constexpr int kTimeEpochs = 5;              // seconds that agree...
-constexpr int kTimeSpanMs = 9000;           // ...over this time at least
-constexpr int kTimeJitterMs = 1500;         // loop() is blocked up to one second by the screen
-constexpr int64_t kMaxTimeAgeMs = 3600000;  // the quartz drifts by less than 0.1 s in this time
-constexpr int32_t kFirstDay = 20454;        // 2026-01-01; a 1024-week rollover gives an older date...
+constexpr int kTimeEpochs = 5;                  // seconds that agree...
+constexpr int kTimeSpanMs = 9000;               // ...over this time at least
+constexpr int kTimeJitterMs = 1500;             // loop() is blocked up to one second by the screen
+constexpr int64_t kMaxTimeAgeMs = 3600000;      // the quartz drifts by less than 0.1 s in this time
+constexpr int32_t kFirstDay = 20454;            // 2026-01-01; a 1024-week rollover gives an older date...
 constexpr int32_t kLastDay = kFirstDay + 7000;  // ...or one after 2045
 
 // --- Track, continuous ---
 constexpr int kWarmEpochs = 5, kWarmMs = 9000;  // the first positions after power-on are still converging
-constexpr float kStepM = 10;           // between two points, times the hdop (1 to 2.5)
-constexpr float kDepartM = 8;          // the position must follow the speed by this much: a real departure
-constexpr float kTurnM = 5;            // coming back by this much from the farthest position: a hairpin
-constexpr float kStillStepM = 30;      // the same as kStepM when the speed says that nobody moves
-constexpr float kMaxLinkMs = 15;       // faster than that on average: not a walk, not linked
-constexpr float kClimbM = 10;          // smaller climbs and descents are taken for noise, times the hdop
-constexpr int kWriteMs = 45000;        // what a power cut can lose
+constexpr float kStepM = 10;                    // between two points, times the hdop (1 to 2.5)
+constexpr float kDepartM = 8;                   // the position must follow the speed by this much: a real departure
+constexpr float kTurnM = 5;                     // coming back by this much from the farthest position: a hairpin
+constexpr float kStillStepM = 30;               // the same as kStepM when the speed says that nobody moves
+constexpr float kMaxLinkMs = 15;                // faster than that on average: not a walk, not linked
+constexpr float kClimbM = 10;                   // smaller climbs and descents are taken for noise, times the hdop
+constexpr int kWriteMs = 45000;                 // what a power cut can lose
 
 // --- Track, one point every few minutes ---
-constexpr float kSparseFloorM = 15;    // two positions of the same place, minutes apart, times the hdop
-constexpr float kSparseClimbM = 20;    // the altitude error is new at each start
+constexpr float kSparseFloorM = 15;  // two positions of the same place, minutes apart, times the hdop
+constexpr float kSparseClimbM = 20;  // the altitude error is new at each start
 // The service gives up after 45 s per minute of interval, 150 s at most: accept anything just before.
 constexpr int kAttemptMs = 150000, kAttemptPerMinuteMs = 45000, kLastChanceMs = 20000;
-constexpr float kSlowMs = 0.55f;       // 2 km/h: estimates the time spent moving between two points
+constexpr float kSlowMs = 0.55f;  // 2 km/h: estimates the time spent moving between two points
 
-constexpr int kRetryMs = 30000;        // SD card in trouble
-constexpr size_t kShapePoints = 512;   // 6 KB
+constexpr int kRetryMs = 30000;       // SD card in trouble
+constexpr size_t kShapePoints = 512;  // 6 KB
 
 struct Place {
   double latitude = 0, longitude = 0;
@@ -70,7 +72,10 @@ static float distance(const Place &a, const Place &b) {
 // Ascent and descent between turning points: a change of direction counts once it exceeds `threshold`.
 class Climb {
  public:
-  void restart() { direction_ = 0; known_ = false; }
+  void restart() {
+    direction_ = 0;
+    known_ = false;
+  }
   void add(float altitude, float threshold) {
     if (!known_) {
       known_ = true;
@@ -124,9 +129,9 @@ struct Engine::State {
   int used = 0, heard = 0, bestDb = 0;
   float hdop = 0;
 
-  bool moving = false;   // according to the speed
-  bool walking = false;  // and the position has followed
-  Place departure;       // where `moving` became true
+  bool moving = false;                         // according to the speed
+  bool walking = false;                        // and the position has followed
+  Place departure;                             // where `moving` became true
   float speedMs = 0, eastMs = 0, northMs = 0;  // smoothed
   float altitude = 0;
   int altitudes = 0;
@@ -143,7 +148,7 @@ struct Engine::State {
   double distanceM = 0;
   Climb climb;
   bool newSegment = false, pointSaved = false;
-  Place last;             // last point saved
+  Place last;  // last point saved
   uint32_t lastUtc = 0;
   int64_t lastAt = 0;
   int64_t attemptAt = 0;  // interval mode: a point has been wanted since then
@@ -180,7 +185,10 @@ struct Engine::State {
   }
 
   // --- Time ---
-  bool timeKnown() const { return on && agreeingTimes >= kTimeEpochs && anchorAt - agreeingSince >= kTimeSpanMs && now - anchorAt < kMaxTimeAgeMs; }
+  bool timeKnown() const {
+    return on && agreeingTimes >= kTimeEpochs && anchorAt - agreeingSince >= kTimeSpanMs &&
+           now - anchorAt < kMaxTimeAgeMs;
+  }
   int64_t utcAt(int64_t t) const { return anchorUtc + (t - anchorAt); }
 
   void learnTime(const Epoch &e) {
@@ -256,14 +264,17 @@ struct Engine::State {
     const float speed = e.hasSpeed ? e.speedMs : 0;
     if (!locked) {
       const float s = seconds(candidate, sample);
-      const bool agrees = agreeing && s < 5 && distance(candidate.place, sample.place) < 10 + (e.hasSpeed ? 2 + 1.5f * speed : 40) * s;
+      const bool agrees =
+          agreeing && s < 5 && distance(candidate.place, sample.place) < 10 + (e.hasSpeed ? 2 + 1.5f * speed : 40) * s;
       agreeing = agrees ? agreeing + 1 : 1;
       candidate = sample;
       if (agreeing < kLockEpochs) return;
       // Somewhere else than before the loss: one of the two was wrong, or this is not a walk.
-      if (hasPosition && distance(believed.place, sample.place) > 50 + kMaxLinkMs * seconds(believed, sample)) breakTrack();
+      if (hasPosition && distance(believed.place, sample.place) > 50 + kMaxLinkMs * seconds(believed, sample))
+        breakTrack();
       locked = true;
-    } else if (distance(believed.place, sample.place) > 30 + (e.hasSpeed ? 5 + 1.5f * speed : 50) * seconds(believed, sample)) {
+    } else if (distance(believed.place, sample.place) >
+               30 + (e.hasSpeed ? 5 + 1.5f * speed : 50) * seconds(believed, sample)) {
       return;  // a jump; if it lasts, the position is lost and then found there
     }
     const float elapsed = hasPosition ? seconds(believed, sample) : 0;
@@ -297,8 +308,10 @@ struct Engine::State {
       speedMs = eastMs = northMs = 0;
       elapsed = 1;
     }
-    if (e.hasSpeed) speedAt = now;
-    else if (speedAt && now - speedAt <= kFixTimeoutMs) return;  // RMC lost, the next one will do
+    if (e.hasSpeed)
+      speedAt = now;
+    else if (speedAt && now - speedAt <= kFixTimeoutMs)
+      return;  // RMC lost, the next one will do
     const float k = std::min(1.0f, elapsed / kSpeedTauS);
     float east = 0, north = 0;
     if (e.hasSpeed && e.hasCourse) {
@@ -312,8 +325,10 @@ struct Engine::State {
     const float slow = std::min(1.0f, elapsed / kMotionTauS);
     eastMs += (east - eastMs) * slow;
     northMs += (north - northMs) * slow;
-    if (e.hasSpeed) speedMs += (e.speedMs - speedMs) * k;
-    else speedMs = hypotf(eastMs, northMs);
+    if (e.hasSpeed)
+      speedMs += (e.speedMs - speedMs) * k;
+    else
+      speedMs = hypotf(eastMs, northMs);
 
     const bool before = moving;
     moving = hypotf(eastMs, northMs) * 3.6f >= (moving ? kStopKmh : kStartKmh);
@@ -356,7 +371,8 @@ struct Engine::State {
     if (interval) {
       // Demanding at first, then less and less: every second costs ten seconds of sleep.
       const int64_t waited = now - warmSince;
-      const bool last = track.points && now - attemptAt >= std::min(kAttemptMs, interval * kAttemptPerMinuteMs) - kLastChanceMs;
+      const bool last =
+          track.points && now - attemptAt >= std::min(kAttemptMs, interval * kAttemptPerMinuteMs) - kLastChanceMs;
       if (last || waited >= 60000) return hdop <= 10;
       if (waited < 20000) return !flat && hdop <= 1.5f && sats >= 6;
       if (waited < 40000) return !flat && hdop <= 3 && sats >= 5;
@@ -385,8 +401,10 @@ struct Engine::State {
   void record(const Epoch &e, const Sample &previous, float elapsed) {
     if (!interval && track.points && !newSegment) {
       const float walked = distance(previous.place, believed.place);
-      if (elapsed * 1000 <= kFixTimeoutMs) movingMs += walking ? lroundf(elapsed * 1000) : 0;
-      else if (walked > kStillStepM) movingMs += lroundf(1000 * std::min(elapsed, walked / kSlowMs));  // tunnel
+      if (elapsed * 1000 <= kFixTimeoutMs)
+        movingMs += walking ? lroundf(elapsed * 1000) : 0;
+      else if (walked > kStillStepM)
+        movingMs += lroundf(1000 * std::min(elapsed, walked / kSlowMs));  // tunnel
       countedAt = now;
       if (walking && fix.hasAltitude && settled()) climb.add(altitude, kClimbM * noise(e));
     }
@@ -473,7 +491,8 @@ struct Engine::State {
     writtenAt = now;
   }
   void writeAll() {
-    while (file.busy() && file.step()) {}
+    while (file.busy() && file.step()) {
+    }
     writtenAt = now;
   }
 
@@ -531,13 +550,14 @@ struct Engine::State {
   static bool same(const Status &a, const Status &b, bool on) {
     const Fix &f = a.fix, &g = b.fix;
     const Track &t = a.track, &u = b.track;
-    return a.satellitesUsed == b.satellitesUsed && a.satellitesSeen == b.satellitesSeen && a.bestSignalDb == b.bestSignalDb &&
-           a.searchingS == b.searchingS && (!on || a.fixAgeS == b.fixAgeS) && a.intervalMin == b.intervalMin &&
-           a.missedPoints == b.missedPoints && f.valid == g.valid && f.latitude == g.latitude && f.longitude == g.longitude &&
-           f.hasAltitude == g.hasAltitude && f.altitudeM == g.altitudeM && f.speedKmh == g.speedKmh &&
-           f.hasCourse == g.hasCourse && f.courseDeg == g.courseDeg && f.hdop == g.hdop && t.state == u.state &&
-           t.file == u.file && t.error == u.error && t.points == u.points && t.distanceM == u.distanceM &&
-           t.ascentM == u.ascentM && t.descentM == u.descentM && t.durationS == u.durationS && t.movingS == u.movingS;
+    return a.satellitesUsed == b.satellitesUsed && a.satellitesSeen == b.satellitesSeen &&
+           a.bestSignalDb == b.bestSignalDb && a.searchingS == b.searchingS && (!on || a.fixAgeS == b.fixAgeS) &&
+           a.intervalMin == b.intervalMin && a.missedPoints == b.missedPoints && f.valid == g.valid &&
+           f.latitude == g.latitude && f.longitude == g.longitude && f.hasAltitude == g.hasAltitude &&
+           f.altitudeM == g.altitudeM && f.speedKmh == g.speedKmh && f.hasCourse == g.hasCourse &&
+           f.courseDeg == g.courseDeg && f.hdop == g.hdop && t.state == u.state && t.file == u.file &&
+           t.error == u.error && t.points == u.points && t.distanceM == u.distanceM && t.ascentM == u.ascentM &&
+           t.descentM == u.descentM && t.durationS == u.durationS && t.movingS == u.movingS;
   }
 
   void changed() {
@@ -566,8 +586,10 @@ void Engine::powered(bool on, uint32_t nowMs) {
   s.attemptAt = s.now;
   s.moving = s.walking = false;
   s.farthestM = 0;
-  if (on) s.pointSaved = false;
-  else if (s.track.state == Recording::Idle) s.forget();
+  if (on)
+    s.pointSaved = false;
+  else if (s.track.state == Recording::Idle)
+    s.forget();
   s.changed();
 }
 
@@ -693,10 +715,10 @@ void Engine::flush() { s_->writeAll(); }
 
 const char *describe(Result result) {
   switch (result) {
-    case Result::Ok: return "";
-    case Result::NoCard: return "No SD card, or not formatted as FAT32";
-    case Result::NoTime: return "The satellite time is not known yet";
-    case Result::WriteFailed: return "Cannot write to the SD card";
+    case Result::Ok:
+      return "";
+    case Result::NoCard:
+      return "No SD card, or not formatted as FAT32";
   }
   return "";
 }

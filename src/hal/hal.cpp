@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "hal.h"
 
 #include <Arduino.h>
@@ -205,7 +207,8 @@ static void backlightBegin() {
   channel.speed_mode = LEDC_LOW_SPEED_MODE;
   channel.channel = LEDC_CHANNEL_0;
   channel.timer_sel = LEDC_TIMER_0;
-  if (ledc_timer_config(&timer) != ESP_OK || ledc_channel_config(&channel) != ESP_OK) log_e("cannot start the front light PWM");
+  if (ledc_timer_config(&timer) != ESP_OK || ledc_channel_config(&channel) != ESP_OK)
+    log_e("cannot start the front light PWM");
   applyBacklight();
 }
 
@@ -301,15 +304,19 @@ void begin() {
 
   // epdiy drives the expander and aborts the program when it is missing.
   // Its init also powers the 3.3 V rail shared by LoRa and GPS (IO0_0).
-  if (!psramFound()) log_e("PSRAM missing");
-  else if (st.expander) st.display = display::begin();
+  if (!psramFound())
+    log_e("PSRAM missing");
+  else if (st.expander)
+    st.display = display::begin();
   // epdiy reconfigures the I2C bus and brings the time a chip may stretch the clock down to
   // 0.1 ms. The gauge sometimes exceeds it: "i2cRead returned Error 263".
   i2c_set_timeout(I2C_NUM_0, 22);  // 2^22 cycles at 40 MHz: 105 ms, the hardware maximum
   st.touch = touch::begin();
   delay(20);
-  if (wantRadio) st.radio = radio::begin();
-  else spi_bus::disableRadio();
+  if (wantRadio)
+    st.radio = radio::begin();
+  else
+    spi_bus::disableRadio();
   st.sd = sdBegin();
   if (st.sd && st.display) {
     Config config;

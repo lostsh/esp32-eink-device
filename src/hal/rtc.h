@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 // Device time: the PCF8563 keeps UTC while the board is off (backup cell),
 // and the system time is derived from it. Time zone: Europe/Paris.

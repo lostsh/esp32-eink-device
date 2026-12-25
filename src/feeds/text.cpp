@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "text.h"
 
 #include <stdint.h>
@@ -28,8 +30,10 @@ static void appendUtf8(std::string &out, uint32_t cp) {
 }
 
 std::string decodeEntities(const std::string &in) {
-  static const struct { const char *name; char value; } kNamed[] = {
-      {"amp", '&'}, {"lt", '<'}, {"gt", '>'}, {"quot", '"'}, {"apos", '\''}};
+  static const struct {
+    const char *name;
+    char value;
+  } kNamed[] = {{"amp", '&'}, {"lt", '<'}, {"gt", '>'}, {"quot", '"'}, {"apos", '\''}};
   std::string out;
   for (size_t i = 0; i < in.size(); i++) {
     const size_t end = in[i] == '&' ? in.find(';', i) : std::string::npos;
@@ -53,8 +57,10 @@ std::string decodeEntities(const std::string &in) {
         known = true;
       }
     }
-    if (known) i = end;
-    else out += in[i];
+    if (known)
+      i = end;
+    else
+      out += in[i];
   }
   return out;
 }
@@ -78,12 +84,12 @@ std::string displayable(const std::string &utf8) {
   bool space = true;  // also drops leading spaces
   for (size_t i = 0; i < utf8.size();) {
     uint32_t cp = nextCodepoint(utf8, i);
-    if (cp == 0x202F || cp == 0x2009) cp = 0xA0;                                    // thin spaces
+    if (cp == 0x202F || cp == 0x2009) cp = 0xA0;  // thin spaces
     if (cp == 0x2010 || cp == 0x2011 || cp == 0x2212) cp = '-';
     if (cp <= ' ') cp = ' ';
     const bool inFont = (cp >= 0x20 && cp < 0x7F) || (cp >= 0xA0 && cp < 0x180 && cp != 0xAD) || cp == 0x2013 ||
-                        cp == 0x2014 || cp == 0x2018 || cp == 0x2019 || cp == 0x201C || cp == 0x201D ||
-                        cp == 0x2022 || cp == 0x2026 || cp == 0x20AC;
+                        cp == 0x2014 || cp == 0x2018 || cp == 0x2019 || cp == 0x201C || cp == 0x201D || cp == 0x2022 ||
+                        cp == 0x2026 || cp == 0x20AC;
     if (!inFont || (cp == ' ' && space)) continue;
     space = cp == ' ';
     appendUtf8(out, cp);

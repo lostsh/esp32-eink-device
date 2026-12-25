@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 // Simulator messaging: real MeshCore nodes linked by a simulated radio, with airtime,
 // collisions and losses. Station 0 is the device shown on screen.
@@ -71,7 +73,9 @@ class Relay : public Station {
     Mesh(mesh::Radio &radio, mesh::MillisecondClock &ms, mesh::RNG &rng, mesh::RTCClock &rtc, mesh::PacketManager &pool,
          mesh::MeshTables &seen)
         : mesh::Mesh(radio, ms, rng, rtc, pool, seen) {}
-    bool allowPacketForward(const mesh::Packet *packet) override { return forward && !packet->isMarkedDoNotRetransmit(); }
+    bool allowPacketForward(const mesh::Packet *packet) override {
+      return forward && !packet->isMarkedDoNotRetransmit();
+    }
     float getAirtimeBudgetFactor() const override { return 0; }
     bool forward = true;
   };
@@ -85,5 +89,5 @@ class Relay : public Station {
   Mesh mesh_;
 };
 
-Device &me();  // the device shown on screen
+Device &me();                                                              // the device shown on screen
 messaging::Id conversationNamed(messaging::Node &node, const char *name);  // 0 if missing

@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Whole days of hiking: the GPS app above the real service and the real engine, with simulated sentences.
 #include <lvgl.h>
 #include <stdlib.h>
@@ -18,7 +20,8 @@ using gps::Recording;
 
 namespace {
 
-constexpr int kLast = 822, kAbove = 730, kFoot = 906, kFootAbove = 814, kFootHigh = 722, kLeft = 140, kRight = 400, kChoice = 222;
+constexpr int kLast = 822, kAbove = 730, kFoot = 906, kFootAbove = 814, kFootHigh = 722, kLeft = 140, kRight = 400,
+              kChoice = 222;
 constexpr int kStep = 200;
 
 int clockError = 0;
@@ -83,7 +86,8 @@ void testTurnOn() {
   pass(26 * 3600);
   press(270, kLast);
   pass(10);
-  check(shows("Searching") && !shows("45.3") && !shows("Send my"), "gps board: the next day, yesterday's position is neither shown nor offered");
+  check(shows("Searching") && !shows("45.3") && !shows("Send my"),
+        "gps board: the next day, yesterday's position is neither shown nor offered");
   press(270, kLast);
 }
 
@@ -124,7 +128,8 @@ void testContinuous() {
   press(kLeft, kLast);
   pass(1500, 4, 30);
   press(270, 300);
-  check(shows("Paused") && shows("Start, from the pause") && !shows("Back to the start") && gps::status().track.distanceM - metres < 10,
+  check(shows("Paused") && shows("Start, from the pause") && !shows("Back to the start") &&
+            gps::status().track.distanceM - metres < 10,
         "gps board: walking during a pause, the way back is not given as the current one");
   gpsShot("52-paused-walking");
   press(kLeft, kLast);
@@ -155,8 +160,10 @@ void testLongHike() {
   const int drawn = refreshes;
   pass(6 * 3600, 3.5, 300);  // past midnight
   const uint32_t points = gps::status().track.points - before;
-  printf("       6 h, a point every 5 min: %u points, GPS on %u s, %d refreshes\n", points, gpsBoard.poweredS - on, refreshes - drawn);
-  check(points >= 71 && points <= 73 && refreshes - drawn <= 80, "gps board: six hours untouched, one point and one refresh every 5 min");
+  printf("       6 h, a point every 5 min: %u points, GPS on %u s, %d refreshes\n", points, gpsBoard.poweredS - on,
+         refreshes - drawn);
+  check(points >= 71 && points <= 73 && refreshes - drawn <= 80,
+        "gps board: six hours untouched, one point and one refresh every 5 min");
 
   powerSim.clockValid = false;
   press(270, 300);
@@ -198,7 +205,8 @@ void testCard() {
   check(shows("may be missing") && power() == Power::Off, "gps board: stopped without a card");
   storage::sim::failing = false;
   pass(60);
-  check(shows("Track saved") && !gps::status().track.error, "gps board: card back with the GPS off, the end is written");
+  check(shows("Track saved") && !gps::status().track.error,
+        "gps board: card back with the GPS off, the end is written");
 
   storage::sim::failing = true;
   press(270, kLast);

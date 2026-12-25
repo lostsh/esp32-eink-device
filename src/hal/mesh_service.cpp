@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "mesh/service.h"
 
 #include <Arduino.h>
@@ -110,8 +112,10 @@ static void run(void *) {
       session->loop();
       wait = session->waitMs();
     }
-    if (!working) awake.reset();
-    else if (!awake) awake.emplace();
+    if (!working)
+      awake.reset();
+    else if (!awake)
+      awake.emplace();
     ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(min(wait, kPollMs)));
   }
 }
@@ -199,11 +203,12 @@ void begin() {
   node->loadContacts(readFile(kContactsPath));
   node->loadHistory(readFile(kHistoryPath));
   node->begin();
-  { Session publish; }
+  {
+    Session publish;
+  }
 
   if (!hal::status().radio) return;
-  // Same core and priority as the former radio task. Checking a signature
-  // needs a large stack.
+  // Core 0: a screen refresh, on core 1, must not delay the radio. Checking a signature needs a large stack.
   if (xTaskCreatePinnedToCore(run, "mesh", 10 * 1024, nullptr, 5, &task, 0) != pdPASS) {
     task = nullptr;
     log_e("cannot create the MeshCore task");

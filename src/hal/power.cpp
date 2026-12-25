@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "power.h"
 
 #include <Arduino.h>
@@ -15,30 +17,18 @@
 
 #include "gps/service.h"
 #include "hal.h"
+#include "mesh/service.h"
+#include "mesh_power.h"
 #include "pins.h"
 #include "rtc.h"
 #include "spi_bus.h"
 #include "touch.h"
 
-// Provided by mesh messaging, which some firmware versions leave out.
-// meshIdleMs(): time until its next deadline, 0 if it is working, UINT32_MAX if it has none.
-#if __has_include("mesh_power.h") && __has_include("mesh/service.h")
-#include "mesh/service.h"
-#include "mesh_power.h"
-static bool meshListening() { return messaging::status().radio; }
-static void meshFlush() { messaging::flush(); }
-#else
-static uint32_t meshIdleMs() { return UINT32_MAX; }
-static bool meshListening() { return false; }
-static void meshFlush() {}
-#endif
-
-extern const uint8_t offImage0[] asm("_binary_data_off_0_bin_start");
-extern const uint8_t offImage1[] asm("_binary_data_off_1_bin_start");
-extern const uint8_t offImage2[] asm("_binary_data_off_2_bin_start");
-extern const uint8_t offImage3[] asm("_binary_data_off_3_bin_start");
+extern "C" const uint8_t offImage0[], offImage1[], offImage2[], offImage3[];  // off_images.S
 
 namespace power {
+
+static bool meshListening() { return messaging::status().radio; }
 
 static constexpr uint32_t kBootGraceMs = 30000;  // time to flash a board that would not sleep properly
 static constexpr uint32_t kIdleMs = 1500;        // after the last touch
@@ -218,15 +208,19 @@ static void lightSleep(uint32_t ms) {
     const gpio_num_t pin = kWakePins[i].pin;
     gpio_wakeup_disable(pin);
     gpio_set_intr_type(pin, static_cast<gpio_int_type_t>(edge[i]));
-    if (pin < 32) GPIO.status_w1tc = 1u << pin;
-    else GPIO.status1_w1tc.intr_st = 1u << (pin - 32);
+    if (pin < 32)
+      GPIO.status_w1tc = 1u << pin;
+    else
+      GPIO.status1_w1tc.intr_st = 1u << (pin - 32);
     if (enabled[i]) gpio_intr_enable(pin);
   }
   // The packet's edge went by during sleep: replay its interrupt.
   if (gpio_get_level(static_cast<gpio_num_t>(PIN_LORA_IRQ))) GPIO.status_w1ts = 1u << PIN_LORA_IRQ;
 
-  if (err != ESP_OK) rejected++;
-  else asleepUs += slept;
+  if (err != ESP_OK)
+    rejected++;
+  else
+    asleepUs += slept;
   bool byPin = false;
   for (int i = 0; i < 4; i++) {
     if (!active[i]) continue;
@@ -239,8 +233,8 @@ static void lightSleep(uint32_t ms) {
 
 static void report() {
   const Stats s = stats();
-  log_i("sleep: %u s of %u; wake-ups: touch %u, radio %u, buttons %u, timer %u; refused %u", s.asleepS,
-        s.uptimeS, s.touch, s.radio, s.button, s.timer, rejected);
+  log_i("sleep: %u s of %u; wake-ups: touch %u, radio %u, buttons %u, timer %u; refused %u", s.asleepS, s.uptimeS,
+        s.touch, s.radio, s.button, s.timer, rejected);
 }
 
 static void housekeeping() {
@@ -323,16 +317,18 @@ const uint8_t *offImage(int index) {
   esp_sleep_enable_timer_wakeup(kOffCheckUs);
   gpio_deep_sleep_hold_en();
   esp_deep_sleep_start();
-  for (;;) {}
+  for (;;) {
+  }
 }
 
 // Waits for writes and the radio, then blocks any new access to the bus.
 static void settle() {
   gps::flush();
-  meshFlush();
+  messaging::flush();
   const uint32_t start = millis();
   while ((holds > 0 || meshIdleMs() == 0) && millis() - start < kOffWaitMs) delay(20);
-  meshFlush();  // acknowledgements received while waiting; before the SPI lock, which the mesh task may be waiting for
+  messaging::flush();  // acknowledgements received while waiting; before the SPI lock, which the mesh task may be
+                       // waiting for
   log_i("stopping, %d task(s) still active", holds.load());
   report();
   // Never released: no task can start a write any more.
@@ -401,9 +397,12 @@ Stats stats() {
   Stats s = counts;
   s.asleepS = asleepUs / 1000000;
   s.uptimeS = esp_timer_get_time() / 1000000;
-  if (!sleepWanted) s.blocked = "off";
-  else if (sleepCrashed) s.blocked = "off after a crash";
-  else if (usbPresent()) s.blocked = "paused, USB plugged in";
+  if (!sleepWanted)
+    s.blocked = "off";
+  else if (sleepCrashed)
+    s.blocked = "off after a crash";
+  else if (usbPresent())
+    s.blocked = "paused, USB plugged in";
   return s;
 }
 
@@ -418,8 +417,10 @@ void begin() {
                      reason == ESP_RST_WDT || reason == ESP_RST_BROWNOUT;
   sleepCrashed = crash && sleepMark == kMagic;
   sleepMark = 0;
-  if (sleepCrashed) log_e("restart during sleep (reason %d): sleep disabled until the next boot", reason);
-  else log_i("boot, reason %d", reason);
+  if (sleepCrashed)
+    log_e("restart during sleep (reason %d): sleep disabled until the next boot", reason);
+  else
+    log_i("boot, reason %d", reason);
 
   pinMode(PIN_BOOT, INPUT_PULLUP);
   pinMode(PIN_EXPANDER_INT, INPUT_PULLUP);

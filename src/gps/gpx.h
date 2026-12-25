@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 // GPX 1.1 file that grows and can be read at any moment, even if the power is cut during a write.
 #include <stddef.h>
@@ -15,7 +17,7 @@ struct TrackPoint {
   uint8_t used = 0;    // satellites, 0 if unknown
   uint8_t hdop10 = 0;  // tenths, 0 if unknown
   bool hasAltitude = false;
-  bool gap = false;    // starts a segment
+  bool gap = false;  // starts a segment
 };
 
 class GpxWriter {
@@ -24,7 +26,7 @@ class GpxWriter {
   void add(const TrackPoint &point);
   void close() { closing_ = true; }  // no more points: tidy up once everything is written
   bool busy() const { return !points_.empty() || (closing_ && sealed_); }
-  bool step();   // one batch of points; false if the card refused, call again later
+  bool step();  // one batch of points; false if the card refused, call again later
   bool failed() const { return failed_; }
   size_t pending() const { return points_.size(); }
   const std::string &path() const { return path_; }  // empty until the file exists

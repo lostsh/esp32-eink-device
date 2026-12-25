@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include <math.h>
 #include <stdio.h>
 
@@ -167,7 +169,8 @@ class Dashboard : public App {
     char text[96];
     const Condition sky = describe(w.code);
 
-    lv_obj_t *head = ui::label(body_, &font_ui_24, (w.city + ", " + feeds::longDate(w.date) + (w.stale ? " (old)" : "")).c_str());
+    lv_obj_t *head =
+        ui::label(body_, &font_ui_24, (w.city + ", " + feeds::longDate(w.date) + (w.stale ? " (old)" : "")).c_str());
     lv_label_set_long_mode(head, LV_LABEL_LONG_DOT);
     lv_obj_set_size(head, lv_pct(100), 30);
 
@@ -187,7 +190,7 @@ class Dashboard : public App {
     lv_obj_set_style_pad_top(ui::label(body_, &font_ui_22, text), 8, 0);
 
     lv_obj_t *strip = ui::box(body_);
-    lv_obj_set_size(strip, lv_pct(100), 130);
+    lv_obj_set_size(strip, lv_pct(100), 108);
     lv_obj_set_flex_flow(strip, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(strip, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     for (int h = 8; h < 24; h += 3) {
@@ -200,6 +203,8 @@ class Dashboard : public App {
       snprintf(text, sizeof text, "%d %%", w.hours[h].rainChance);
       lv_obj_align(ui::label(slot, &font_ui_22, text), LV_ALIGN_BOTTOM_MID, 0, 0);
     }
+    lv_obj_t *credit = ui::label(body_, &font_ui_22, "Weather data by Open-Meteo.com");  // asked by their license
+    lv_obj_set_style_text_color(credit, lv_color_hex(0x444444), 0);
   }
 
   static int rounded(float v) { return static_cast<int>(lroundf(v)); }
@@ -259,8 +264,9 @@ class Dashboard : public App {
     lv_obj_set_style_bg_color(qr_, lv_color_white(), 0);
     lv_obj_set_style_bg_opa(qr_, LV_OPA_COVER, 0);
     lv_obj_add_flag(qr_, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_event_cb(qr_, [](lv_event_t *e) { static_cast<Dashboard *>(lv_event_get_user_data(e))->closeQr(); },
-                        LV_EVENT_CLICKED, this);
+    lv_obj_add_event_cb(
+        qr_, [](lv_event_t *e) { static_cast<Dashboard *>(lv_event_get_user_data(e))->closeQr(); }, LV_EVENT_CLICKED,
+        this);
 
     lv_obj_t *title = ui::label(qr_, &font_ui_32, item.title.c_str());
     lv_label_set_long_mode(title, LV_LABEL_LONG_DOT);

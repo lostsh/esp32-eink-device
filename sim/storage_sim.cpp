@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Simulator SD card: the sim/sd/ folder.
 #include <dirent.h>
 #include <stdio.h>
@@ -98,7 +100,8 @@ static bool put(FILE *f, uint32_t offset, const std::string &data) {
 }
 
 static void makeParents(const std::string &path) {
-  for (size_t at = 0; (at = path.find('/', at + 1)) != std::string::npos;) mkdir(real(path.substr(0, at)).c_str(), 0755);
+  for (size_t at = 0; (at = path.find('/', at + 1)) != std::string::npos;)
+    mkdir(real(path.substr(0, at)).c_str(), 0755);
 }
 
 bool write(const std::string &path, const std::string &data) {

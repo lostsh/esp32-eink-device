@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "book.h"
 
 #include <algorithm>
@@ -53,7 +55,8 @@ class Book::ContainerParser : public Parser {
  public:
   using Parser::Parser;
   void onOpen(const Tag &tag) override {
-    if (tag.is("rootfile") && book_.packagePath_.empty()) book_.packagePath_ = resolvePath("", tag.attribute("full-path"));
+    if (tag.is("rootfile") && book_.packagePath_.empty())
+      book_.packagePath_ = resolvePath("", tag.attribute("full-path"));
   }
 };
 
@@ -64,7 +67,8 @@ class Book::ProtectionParser : public Parser {
   void onOpen(const Tag &tag) override {
     if (!tag.is("encryptionmethod")) return;
     const std::string algorithm = tag.attribute("algorithm");
-    if (algorithm != "http://www.idpf.org/2008/embedding" && algorithm != "http://ns.adobe.com/pdf/enc#RC") book_.protected_ = true;
+    if (algorithm != "http://www.idpf.org/2008/embedding" && algorithm != "http://ns.adobe.com/pdf/enc#RC")
+      book_.protected_ = true;
   }
 };
 
@@ -73,12 +77,18 @@ class Book::PackageParser : public Parser {
   using Parser::Parser;
   void onOpen(const Tag &tag) override {
     field_ = nullptr;
-    if (tag.is("title") && book_.title_.empty()) field_ = &book_.title_;
-    else if (tag.is("creator") && book_.author_.empty()) field_ = &book_.author_;
-    else if (tag.is("language") && book_.language_.empty()) field_ = &book_.language_;
-    else if (tag.is("item")) addItem(tag);
-    else if (tag.is("spine")) ncxId_ = tag.attribute("toc");
-    else if (tag.is("itemref") && refs_.size() < kNoChapter) refs_.push_back(hash(tag.attribute("idref"), false));
+    if (tag.is("title") && book_.title_.empty())
+      field_ = &book_.title_;
+    else if (tag.is("creator") && book_.author_.empty())
+      field_ = &book_.author_;
+    else if (tag.is("language") && book_.language_.empty())
+      field_ = &book_.language_;
+    else if (tag.is("item"))
+      addItem(tag);
+    else if (tag.is("spine"))
+      ncxId_ = tag.attribute("toc");
+    else if (tag.is("itemref") && refs_.size() < kNoChapter)
+      refs_.push_back(hash(tag.attribute("idref"), false));
   }
   void onText(uint32_t cp) override {
     if (field_) line_.put(cp);
@@ -91,8 +101,10 @@ class Book::PackageParser : public Parser {
   void finish() {
     std::stable_sort(items_.begin(), items_.end(), [](const Ref &a, const Ref &b) { return a.id < b.id; });
     for (uint64_t id : refs_) {
-      const auto it = std::lower_bound(items_.begin(), items_.end(), id, [](const Ref &r, uint64_t v) { return r.id < v; });
-      if (it != items_.end() && it->id == id) book_.spine_.push_back({it->entry, 0, book_.zip_->entries()[it->entry].size, 0});
+      const auto it =
+          std::lower_bound(items_.begin(), items_.end(), id, [](const Ref &r, uint64_t v) { return r.id < v; });
+      if (it != items_.end() && it->id == id)
+        book_.spine_.push_back({it->entry, 0, book_.zip_->entries()[it->entry].size, 0});
     }
   }
 
@@ -109,7 +121,8 @@ class Book::PackageParser : public Parser {
       if (book_.ncxPath_.empty() || id == ncxId_) book_.ncxPath_ = path;
       return;
     }
-    if (type.find("html") == std::string::npos && type != "text/x-oeb1-document" && type != "application/x-dtbook+xml") return;
+    if (type.find("html") == std::string::npos && type != "text/x-oeb1-document" && type != "application/x-dtbook+xml")
+      return;
     if (tag.attribute("properties").find("nav") != std::string::npos) book_.contentsPath_ = path;
     const int entry = book_.zip_->find(path);
     if (entry >= 0 && items_.size() < kNoChapter) items_.push_back({hash(id, false), entry});
@@ -141,8 +154,10 @@ class Book::NavParser : public Parser {
     if (!href_.empty()) line_.put(cp);
   }
   void onClose(const std::string &name) override {
-    if (name == "nav") inside_ = false;
-    else if (name == "ol") level_--;
+    if (name == "nav")
+      inside_ = false;
+    else if (name == "ol")
+      level_--;
     else if (name == "a" && !href_.empty()) {
       book_.addToc(href_, line_.take(), level_ - 1);
       href_.clear();
@@ -160,16 +175,21 @@ class Book::NcxParser : public Parser {
  public:
   using Parser::Parser;
   void onOpen(const Tag &tag) override {
-    if (tag.is("navpoint")) level_++;
-    else if (tag.is("navlabel")) label_ = level_ > 0, line_.take();
-    else if (tag.is("content") && level_ > 0) book_.addToc(tag.attribute("src"), line_.take(), level_ - 1);
+    if (tag.is("navpoint"))
+      level_++;
+    else if (tag.is("navlabel"))
+      label_ = level_ > 0, line_.take();
+    else if (tag.is("content") && level_ > 0)
+      book_.addToc(tag.attribute("src"), line_.take(), level_ - 1);
   }
   void onText(uint32_t cp) override {
     if (label_) line_.put(cp);
   }
   void onClose(const std::string &name) override {
-    if (name == "navpoint") level_--;
-    else if (name == "navlabel") label_ = false;
+    if (name == "navpoint")
+      level_--;
+    else if (name == "navlabel")
+      label_ = false;
   }
 
  private:
@@ -342,7 +362,8 @@ std::unique_ptr<Chapter> Book::openChapter(size_t index) const {
   const Item &item = spine_[index];
   if (isText_) {
     std::unique_ptr<Source> source(new FileRange(file_, item.begin, item.begin + item.size));
-    return std::unique_ptr<Chapter>(new Chapter(std::move(source), item.size, wrapped_ ? Chapter::WrappedText : Chapter::Text, {}));
+    return std::unique_ptr<Chapter>(
+        new Chapter(std::move(source), item.size, wrapped_ ? Chapter::WrappedText : Chapter::Text, {}));
   }
   std::vector<Chapter::Anchor> anchors;
   for (size_t i = 0; i < toc_.size(); i++)
@@ -352,7 +373,8 @@ std::unique_ptr<Chapter> Book::openChapter(size_t index) const {
 
 int Book::percent(size_t chapter, float fraction) const {
   if (total_ == 0 || chapter >= spine_.size()) return 0;
-  return static_cast<int>((spine_[chapter].before + static_cast<double>(fraction) * spine_[chapter].size) * 100 / total_);
+  return static_cast<int>((spine_[chapter].before + static_cast<double>(fraction) * spine_[chapter].size) * 100 /
+                          total_);
 }
 
 }  // namespace reader

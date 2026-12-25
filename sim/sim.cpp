@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Plays a scenario in the real interface (core/, apps/, ui/) with fake
 // hardware, saves the screens as PGM in sim/out and fails if a check fails.
 #include <lvgl.h>
@@ -67,14 +69,25 @@ Battery battery() { return {true, 82, 4015, 512}; }
 RadioStats radioStats() { return {37, 1, -96.5f, 7.f}; }
 bool radioWanted() { return radioOn; }
 void setRadio(bool on) { radioOn = on; }
-bool startBusTest() { bus = {BusTest::Running}; return true; }
+bool startBusTest() {
+  bus = {BusTest::Running};
+  return true;
+}
 BusTest busTest() { return bus; }
 int backlight() { return light; }
 void setBacklight(int level) { light = level; }
 void requestQualityRefresh() {}
 void requestCleanRefresh() { fullRequests++; }
-bool homePressed() { bool h = homeFlag; homeFlag = false; return h; }
-bool sidePressed() { bool h = sideFlag; sideFlag = false; return h; }
+bool homePressed() {
+  bool h = homeFlag;
+  homeFlag = false;
+  return h;
+}
+bool sidePressed() {
+  bool h = sideFlag;
+  sideFlag = false;
+  return h;
+}
 void pauseBacklight(bool paused) { powerSim.lightPaused = paused; }
 uint32_t freeHeap() { return 214 * 1024; }
 uint32_t freePsram() { return 6900 * 1024; }
@@ -140,7 +153,10 @@ void save(const char *name) {
   char path[64];
   snprintf(path, sizeof path, "sim/out/%s.pgm", name);
   FILE *f = fopen(path, "wb");
-  if (!f) { perror(path); exit(1); }
+  if (!f) {
+    perror(path);
+    exit(1);
+  }
   fprintf(f, "P5 %d %d 255\n", kW, kH);
   fwrite(screen, 1, sizeof screen, f);
   fclose(f);
@@ -169,7 +185,10 @@ int main() {
   static lv_disp_drv_t dd;
   lv_disp_draw_buf_init(&db, buf, nullptr, kW * 120);
   lv_disp_drv_init(&dd);
-  dd.hor_res = kW; dd.ver_res = kH; dd.draw_buf = &db; dd.flush_cb = flush;
+  dd.hor_res = kW;
+  dd.ver_res = kH;
+  dd.draw_buf = &db;
+  dd.flush_cb = flush;
   lv_disp_drv_register(&dd);
   static lv_indev_drv_t id;
   lv_indev_drv_init(&id);
@@ -212,7 +231,8 @@ int main() {
 
   // --- Dashboard ---
   tap(140, 700);
-  check(feeds::syncs == 1 && shows("Updating") && shows("config.json"), "the dashboard opens, syncs and explains the configuration");
+  check(feeds::syncs == 1 && shows("Updating") && shows("config.json"),
+        "the dashboard opens, syncs and explains the configuration");
   feeds::finish("Cannot connect to Wi-Fi");
   run(100);
   check(shows("connect to Wi-Fi"), "a sync failure is shown");
@@ -223,7 +243,8 @@ int main() {
   before = refreshes;
   feeds::finish("");
   run(200);
-  check(refreshes == before + 1 && shows("Papercut") && shows("25 Dec, 14:05"), "a single refresh when the data arrives");
+  check(refreshes == before + 1 && shows("Papercut") && shows("25 Dec, 14:05"),
+        "a single refresh when the data arrives");
   save("5-today");
   before = refreshes;
   run(60000);
@@ -258,7 +279,11 @@ int main() {
     tap(270, 920);
     tap(270, 180);
     homeFlag = true;
-    run(100); tap(270, 878); homeFlag = true; run(100); };
+    run(100);
+    tap(270, 878);
+    homeFlag = true;
+    run(100);
+  };
   cycle();
   const long before200 = liveBlocks;
   for (int i = 0; i < 200; i++) cycle();

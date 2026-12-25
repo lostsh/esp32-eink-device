@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -59,8 +61,10 @@ class Mesh : public App {
       keyboard_.reset();
       stale_ = true;
     }
-    if (stale_) build();
-    else if (outdated() && lv_tick_elaps(loadedAt_) >= kRefreshMs) refresh();
+    if (stale_)
+      build();
+    else if (outdated() && lv_tick_elaps(loadedAt_) >= kRefreshMs)
+      refresh();
   }
 
   void onExit() override { keyboard_.reset(); }
@@ -101,7 +105,8 @@ class Mesh : public App {
       s += '\n' + std::to_string(first_ > 0);
       for (int i = first_; i < end_; i++) s += '\n' + std::to_string(messages_[i].id);
     } else if (view_ == View::Settings) {
-      s += '\n' + std::string(status_.name) + std::to_string(status_.powerDbm) + std::to_string(static_cast<int>(status_.consent));
+      s += '\n' + std::string(status_.name) + std::to_string(status_.powerDbm) +
+           std::to_string(static_cast<int>(status_.consent));
     }
     return s;
   }
@@ -123,10 +128,14 @@ class Mesh : public App {
     drawn_ = content();
     lv_obj_clean(root_);
     switch (view_) {
-      case View::List: return drawList();
-      case View::Talk: return drawTalk();
-      case View::Settings: return drawSettings();
-      case View::Consent: return drawConsent();
+      case View::List:
+        return drawList();
+      case View::Talk:
+        return drawTalk();
+      case View::Settings:
+        return drawSettings();
+      case View::Consent:
+        return drawConsent();
     }
   }
 
@@ -176,8 +185,9 @@ class Mesh : public App {
     lv_obj_t *back = ui::box(root_);
     lv_obj_set_size(back, 90, kHeadHeight);
     lv_obj_add_flag(back, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_event_cb(back, [](lv_event_t *e) { static_cast<Mesh *>(lv_event_get_user_data(e))->go(View::List); },
-                        LV_EVENT_CLICKED, this);
+    lv_obj_add_event_cb(
+        back, [](lv_event_t *e) { static_cast<Mesh *>(lv_event_get_user_data(e))->go(View::List); }, LV_EVENT_CLICKED,
+        this);
     lv_obj_center(ui::label(back, &font_ui_32, LV_SYMBOL_LEFT));
     line(&font_ui_32, title.c_str(), 90, (kHeadHeight - lv_font_get_line_height(&font_ui_32)) / 2, width);
   }
@@ -198,12 +208,14 @@ class Mesh : public App {
   void drawList() {
     line(&font_ui_22, notice().c_str(), kMargin, 10, kInner);
     int y = kNoticeHeight;
-    for (size_t i = page_ * kRows; i < conversations_.size() && i < static_cast<size_t>(page_ + 1) * kRows; i++, y += kRowHeight)
+    for (size_t i = page_ * kRows; i < conversations_.size() && i < static_cast<size_t>(page_ + 1) * kRows;
+         i++, y += kRowHeight)
       row(conversations_[i], y);
 
     y = height() - 2 * kFootHeight + 8;
     if (page_ > 0) button("Previous", on<&Mesh::previousRows>, kMargin, y, 240);
-    if (conversations_.size() > static_cast<size_t>(page_ + 1) * kRows) button("Next", on<&Mesh::nextRows>, 280, y, 240);
+    if (conversations_.size() > static_cast<size_t>(page_ + 1) * kRows)
+      button("Next", on<&Mesh::nextRows>, 280, y, 240);
     if (conversations_.size() == 1 && !conversations_[0].at) {
       lv_obj_t *help = ui::label(root_, &font_ui_24,
                                  "Your contacts will appear here when their device announces itself.\n\n"
@@ -254,8 +266,14 @@ class Mesh : public App {
     self->go(View::Talk);
   }
 
-  void previousRows() { page_--; stale_ = true; }
-  void nextRows() { page_++; stale_ = true; }
+  void previousRows() {
+    page_--;
+    stale_ = true;
+  }
+  void nextRows() {
+    page_++;
+    stale_ = true;
+  }
   void openSettings() { go(View::Settings); }
   void announce() {
     if (mayTransmit()) report(messaging::announce(), "Announcement sent");
@@ -290,11 +308,16 @@ class Mesh : public App {
     const std::string at = when(m.at);
     if (!at.empty()) s += (s.empty() ? "" : " · ") + at;
     switch (m.state) {
-      case State::Received: return s.empty() ? "Received" : s;
-      case State::Pending: return s + " · pending";
-      case State::Sent: return s + " · sent";
-      case State::Delivered: return s + " · delivered";
-      case State::Failed: return s + " · failed, tap to resend";
+      case State::Received:
+        return s.empty() ? "Received" : s;
+      case State::Pending:
+        return s + " · pending";
+      case State::Sent:
+        return s + " · sent";
+      case State::Delivered:
+        return s + " · delivered";
+      case State::Failed:
+        return s + " · failed, tap to resend";
     }
     return s;
   }
@@ -340,7 +363,8 @@ class Mesh : public App {
 
   static void onMessage(lv_event_t *e) {
     auto *self = static_cast<Mesh *>(lv_event_get_user_data(e));
-    const auto id = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(lv_obj_get_user_data(lv_event_get_current_target(e))));
+    const auto id =
+        static_cast<uint32_t>(reinterpret_cast<uintptr_t>(lv_obj_get_user_data(lv_event_get_current_target(e))));
     for (const Message &m : self->messages_)
       if (m.id == id && m.state == State::Failed && self->mayTransmit()) return self->report(messaging::retry(id));
   }
@@ -380,8 +404,10 @@ class Mesh : public App {
       messaging::setName(text.c_str());
     } else if (entry_ == Entry::Channel) {
       const Result result = messaging::joinChannel(text.c_str());
-      if (result == Result::Ok) go(View::List);
-      else report(result);
+      if (result == Result::Ok)
+        go(View::List);
+      else
+        report(result);
     } else {
       const Result result = messaging::send(peer_.id, text.c_str());
       draft_ = result == Result::Ok ? "" : text;  // refused: the text is not lost
@@ -415,11 +441,16 @@ class Mesh : public App {
                      "Channel: 869.618 MHz, 62.5 kHz, SF8 (Europe)\n"
                      "Public key: %s…\n"
                      "%d contact%s\n",
-                     static_cast<unsigned>((status_.airtimeMs + 999) / 1000), static_cast<unsigned>(status_.airtimeLimitMs / 1000),
-                     status_.key, status_.contacts, status_.contacts == 1 ? "" : "s");
-    if (!status_.radio) snprintf(info + n, sizeof info - n, hal::radioWanted() ? "No radio" : "Radio is off in Settings");
-    else if (radio.packets) snprintf(info + n, sizeof info - n, "Radio: %u packets received, last at %.0f dBm", static_cast<unsigned>(radio.packets), radio.rssi);
-    else snprintf(info + n, sizeof info - n, "Radio: listening, nothing received yet");
+                     static_cast<unsigned>((status_.airtimeMs + 999) / 1000),
+                     static_cast<unsigned>(status_.airtimeLimitMs / 1000), status_.key, status_.contacts,
+                     status_.contacts == 1 ? "" : "s");
+    if (!status_.radio)
+      snprintf(info + n, sizeof info - n, hal::radioWanted() ? "No radio" : "Radio is off in Settings");
+    else if (radio.packets)
+      snprintf(info + n, sizeof info - n, "Radio: %u packets received, last at %.0f dBm",
+               static_cast<unsigned>(radio.packets), radio.rssi);
+    else
+      snprintf(info + n, sizeof info - n, "Radio: listening, nothing received yet");
     lv_obj_t *l = ui::label(root_, &font_ui_22, info);
     lv_obj_set_width(l, kInner);
     lv_obj_set_style_text_line_space(l, 8, 0);
@@ -448,12 +479,13 @@ class Mesh : public App {
 
   void drawConsent() {
     line(&font_ui_32, "Enable transmission?", kMargin, 30, kInner);
-    lv_obj_t *l = ui::label(root_, &font_ui_24,
-                            "The 868 MHz antenna is inside the case: nothing to connect.\n\n"
-                            "With transmission on, the board sends your messages, your announcements and acknowledgements. "
-                            "It does not repeat other people's messages.\n\n"
-                            "In read-only mode you receive messages but nothing is sent: nobody knows that you read them.\n\n"
-                            "You can change this in the MeshCore settings.");
+    lv_obj_t *l =
+        ui::label(root_, &font_ui_24,
+                  "The 868 MHz antenna is inside the case: nothing to connect.\n\n"
+                  "With transmission on, the board sends your messages, your announcements and acknowledgements. "
+                  "It does not repeat other people's messages.\n\n"
+                  "In read-only mode you receive messages but nothing is sent: nobody knows that you read them.\n\n"
+                  "You can change this in the MeshCore settings.");
     lv_obj_set_width(l, kInner);
     lv_obj_set_style_text_line_space(l, 6, 0);
     lv_obj_set_pos(l, kMargin, 100);
@@ -482,8 +514,8 @@ class Mesh : public App {
 
   Conversation peer_ = {};
   std::vector<Message> messages_;
-  int first_ = 0, end_ = 0;         // messages shown
-  std::vector<uint32_t> anchors_;   // last message of each older page opened
+  int first_ = 0, end_ = 0;        // messages shown
+  std::vector<uint32_t> anchors_;  // last message of each older page opened
   std::vector<lv_obj_t *> details_;
   bool confirming_ = false;
 

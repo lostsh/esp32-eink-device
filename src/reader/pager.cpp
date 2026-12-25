@@ -1,8 +1,12 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "pager.h"
 
 namespace reader {
 
-Pager::Pager(const Book &book, const Metrics &metrics) : book_(book), layout_(metrics) { layout_.setFrench(book.french()); }
+Pager::Pager(const Book &book, const Metrics &metrics) : book_(book), layout_(metrics) {
+  layout_.setFrench(book.french());
+}
 
 Pager::Slot Pager::request(Slot::Mode mode, size_t chapter, uint32_t at, int direction) {
   Slot s;
@@ -79,8 +83,10 @@ bool Pager::step() {
     return true;
   }
   Slot &first = wanted_ < 0 ? previous_ : next_, &second = wanted_ < 0 ? next_ : previous_;
-  if (first.state == Slot::Pending) resolve(first);
-  else if (second.state == Slot::Pending) resolve(second);
+  if (first.state == Slot::Pending)
+    resolve(first);
+  else if (second.state == Slot::Pending)
+    resolve(second);
   applyTurn();
   return next_.state == Slot::Pending || previous_.state == Slot::Pending;
 }

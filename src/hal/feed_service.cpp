@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "feeds/service.h"
 
 #include <Arduino.h>
@@ -25,14 +27,14 @@ namespace feeds {
 static constexpr char kCachePath[] = "/cache/dashboard.json";
 static constexpr uint32_t kSyncPeriodMs = 3 * 3600 * 1000;
 static constexpr uint32_t kRetryPeriodMs = 15 * 60 * 1000;
-static constexpr uint32_t kReadTimeoutMs = 10000;   // tolerated silence
-static constexpr uint32_t kFetchBudgetMs = 40000;   // one request, start to finish
-static constexpr uint32_t kSyncBudgetMs = 150000;   // past this, no new request
+static constexpr uint32_t kReadTimeoutMs = 10000;  // tolerated silence
+static constexpr uint32_t kFetchBudgetMs = 40000;  // one request, start to finish
+static constexpr uint32_t kSyncBudgetMs = 150000;  // past this, no new request
 
 static SemaphoreHandle_t mutex;
 static Snapshot shared;
 static uint32_t rev = 0;
-static String userAgent;  // used by the sync task only
+static String userAgent;        // used by the sync task only
 static uint32_t syncStart = 0;  // same
 static uint32_t lastAttempt = 0;
 static bool attempted = false;
@@ -148,8 +150,10 @@ static std::string urlEncode(const std::string &s) {
   std::string out;
   char hex[4];
   for (const unsigned char c : s) {
-    if (isalnum(c)) out += c;
-    else out += (snprintf(hex, sizeof hex, "%%%02X", c), hex);
+    if (isalnum(c))
+      out += c;
+    else
+      out += (snprintf(hex, sizeof hex, "%%%02X", c), hex);
   }
   return out;
 }
@@ -200,8 +204,10 @@ static void syncClock() {
     done = sntp_get_sync_status() == SNTP_SYNC_STATUS_COMPLETED;
   }
   sntp_stop();
-  if (done) rtc::save();
-  else log_e("no NTP answer");
+  if (done)
+    rtc::save();
+  else
+    log_e("no NTP answer");
 }
 
 static std::string nowText() {
@@ -233,7 +239,8 @@ static std::string runSync(Dashboard &d) {
     failed++;
   }
   section("https://cert.cyber.gouv.fr/alerte/feed/", parseCertFr, d.alerts);
-  section("https://vulnerability.circl.lu/api/kev/?per_page=12&page=1&vulnerability_lookup_origin=" CISA_CATALOG, parseExploited, d.exploited);
+  section("https://vulnerability.circl.lu/api/kev/?per_page=12&page=1&vulnerability_lookup_origin=" CISA_CATALOG,
+          parseExploited, d.exploited);
   section("https://lobste.rs/rss", parseLobsters, d.lobsters);
   section("https://linuxfr.org/news.atom", parseLinuxFr, d.linuxfr);
 
@@ -251,8 +258,7 @@ static void syncTask(void *) {
     const std::string error = runSync(data);
     WiFi.disconnect(true);
     WiFi.mode(WIFI_OFF);
-    log_i("sync: %s, lowest free heap since boot %u bytes", error.empty() ? "OK" : error.c_str(),
-          ESP.getMinFreeHeap());
+    log_i("sync: %s, lowest free heap since boot %u bytes", error.empty() ? "OK" : error.c_str(), ESP.getMinFreeHeap());
 
     Guard guard;
     shared.data = std::move(data);

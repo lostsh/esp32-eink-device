@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include <lvgl.h>
 
@@ -7,7 +9,8 @@
 class App {
  public:
   virtual ~App() = default;
-  // `root` is the area below the title bar (or the whole screen, see AppInfo::fullScreen). LVGL deletes it after onExit().
+  // `root` is the area below the title bar (or the whole screen, see AppInfo::fullScreen). LVGL deletes it after
+  // onExit().
   virtual void onInit(lv_obj_t *root) = 0;
   virtual void onUpdate() {}
   virtual void onExit() {}
@@ -17,7 +20,7 @@ class App {
 
 struct AppInfo {
   const char *title;
-  const char *icon;   // glyph from font_icons_96
+  const char *icon;  // glyph from font_icons_96
   App *(*create)();
   bool fullScreen = false;  // no title bar: `root` is the whole screen and the app handles going back
 };

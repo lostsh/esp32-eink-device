@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include <dirent.h>
 #include <lvgl.h>
 #include <stdio.h>
@@ -121,8 +123,10 @@ void testPixels() {
     const int px = y, py = 540 - x - 1;
     if (px < 0 || px >= 960 || py < 0 || py >= 540) return;
     uint8_t *at = &fb[py * 960 / 2 + px / 2];
-    if (px % 2) *at = (*at & 0x0F) | (color & 0xF0);
-    else *at = (*at & 0xF0) | (color >> 4);
+    if (px % 2)
+      *at = (*at & 0x0F) | (color & 0xF0);
+    else
+      *at = (*at & 0xF0) | (color >> 4);
   };
   std::vector<uint8_t> a(960 * 540 / 2, 0x5A), b = a;
   std::vector<lv_color_t> px(540 * 960);
@@ -148,33 +152,39 @@ void testEngine() {
   const Reading complete = readBook(inBooks("complet.epub"), 1000, true);
   check(complete.error.empty() && complete.title == "Trois textes & quelques formes", "reader: EPUB title");
   check(complete.contiguous && complete.inside && complete.pages > 8, "reader: continuous pages, no overflow");
-  check(has(complete, "Félicité.") && has(complete, "Fin.") && !has(complete, "caché"), "reader: complete text, scripts and SVG ignored");
-  check(has(complete, "Œuvre, ") && has(complete, "naïve, ") && has(complete, "été, ") && has(complete, "fin, ") && has(complete, "&abc;") &&
-            has(complete, "note¹².") && has(complete, "3\u00A0<\u00A04"),
+  check(has(complete, "Félicité.") && has(complete, "Fin.") && !has(complete, "caché"),
+        "reader: complete text, scripts and SVG ignored");
+  check(has(complete, "Œuvre, ") && has(complete, "naïve, ") && has(complete, "été, ") && has(complete, "fin, ") &&
+            has(complete, "&abc;") && has(complete, "note¹².") && has(complete, "3\u00A0<\u00A04"),
         "reader: entities, ligatures, decomposed accents and superscripts");
   check(has(complete, "* * * ") && has(complete, "•\u00A0du beurre") && !has(complete, "demanda-t- "),
         "reader: scene break, bullet before a paragraph, whole \"-t-elle\"");
 
   const Reading english = readBook(inBooks("Anglais - epub2.epub"), 1000, true);
-  check(english.error.empty() && english.pages >= 5 && has(english, "extraordinarily"), "reader: uncompressed EPUB 2, encoded paths");
+  check(english.error.empty() && english.pages >= 5 && has(english, "extraordinarily"),
+        "reader: uncompressed EPUB 2, encoded paths");
   check(readBook(inBooks("police-brouillee.epub")).error.empty(), "reader: obfuscated fonts accepted");
   check(readBook(inBooks("drm.epub")).error.find("DRM") != std::string::npos, "reader: DRM reported");
-  for (const char *name : {"tronque.epub", "vide.epub", "pas-un-zip.epub", "sans-chapitre.epub", "repertoire-faux.epub", "utf16.txt", "absent.epub"})
+  for (const char *name : {"tronque.epub", "vide.epub", "pas-un-zip.epub", "sans-chapitre.epub", "repertoire-faux.epub",
+                           "utf16.txt", "absent.epub"})
     check(!readBook(inBooks(name)).error.empty(), (std::string("reader: clean refusal of ") + name).c_str());
   const Reading broken = readBook(inBooks("abime.epub"), 1000, true);
-  check(broken.error.empty() && has(broken, "unreadable") && has(broken, "Fin."), "reader: damaged chapter reported, the rest can be read");
+  check(broken.error.empty() && has(broken, "unreadable") && has(broken, "Fin."),
+        "reader: damaged chapter reported, the rest can be read");
   const Reading images = readBook(inBooks("que-des-images.epub"));
   check(images.error.empty() && images.pages == 1, "reader: book without text");
 
   for (const char *name : {"notes.txt", "latin1.txt", "gutenberg.txt"}) {
     const Reading t = readBook(inBooks(name), 1000, true);
-    check(t.error.empty() && t.contiguous && t.inside && has(t, "Félicité.") && has(t, "l’Évêque"), (std::string("reader: ") + name).c_str());
+    check(t.error.empty() && t.contiguous && t.inside && has(t, "Félicité.") && has(t, "l’Évêque"),
+          (std::string("reader: ") + name).c_str());
   }
-  for (const char *name : {"bombe.epub", "profond.epub", "table-enorme.epub", "enorme.epub", "un-seul-paragraphe.epub", "lourd.epub",
-                           "long.txt", "sans-espace.txt"}) {
+  for (const char *name : {"bombe.epub", "profond.epub", "table-enorme.epub", "enorme.epub", "un-seul-paragraphe.epub",
+                           "lourd.epub", "long.txt", "sans-espace.txt"}) {
     const double start = now();
     const Reading h = readBook(inBooks(name), 700);
-    printf("      %s: %d pages, %ld steps, slowest %.1f ms, total %.0f ms\n", name, h.pages, h.steps, h.slowest, now() - start);
+    printf("      %s: %d pages, %ld steps, slowest %.1f ms, total %.0f ms\n", name, h.pages, h.steps, h.slowest,
+           now() - start);
     check(h.error.empty() && h.pages > 0 && h.contiguous && h.inside, (std::string("reader: ") + name).c_str());
   }
 }
@@ -183,7 +193,8 @@ void testEngine() {
 void testNavigation() {
   for (const char *name : {"complet.epub", "enorme.epub", "long.txt"}) {
     Book book(inBooks(name));
-    while (book.step()) {}
+    while (book.step()) {
+    }
     TestMetrics metrics;
     Pager pager(book, metrics);
     Reading r;
@@ -197,7 +208,8 @@ void testNavigation() {
       ok = prepare(pager, r);
       if (pager.revision() == revision) break;  // start of the book
       const Page &p = *pager.page();
-      ok = ok && (p.chapter == chapter ? p.start < start && (p.start == 0 || p.end <= start + 200) : p.last && start == 0);
+      ok = ok &&
+           (p.chapter == chapter ? p.start < start && (p.start == 0 || p.end <= start + 200) : p.last && start == 0);
       if (p.chapter == chapter && p.end < start) {
         // A heading was pushed to the next page: that page must start there.
         pager.turn(1);
@@ -223,13 +235,15 @@ void testNavigation() {
   }
 
   Book book(inBooks("enorme.epub"));
-  while (book.step()) {}
+  while (book.step()) {
+  }
   TestMetrics metrics;
   Pager pager(book, metrics);
   Reading r;
   pager.goToEntry(book.toc().size() - 1);
   prepare(pager, r);
-  check(pager.page() && pager.page()->text.compare(0, 6, "Partie") == 0 && pager.page()->toc == static_cast<int>(book.toc().size()) - 1,
+  check(pager.page() && pager.page()->text.compare(0, 6, "Partie") == 0 &&
+            pager.page()->toc == static_cast<int>(book.toc().size()) - 1,
         "reader: jump to an anchor at the end of a 5 MB chapter");
 }
 
@@ -332,7 +346,8 @@ void testApp() {
   save("reader-9-shapes2");
   tap(270, 500);
   tap(270, 530);
-  check(shows("Trois textes & quelques formes") && shows("Gustave Flaubert") && shows(" %"), "reader: started book, with its progress");
+  check(shows("Trois textes & quelques formes") && shows("Gustave Flaubert") && shows(" %"),
+        "reader: started book, with its progress");
   save("reader-10-started");
 
   // The started book now comes first; the home button saves the exact page.
@@ -345,7 +360,8 @@ void testApp() {
   tap(270, 130);
   home();
   storage::read("/cache/reader.txt", saved);
-  check(saved.substr(0, saved.find('\n')) == line && line.find("\t0\t") != std::string::npos, "reader: exact resume after the home button");
+  check(saved.substr(0, saved.find('\n')) == line && line.find("\t0\t") != std::string::npos,
+        "reader: exact resume after the home button");
 
   // End of the book: the menu opens instead of doing nothing.
   openReader();
@@ -413,7 +429,10 @@ void testApp() {
   static lv_indev_drv_t drv;
   lv_indev_drv_init(&drv);
   drv.type = LV_INDEV_TYPE_POINTER;
-  drv.read_cb = [](lv_indev_drv_t *, lv_indev_data_t *d) { d->point = finger.point; d->state = finger.state; };
+  drv.read_cb = [](lv_indev_drv_t *, lv_indev_data_t *d) {
+    d->point = finger.point;
+    d->state = finger.state;
+  };
   lv_indev_t *indev = lv_indev_drv_register(&drv);
   for (int i = count ? atoi(count) : 300; i > 0; i--) {
     if (shows("Dashboard")) openReader();

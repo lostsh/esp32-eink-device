@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #ifndef LV_CONF_H
 #define LV_CONF_H
 // Only the differences from the LVGL 8.4 defaults are listed here.

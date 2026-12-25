@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "gps_board.h"
 
 #include <Arduino.h>
@@ -14,14 +16,17 @@ namespace {
 bool supplied = false;  // by the GPS; the radio may supply it too
 uint32_t onS = 0;       // since power-on
 uint32_t moduleBaud = 9600;
-std::string line;       // received, not read yet
+std::string line;  // received, not read yet
 
 struct Port {
   uint32_t baud = 0;  // 0: closed
   explicit operator bool() const { return baud; }
   void setRxBufferSize(size_t) {}
   void begin(uint32_t b, int, int, int) { baud = b; }
-  void end() { baud = 0; line.clear(); }
+  void end() {
+    baud = 0;
+    line.clear();
+  }
   void flush() {}
   void updateBaudRate(uint32_t b) { baud = b; }
   size_t available() const { return line.size(); }
@@ -33,7 +38,9 @@ struct Port {
   }
   void write(uint8_t) {}
   void write(const uint8_t *data, size_t size) {
-    if (baud == moduleBaud && std::string(reinterpret_cast<const char *>(data), size).find("PCAS01,3") != std::string::npos) moduleBaud = 38400;
+    if (baud == moduleBaud &&
+        std::string(reinterpret_cast<const char *>(data), size).find("PCAS01,3") != std::string::npos)
+      moduleBaud = 38400;
   }
 } port;
 
@@ -82,7 +89,9 @@ void GpsBoard::second() {
   onS++;
   poweredS++;
   if (mute || !port) return;
-  if (port.baud == moduleBaud) line += module.burst(utc, walker, sky && onS >= static_cast<uint32_t>(coldS));
-  else line += std::string(200, '\xF0');
+  if (port.baud == moduleBaud)
+    line += module.burst(utc, walker, sky && onS >= static_cast<uint32_t>(coldS));
+  else
+    line += std::string(200, '\xF0');
   if (line.size() > 4096) line.resize(4096);
 }

@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 // Tolerant XML/HTML reader, streaming and with bounded memory. It builds no tree and does not
 // check nesting: a malformed book can still be read.
@@ -43,11 +45,11 @@ class Markup {
   Handler &handler_;
   Decoder decoder_;
   State state_ = Text;
-  std::string token_;     // current tag, entity or start of declaration
-  std::string rawName_;   // element whose contents are ignored: script or style
+  std::string token_;    // current tag, entity or start of declaration
+  std::string rawName_;  // element whose contents are ignored: script or style
   char quote_ = 0, last_ = 0;
   bool overflow_ = false;
-  int depth_ = 0;         // brackets of a DOCTYPE, or closing characters already matched
+  int depth_ = 0;  // brackets of a DOCTYPE, or closing characters already matched
 };
 
 }  // namespace reader

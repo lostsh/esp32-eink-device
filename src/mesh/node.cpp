@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "node.h"
 
 #include <stdio.h>
@@ -9,10 +11,10 @@
 
 namespace messaging {
 
-static constexpr uint32_t kQueueTimeoutMs = 60 * 1000;     // channel busy or radio silent
-static constexpr uint32_t kAnnouncePeriodMs = 60 * 1000;   // an announcement is relayed by the whole network
+static constexpr uint32_t kQueueTimeoutMs = 60 * 1000;       // channel busy or radio silent
+static constexpr uint32_t kAnnouncePeriodMs = 60 * 1000;     // an announcement is relayed by the whole network
 static constexpr uint32_t kFirstPlausibleTime = 1767225600;  // January 1, 2026
-static constexpr uint8_t kFavourite = 1;  // MeshCore flag: never replaced when the list is full
+static constexpr uint8_t kFavourite = 1;                     // MeshCore flag: never replaced when the list is full
 
 static constexpr char kPublicName[] = "Public";
 static constexpr uint8_t kPublicKey[16] = {0x8b, 0x33, 0x87, 0xe9, 0xc5, 0xcd, 0xea, 0x6a,
@@ -166,8 +168,10 @@ mesh::DispatcherAction Node::onRecvPacket(mesh::Packet *packet) {
     case PAYLOAD_TYPE_TXT_MSG:
     case PAYLOAD_TYPE_GRP_TXT:
     case PAYLOAD_TYPE_ADVERT:
-    case PAYLOAD_TYPE_MULTIPART: return BaseChatMesh::onRecvPacket(packet);
-    default: return ACTION_RELEASE;
+    case PAYLOAD_TYPE_MULTIPART:
+      return BaseChatMesh::onRecvPacket(packet);
+    default:
+      return ACTION_RELEASE;
   }
 }
 
@@ -518,14 +522,22 @@ void Node::setPower(int dbm) {
 
 const char *describe(Result result) {
   switch (result) {
-    case Result::Ok: return "";
-    case Result::NoRadio: return "No radio";
-    case Result::Forbidden: return "Transmission is disabled";
-    case Result::AirtimeSpent: return "Airtime used up, try again later";
-    case Result::TooSoon: return "Already announced, wait a minute";
-    case Result::TooLong: return "Message too long";
-    case Result::Unknown: return "Cannot send";
-    case Result::Full: return "No room left";
+    case Result::Ok:
+      return "";
+    case Result::NoRadio:
+      return "No radio";
+    case Result::Forbidden:
+      return "Transmission is disabled";
+    case Result::AirtimeSpent:
+      return "Airtime used up, try again later";
+    case Result::TooSoon:
+      return "Already announced, wait a minute";
+    case Result::TooLong:
+      return "Message too long";
+    case Result::Unknown:
+      return "Cannot send";
+    case Result::Full:
+      return "No room left";
   }
   return "";
 }
@@ -627,7 +639,8 @@ bool Node::loadSettings(const std::string &data) {
   memcpy(&s, body, sizeof s);
   s.name[sizeof s.name - 1] = 0;
   strcpy(settings_.name, s.name);
-  settings_.consent = s.consent <= static_cast<uint8_t>(Consent::Granted) ? static_cast<Consent>(s.consent) : Consent::Unasked;
+  settings_.consent =
+      s.consent <= static_cast<uint8_t>(Consent::Granted) ? static_cast<Consent>(s.consent) : Consent::Unasked;
   setPower(s.power);
   for (int i = 1; i < MAX_GROUP_CHANNELS; i++) {
     s.channels[i].name[kNameSize - 1] = 0;

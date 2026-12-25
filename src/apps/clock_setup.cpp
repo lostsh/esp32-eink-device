@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -31,9 +33,12 @@ class ClockSetup : public App {
                                "sets the clock at every update.");
     lv_label_set_long_mode(note, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(note, lv_pct(100));
-    lv_obj_t *save = ui::button(root, "Save", [](lv_event_t *e) {
-      if (rtc::set(static_cast<ClockSetup *>(lv_event_get_user_data(e))->draft_)) app_manager::open(settings);
-    }, this);
+    lv_obj_t *save = ui::button(
+        root, "Save",
+        [](lv_event_t *e) {
+          if (rtc::set(static_cast<ClockSetup *>(lv_event_get_user_data(e))->draft_)) app_manager::open(settings);
+        },
+        this);
     lv_obj_set_width(save, lv_pct(100));
     show();
   }
@@ -81,18 +86,29 @@ class ClockSetup : public App {
 
   void change(int field, int step) {
     switch (field) {
-      case Day: draft_.tm_mday = wrap(draft_.tm_mday + step, 1, monthDays()); break;
-      case Month: draft_.tm_mon = wrap(draft_.tm_mon + step, 0, 12); break;
-      case Year: draft_.tm_year = wrap(draft_.tm_year + 1900 + step, kFirstYear, kLastYear - kFirstYear + 1) - 1900; break;
-      case Hour: draft_.tm_hour = wrap(draft_.tm_hour + step, 0, 24); break;
-      case Minute: draft_.tm_min = wrap(draft_.tm_min + step, 0, 60); break;
+      case Day:
+        draft_.tm_mday = wrap(draft_.tm_mday + step, 1, monthDays());
+        break;
+      case Month:
+        draft_.tm_mon = wrap(draft_.tm_mon + step, 0, 12);
+        break;
+      case Year:
+        draft_.tm_year = wrap(draft_.tm_year + 1900 + step, kFirstYear, kLastYear - kFirstYear + 1) - 1900;
+        break;
+      case Hour:
+        draft_.tm_hour = wrap(draft_.tm_hour + step, 0, 24);
+        break;
+      case Minute:
+        draft_.tm_min = wrap(draft_.tm_min + step, 0, 60);
+        break;
     }
     draft_.tm_mday = LV_MIN(draft_.tm_mday, monthDays());  // January 31, then February
     show();
   }
 
   void show() {
-    const int values[kFields] = {draft_.tm_mday, draft_.tm_mon + 1, draft_.tm_year + 1900, draft_.tm_hour, draft_.tm_min};
+    const int values[kFields] = {draft_.tm_mday, draft_.tm_mon + 1, draft_.tm_year + 1900, draft_.tm_hour,
+                                 draft_.tm_min};
     for (int i = 0; i < kFields; i++) {
       char text[12];
       snprintf(text, sizeof text, "%02d", values[i]);

@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Yohann Vernhes
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Builds firmware-merged.bin, which can be flashed at address 0x0 from any machine."""
 Import("env")
 

@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 // The real src/hal/gps_service.cpp on PC, with a simulated L76K on its serial port.
 #include "gps/service.h"
@@ -9,11 +11,11 @@ struct GpsBoard {
   int64_t utc = kChristmas;  // true time
   bool sky = true;           // satellites in view
   bool mute = false;
-  int coldS = 30;            // from power-on to the first position
-  uint32_t poweredS = 0;     // total time with the supply on
+  int coldS = 30;         // from power-on to the first position
+  uint32_t poweredS = 0;  // total time with the supply on
 
-  void begin();  // boot; from now on gps::* is the real service
-  void end();    // back to the fake one
+  void begin();   // boot; from now on gps::* is the real service
+  void end();     // back to the fake one
   void second();  // time goes by, by one second; lv_tick must follow
 };
 extern GpsBoard gpsBoard;

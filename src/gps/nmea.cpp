@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "nmea.h"
 
 #include <string.h>
@@ -67,7 +69,8 @@ static bool integer(const char *s, int low, int high, int &out) {
 static bool timeOfDay(const char *s, int32_t &ms) {
   int h, m, sec;
   double fraction = 0;
-  if (strlen(s) < 6 || !integer(s, 2, 0, 23, h) || !integer(s + 2, 2, 0, 59, m) || !integer(s + 4, 2, 0, 59, sec)) return false;
+  if (strlen(s) < 6 || !integer(s, 2, 0, 23, h) || !integer(s + 2, 2, 0, 59, m) || !integer(s + 4, 2, 0, 59, sec))
+    return false;
   if (s[6] && (s[6] != '.' || (s[7] && !number(s + 6, fraction)))) return false;
   ms = ((h * 60 + m) * 60 + sec) * 1000 + static_cast<int>(fraction * 1000);
   return true;
@@ -109,8 +112,10 @@ bool Decoder::push(char c, int64_t now, Epoch &done) {
     line_[size_] = 0;
     return sentence(done);
   }
-  if (c < 0x20 || c > 0x7E || size_ == kMaxLine) inside_ = false;
-  else line_[size_++] = c;
+  if (c < 0x20 || c > 0x7E || size_ == kMaxLine)
+    inside_ = false;
+  else
+    line_[size_++] = c;
   return false;
 }
 
@@ -139,8 +144,12 @@ bool Decoder::sentence(Epoch &done) {
     if (p) *p++ = 0;
   }
   if (strlen(f[0]) != 5 || (f[0][0] != 'G' && strncmp(f[0], "BD", 2))) return false;
-  static const struct { char name[4]; Kind kind; int fields; } kKinds[] = {
-      {"GGA", GGA, 10}, {"RMC", RMC, 10}, {"GSA", GSA, 17}, {"GSV", GSV, 4}, {"VTG", VTG, 8}, {"ZDA", ZDA, 5}};
+  static const struct {
+    char name[4];
+    Kind kind;
+    int fields;
+  } kKinds[] = {{"GGA", GGA, 10}, {"RMC", RMC, 10}, {"GSA", GSA, 17},
+                {"GSV", GSV, 4},  {"VTG", VTG, 8},  {"ZDA", ZDA, 5}};
   for (const auto &k : kKinds) {
     if (strcmp(f[0] + 2, k.name)) continue;
     if (n < k.fields) return false;
@@ -148,7 +157,8 @@ bool Decoder::sentence(Epoch &done) {
     int32_t time = -1;
     const bool timed = k.kind & (GGA | RMC | ZDA);
     if (timed) timeOfDay(f[1], time);
-    const bool next = (time >= 0 && epoch_.timeOfDayMs >= 0 && time != epoch_.timeOfDayMs) || (timed && (kinds_ & k.kind));
+    const bool next =
+        (time >= 0 && epoch_.timeOfDayMs >= 0 && time != epoch_.timeOfDayMs) || (timed && (kinds_ & k.kind));
     bool complete = next && take(done);
     if (timed && !(kinds_ & (GGA | RMC | ZDA))) epoch_.at = lineAt_;
     if (time >= 0) epoch_.timeOfDayMs = time;
@@ -164,7 +174,8 @@ bool Decoder::sentence(Epoch &done) {
 
 void Decoder::position(const char *const *f) {
   double latitude, longitude;
-  if (angle(f[0], f[1], "NS", 90, latitude) && angle(f[2], f[3], "EW", 180, longitude) && (latitude != 0 || longitude != 0)) {
+  if (angle(f[0], f[1], "NS", 90, latitude) && angle(f[2], f[3], "EW", 180, longitude) &&
+      (latitude != 0 || longitude != 0)) {
     epoch_.latitude = latitude;
     epoch_.longitude = longitude;
     hasPosition_ = true;
@@ -194,7 +205,8 @@ void Decoder::merge(Kind kind, const char *const *f, int n) {
       }
       epoch_.hasCourse = number(f[8], 0, 360, epoch_.courseDeg);
       int d, m, y;
-      if (strlen(f[9]) == 6 && integer(f[9], 2, 1, 31, d) && integer(f[9] + 2, 2, 1, 12, m) && integer(f[9] + 4, 2, 0, 99, y))
+      if (strlen(f[9]) == 6 && integer(f[9], 2, 1, 31, d) && integer(f[9] + 2, 2, 1, 12, m) &&
+          integer(f[9] + 4, 2, 0, 99, y))
         date(2000 + y, m, d, epoch_.day);
       break;
     }

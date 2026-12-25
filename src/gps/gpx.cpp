@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "gpx.h"
 
 #include <stdio.h>
@@ -27,7 +29,8 @@ static std::string blank(size_t size) { return std::string(size - 1, ' ') + '\n'
 static std::string angle(int32_t v) {
   char s[16];
   const uint32_t a = std::abs(v);
-  snprintf(s, sizeof s, "%s%u.%07u", v < 0 ? "-" : "", static_cast<unsigned>(a / 10000000), static_cast<unsigned>(a % 10000000));
+  snprintf(s, sizeof s, "%s%u.%07u", v < 0 ? "-" : "", static_cast<unsigned>(a / 10000000),
+           static_cast<unsigned>(a % 10000000));
   return s;
 }
 
@@ -106,8 +109,11 @@ bool GpxWriter::create() {
       "<gpx version=\"1.1\" creator=\"T5 E-Paper S3 Pro\" xmlns=\"http://www.topografix.com/GPX/1/1\""
       " xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\""
       " xsi:schemaLocation=\"http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd\">\n"
-      "<metadata><time>" + iso(points_[0].utc) + "</time></metadata>\n"
-      "<trk><name>" + title + "</name><trkseg>\n";
+      "<metadata><time>" +
+      iso(points_[0].utc) +
+      "</time></metadata>\n"
+      "<trk><name>" +
+      title + "</name><trkseg>\n";
   size_t count;
   uint32_t tail;
   const std::string points = batch(header.size(), true, count, tail);

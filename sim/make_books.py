@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Yohann Vernhes
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Builds the reader's test books in sim/sd/books: valid, damaged and hostile.
 
 Public domain texts (Flaubert, Hugo, Verne) or written for the occasion. In French, to test hyphenation and accents.

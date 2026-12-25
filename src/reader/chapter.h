@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 // A chapter converted on the fly to simple tagged text, kept in a bounded window.
 //
@@ -70,9 +72,9 @@ class TextBuilder {
 
   TextStore &store_;
   std::string text_;
-  std::string marker_;       // bullet or number, written with the first character
+  std::string marker_;  // bullet or number, written with the first character
   Kind kind_ = Body;
-  uint32_t last_ = 0;        // last character written, for combining accents
+  uint32_t last_ = 0;  // last character written, for combining accents
   size_t lastAt_ = 0;
   bool italic_ = false, bold_ = false, italicOn_ = false, boldOn_ = false;
   bool space_ = false, content_ = false, blank_ = false, gap_ = false, continued_ = false, failed_ = false;

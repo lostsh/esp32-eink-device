@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 // E-ink panel. No Arduino type: the simulator provides a fake version (sim/display_sim.cpp).
 

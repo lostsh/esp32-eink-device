@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 // The device's MeshCore node: protocol, contacts, history, transmission limits.
 // No hardware here, so that two nodes can be connected in a test on PC. Nothing is
@@ -176,7 +178,7 @@ class Node : private BaseChatMesh {
   struct Flight {
     uint32_t message = 0;
     bool active = false;
-    bool onAir = false;     // transmitted, acknowledgement expected
+    bool onAir = false;  // transmitted, acknowledgement expected
     int attempt = 0;
     uint32_t acks[kAttempts] = {};
     uint32_t ackTimeout = 0;
@@ -216,7 +218,8 @@ class Node : private BaseChatMesh {
   void onContactPathUpdated(const ContactInfo &) override { contactsDirty = true; }
   ContactInfo *processAck(const uint8_t *data) override;
   void onMessageRecv(const ContactInfo &contact, mesh::Packet *, uint32_t sentAt, const char *text) override;
-  void onChannelMessageRecv(const mesh::GroupChannel &channel, mesh::Packet *, uint32_t sentAt, const char *text) override;
+  void onChannelMessageRecv(const mesh::GroupChannel &channel, mesh::Packet *, uint32_t sentAt,
+                            const char *text) override;
   void logTx(mesh::Packet *packet, int) override { sent(packet, true); }
   void logTxFail(mesh::Packet *packet, int) override { sent(packet, false); }
   uint32_t calcFloodTimeoutMillisFor(uint32_t airtime) const override;

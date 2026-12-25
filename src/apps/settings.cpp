@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include <stdarg.h>
 #include <stdio.h>
 
@@ -25,8 +27,10 @@ class Settings : public App {
     radio_ = row(root, "LoRa 869.618 MHz");
     set(radio_, "%s", s.radio ? "listening" : hal::radioWanted() ? "missing" : "off");
     lv_obj_t *sd = row(root, "SD card");
-    if (s.sd) set(sd, "%u MB", static_cast<unsigned>(s.sdSizeMb));
-    else set(sd, "missing");
+    if (s.sd)
+      set(sd, "%u MB", static_cast<unsigned>(s.sdSizeMb));
+    else
+      set(sd, "missing");
     set(row(root, "Touch, charger"), "%s, %s", s.touch ? s.touch : "missing", s.charger ? "OK" : "missing");
     memory_ = row(root, "Free memory");
     test_ = row(root, "SPI bus test");
@@ -95,8 +99,10 @@ class Settings : public App {
   void refresh() {
     refreshedAt_ = lv_tick_get();
     const hal::Battery b = hal::battery();
-    if (b.valid) set(battery_, "%d %%, %d mV, %+d mA", b.percent, b.millivolts, b.milliamps);
-    else set(battery_, "gauge missing");
+    if (b.valid)
+      set(battery_, "%d %%, %d mV, %+d mA", b.percent, b.millivolts, b.milliamps);
+    else
+      set(battery_, "gauge missing");
 
     tm now;
     char text[32] = "not set yet";
@@ -104,14 +110,18 @@ class Settings : public App {
     set(clock_, "%s", hal::status().rtc ? text : "missing");
 
     const power::Stats p = power::stats();
-    if (p.blocked) set(sleep_, "%s", p.blocked);
-    else set(sleep_, "%u %% of the time", static_cast<unsigned>(p.uptimeS ? uint64_t{p.asleepS} * 100 / p.uptimeS : 0));
+    if (p.blocked)
+      set(sleep_, "%s", p.blocked);
+    else
+      set(sleep_, "%u %% of the time", static_cast<unsigned>(p.uptimeS ? uint64_t{p.asleepS} * 100 / p.uptimeS : 0));
     set(wakes_, "screen %u, radio %u", static_cast<unsigned>(p.touch), static_cast<unsigned>(p.radio));
 
     if (hal::status().radio) {
       const hal::RadioStats r = hal::radioStats();
-      if (r.packets) set(radio_, "%u packets, %d dBm", static_cast<unsigned>(r.packets), static_cast<int>(r.rssi));
-      else set(radio_, "listening, 0 packets");
+      if (r.packets)
+        set(radio_, "%u packets, %d dBm", static_cast<unsigned>(r.packets), static_cast<int>(r.rssi));
+      else
+        set(radio_, "listening, 0 packets");
     }
     set(memory_, "%u KB + %u KB PSRAM", static_cast<unsigned>(hal::freeHeap() / 1024),
         static_cast<unsigned>(hal::freePsram() / 1024));
@@ -122,8 +132,11 @@ class Settings : public App {
     if (t.state == shown_) return;
     shown_ = t.state;
     switch (t.state) {
-      case hal::BusTest::Idle: return;
-      case hal::BusTest::Running: set(test_, "running…"); return;
+      case hal::BusTest::Idle:
+        return;
+      case hal::BusTest::Running:
+        set(test_, "running…");
+        return;
       case hal::BusTest::Passed:
         set(test_, "OK, %u radio cmds, %u ms", static_cast<unsigned>(t.radioOps), static_cast<unsigned>(t.millis));
         return;
@@ -139,9 +152,12 @@ class Settings : public App {
     set(autoSleep_, "Auto sleep: %s", power::autoSleep() ? "on" : "off");
     lv_obj_set_style_text_align(autoOff_, LV_TEXT_ALIGN_CENTER, 0);
     const char *paused = power::autoOffPaused();
-    if (!power::autoOffHours()) set(autoOff_, "Auto off: never");
-    else if (paused) set(autoOff_, "Auto off: %d h\npaused (%s)", power::autoOffHours(), paused);
-    else set(autoOff_, "Auto off: %d h", power::autoOffHours());
+    if (!power::autoOffHours())
+      set(autoOff_, "Auto off: never");
+    else if (paused)
+      set(autoOff_, "Auto off: %d h\npaused (%s)", power::autoOffHours(), paused);
+    else
+      set(autoOff_, "Auto off: %d h", power::autoOffHours());
   }
 
   static Settings *self(lv_event_t *e) { return static_cast<Settings *>(lv_event_get_user_data(e)); }

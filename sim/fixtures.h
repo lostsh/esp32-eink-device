@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include <stdio.h>
 #include <stdlib.h>
@@ -6,11 +8,14 @@
 
 #include "feeds/byte_source.h"
 
-// Real responses from the services, recorded on December 25, 2026.
+// Responses in the format of the services on December 25, 2026. The articles of LinuxFr and Lobsters are invented.
 inline std::string fixture(const char *name) {
   const std::string path = std::string("sim/fixtures/") + name;
   FILE *f = fopen(path.c_str(), "rb");
-  if (!f) { perror(path.c_str()); exit(1); }
+  if (!f) {
+    perror(path.c_str());
+    exit(1);
+  }
   std::string out;
   for (int c; (c = fgetc(f)) != EOF;) out += static_cast<char>(c);
   fclose(f);

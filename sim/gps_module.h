@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 // Simulated L76K: its sentences for a walker whose true position is known.
 #include <math.h>
@@ -57,7 +59,8 @@ struct Module {
     for (Drift *d : {&east, &north}) d->tau = 60;
     up.tau = 150;
     vEast.tau = vNorth.tau = 3;
-    if (!settled) for (Drift *d : {&east, &north, &up}) d->step(rng, 1e6);
+    if (!settled)
+      for (Drift *d : {&east, &north, &up}) d->step(rng, 1e6);
     settled = true;
   }
   // The usual sentences of the L76K, in its order. `fix` false: searching.
@@ -69,9 +72,9 @@ struct Module {
     const std::string time = format("%02d%02d%02d.000", d.tm_hour, d.tm_min, d.tm_sec);
     std::string s;
     if (!fix) {
-      s = sentence("GNGGA,,,,,,0,00,25.5,,,,,,") + sentence("GNGLL,,,,,,V,N") + sentence("GNGSA,A,1,,,,,,,,,,,,,25.5,25.5,25.5,1") +
-          sentence("GPGSV,1,1,02,05,,,18,12,,,21,0") + sentence("GNRMC,,V,,,,,,,,,,N,V") + sentence("GNZDA,,,,,,") +
-          sentence("GPTXT,01,01,01,ANTENNA OK");
+      s = sentence("GNGGA,,,,,,0,00,25.5,,,,,,") + sentence("GNGLL,,,,,,V,N") +
+          sentence("GNGSA,A,1,,,,,,,,,,,,,25.5,25.5,25.5,1") + sentence("GPGSV,1,1,02,05,,,18,12,,,21,0") +
+          sentence("GNRMC,,V,,,,,,,,,,N,V") + sentence("GNZDA,,,,,,") + sentence("GPTXT,01,01,01,ANTENNA OK");
       return s;
     }
     const double e = w.east + east.value + white(0.2), n = w.north + north.value + white(0.2);
@@ -80,14 +83,17 @@ struct Module {
     const std::string place = coordinate(latitude, 2, "NS") + "," + coordinate(longitude, 3, "EW");
     double course = atan2(ve, vn) * 180 / M_PI;
     if (course < 0) course += 360;
-    s = sentence("GNGGA," + time + "," + place + format(",1,%02d,%.1f,%.1f,M,50.1,M,,", used, hdop, w.altitude + up.value + white(0.3)));
+    s = sentence("GNGGA," + time + "," + place +
+                 format(",1,%02d,%.1f,%.1f,M,50.1,M,,", used, hdop, w.altitude + up.value + white(0.3)));
     s += sentence("GNGLL," + place + "," + time + ",A,A");
     s += sentence(format("GNGSA,A,3,05,12,15,18,24,25,29,,,,,,%.1f,%.1f,1.1,1", hdop * 1.6, hdop));
     s += sentence(format("GNGSA,A,3,19,20,22,29,35,,,,,,,,%.1f,%.1f,1.1,4", hdop * 1.6, hdop));
     s += sentence("GPGSV,2,1,07,05,43,190,31,12,28,240,38,15,51,300,41,18,63,050,44,0");
     s += sentence("GPGSV,2,2,07,24,20,140,29,25,14,270,,29,33,090,35,0");
     s += sentence("BDGSV,1,1,03,19,44,100,36,20,55,200,39,22,18,310,27,0");
-    s += sentence("GNRMC," + time + ",A," + place + format(",%.2f,%.2f,%02d%02d%02d,,,A,V", hypot(ve, vn) / 0.514444, course, d.tm_mday, d.tm_mon + 1, d.tm_year % 100));
+    s += sentence("GNRMC," + time + ",A," + place +
+                  format(",%.2f,%.2f,%02d%02d%02d,,,A,V", hypot(ve, vn) / 0.514444, course, d.tm_mday, d.tm_mon + 1,
+                         d.tm_year % 100));
     s += sentence(format("GNVTG,%.2f,T,,M,%.2f,N,%.2f,K,A", course, hypot(ve, vn) / 0.514444, hypot(ve, vn) * 3.6));
     s += sentence("GNZDA," + time + format(",%02d,%02d,%d,00,00", d.tm_mday, d.tm_mon + 1, d.tm_year + 1900));
     return s + sentence("GPTXT,01,01,01,ANTENNA OK");

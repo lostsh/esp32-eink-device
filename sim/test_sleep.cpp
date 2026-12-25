@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Sleep screen: how it starts, what it shows, how it ends.
 #include "gps_sim.h"
 #include "hal/hal.h"
@@ -31,7 +33,8 @@ void testSleep() {
 
   int before = refreshes;
   side();
-  check(asleep() && shows("Sleeping since 14:05") && shows("82 %") && shows("GPS: off") && shows("Radio: off") && shows("SD card: OK"),
+  check(asleep() && shows("Sleeping since 14:05") && shows("82 %") && shows("GPS: off") && shows("Radio: off") &&
+            shows("SD card: OK"),
         "sleep: the side button on the home screen, with the state of the device");
   check(refreshes == before + 1, "sleep: drawn in one refresh");
   save("sleep-1-nothing-on");
@@ -66,7 +69,9 @@ void testSleep() {
   run(4 * 60000);
   check(!shows("Hold the side button"), "sleep: not before five minutes");
   run(70000);
-  check(asleep() && shows("GPS: every 10 min") && shows("Track: 12 points, 4.2 km"), "sleep: alone after five minutes, with the hike in progress");
+  check(asleep() && shows("GPS: every 10 min") && shows("Track: 12 points, 4.2 km"),
+        "sleep: alone after five minutes, with the hike in progress");
+  save("sleep-4-recording");
   hal::setRadio(true);
   before = refreshes;
   gpsSim.status.track.error = "SD card removed";

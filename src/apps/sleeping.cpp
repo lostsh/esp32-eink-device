@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include <stdarg.h>
 #include <stdio.h>
 
@@ -38,7 +40,8 @@ std::string gpsLine(const gps::Status &s) {
 
 std::string trackLine(const gps::Track &t) {
   if (!t.points) return "Track: no point yet";
-  return format("Track: %u point%s, %.1f km", static_cast<unsigned>(t.points), t.points > 1 ? "s" : "", t.distanceM / 1000.f);
+  return format("Track: %u point%s, %.1f km", static_cast<unsigned>(t.points), t.points > 1 ? "s" : "",
+                t.distanceM / 1000.f);
 }
 
 std::string radioLine() {
@@ -60,7 +63,8 @@ class Sleeping : public App {
     lv_obj_align(battery_, LV_ALIGN_TOP_RIGHT, -kMargin, 16);
     body_ = line(banner, &font_ui_24, kBodyY);
     lv_obj_set_style_text_line_space(body_, kLineHeight - lv_font_get_line_height(&font_ui_24), 0);
-    lv_obj_align(ui::label(banner, &font_ui_24, "Hold the side button 1 second to wake"), LV_ALIGN_BOTTOM_LEFT, kMargin, -20);
+    lv_obj_align(ui::label(banner, &font_ui_24, "Hold the side button 1 second to wake"), LV_ALIGN_BOTTOM_LEFT, kMargin,
+                 -20);
     knowsSince_ = rtc::now(&since_);
     write();
   }
@@ -106,7 +110,8 @@ class Sleeping : public App {
     ui::setText(title_, title.c_str());
 
     const hal::Battery b = hal::battery();
-    ui::setText(battery_, b.valid ? format("%s%d %%", b.milliamps > 0 ? LV_SYMBOL_CHARGE " " : "", b.percent).c_str() : "");
+    ui::setText(battery_,
+                b.valid ? format("%s%d %%", b.milliamps > 0 ? LV_SYMBOL_CHARGE " " : "", b.percent).c_str() : "");
 
     const gps::Status g = gps::status();
     const int unread = messaging::unread();

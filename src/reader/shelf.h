@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 // Books on the card and reading progress, kept in /cache/reader.txt.
 #include <stdint.h>

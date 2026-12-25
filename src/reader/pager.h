@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 // Navigation in an open book. All the work is split into short steps: the requested page
 // first, then the next and the previous ones, ready before the reader turns the page.
@@ -31,8 +33,8 @@ class Pager {
     enum State { Pending, Ready, None } state = None;  // None: there is no such page
     enum Mode { From, Before, End, Entry } mode = From;
     size_t chapter = 0;
-    uint32_t at = 0;       // position (From, Before) or table entry (Entry)
-    int direction = 1;     // where to go on if the chapter is empty
+    uint32_t at = 0;    // position (From, Before) or table entry (Entry)
+    int direction = 1;  // where to go on if the chapter is empty
     Page page;
   };
 

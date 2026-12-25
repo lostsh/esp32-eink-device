@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 // What frames transmission: legal airtime, user consent, queue.
 #include "node.h"
 

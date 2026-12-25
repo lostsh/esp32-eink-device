@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "radio.h"
 
 #include <Arduino.h>
@@ -13,9 +15,8 @@ namespace radio {
 
 static constexpr float kTcxoVolts = 2.4;
 static constexpr RadioLibIrqFlags_t kRxFlags = RADIOLIB_IRQ_RX_DEFAULT_FLAGS | (1UL << RADIOLIB_IRQ_PREAMBLE_DETECTED);
-static constexpr uint32_t kActivityFlags =
-    RADIOLIB_SX126X_IRQ_PREAMBLE_DETECTED | RADIOLIB_SX126X_IRQ_SYNC_WORD_VALID | RADIOLIB_SX126X_IRQ_HEADER_VALID |
-    RADIOLIB_SX126X_IRQ_HEADER_ERR;
+static constexpr uint32_t kActivityFlags = RADIOLIB_SX126X_IRQ_PREAMBLE_DETECTED | RADIOLIB_SX126X_IRQ_SYNC_WORD_VALID |
+                                           RADIOLIB_SX126X_IRQ_HEADER_VALID | RADIOLIB_SX126X_IRQ_HEADER_ERR;
 
 static SX1262 chip = new Module(PIN_LORA_CS, PIN_LORA_IRQ, PIN_LORA_RST, PIN_LORA_BUSY, SPI);
 static std::atomic<TaskHandle_t> task{nullptr};
@@ -98,7 +99,8 @@ class Driver : public mesh::Radio {
     spi_bus::Lock lock;
     const uint32_t flags = chip.getIrqFlags();
     const bool header = flags & RADIOLIB_SX126X_IRQ_HEADER_VALID;
-    const bool active = (header || (flags & RADIOLIB_SX126X_IRQ_PREAMBLE_DETECTED)) && !(flags & RADIOLIB_SX126X_IRQ_HEADER_ERR);
+    const bool active =
+        (header || (flags & RADIOLIB_SX126X_IRQ_PREAMBLE_DETECTED)) && !(flags & RADIOLIB_SX126X_IRQ_HEADER_ERR);
     if (active && !activity_) activitySince_ = millis();
     activity_ = active && millis() - activitySince_ <= (header ? kPacketMs : kPreambleMs);
     if (!activity_ && (flags & kActivityFlags)) chip.clearIrqFlags(kActivityFlags);

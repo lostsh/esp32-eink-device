@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include <stdio.h>
 
 #include "apps.h"
@@ -23,7 +25,8 @@ class Launcher : public App {
     static const AppInfo *const kTiles[] = {&reader, &mesh, &dashboard, &gps};
     for (int i = 0; i < 4; i++) {
       const AppInfo *app = kTiles[i];
-      lv_obj_t *tile = addTile(root, app, kGap + i % 2 * (kWidth + kGap), kGap + i / 2 * (height + kGap), kWidth, height);
+      lv_obj_t *tile =
+          addTile(root, app, kGap + i % 2 * (kWidth + kGap), kGap + i / 2 * (height + kGap), kWidth, height);
       lv_obj_align(ui::label(tile, &font_icons_96, app->icon), LV_ALIGN_CENTER, 0, -40);
       lv_obj_align(ui::label(tile, &font_ui_32, app->title), LV_ALIGN_CENTER, 0, 66);
       if (app == &mesh) unread_ = addLine(tile);
@@ -84,8 +87,11 @@ class Launcher : public App {
     state_ = state;
     trackAt_ = lv_tick_get();
     char text[32];
-    if (s.track.state == gps::Recording::Idle || trouble) snprintf(text, sizeof text, "%s", state);
-    else snprintf(text, sizeof text, s.track.distanceM < 99950 ? "%s %.1f km" : "%s %.0f km", state, s.track.distanceM / 1000.f);
+    if (s.track.state == gps::Recording::Idle || trouble)
+      snprintf(text, sizeof text, "%s", state);
+    else
+      snprintf(text, sizeof text, s.track.distanceM < 99950 ? "%s %.1f km" : "%s %.0f km", state,
+               s.track.distanceM / 1000.f);
     ui::setText(track_, text);
   }
 

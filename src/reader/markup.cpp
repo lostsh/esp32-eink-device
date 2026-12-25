@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "markup.h"
 
 #include <ctype.h>
@@ -87,9 +89,12 @@ void Markup::flushEntity(bool complete) {
 void Markup::step(char c) {
   switch (state_) {
     case Text:
-      if (c == '<') state_ = TagStart;
-      else if (c == '&') state_ = Entity, token_.clear();
-      else text(c);
+      if (c == '<')
+        state_ = TagStart;
+      else if (c == '&')
+        state_ = Entity, token_.clear();
+      else
+        text(c);
       break;
     case Entity:
       if (c == ';') return flushEntity(true);
@@ -139,22 +144,32 @@ void Markup::step(char c) {
     case Bang:
       token_ += c;
       depth_ = 0;
-      if (token_ == "--") state_ = Comment;
-      else if (token_ == "[CDATA[") state_ = Cdata;
-      else if (strncmp(token_.c_str(), "--", token_.size()) != 0 && strncmp(token_.c_str(), "[CDATA[", token_.size()) != 0) {
-        if (c == '>') state_ = Text;
-        else state_ = Declaration, depth_ = c == '[';
+      if (token_ == "--")
+        state_ = Comment;
+      else if (token_ == "[CDATA[")
+        state_ = Cdata;
+      else if (strncmp(token_.c_str(), "--", token_.size()) != 0 &&
+               strncmp(token_.c_str(), "[CDATA[", token_.size()) != 0) {
+        if (c == '>')
+          state_ = Text;
+        else
+          state_ = Declaration, depth_ = c == '[';
       }
       break;
     case Comment:
-      if (c == '-') depth_ = depth_ < 2 ? depth_ + 1 : 2;
-      else if (c == '>' && depth_ == 2) state_ = Text;
-      else depth_ = 0;
+      if (c == '-')
+        depth_ = depth_ < 2 ? depth_ + 1 : 2;
+      else if (c == '>' && depth_ == 2)
+        state_ = Text;
+      else
+        depth_ = 0;
       break;
     case Cdata:
       if (c == ']') {
-        if (depth_ == 2) text(']');
-        else depth_++;
+        if (depth_ == 2)
+          text(']');
+        else
+          depth_++;
       } else if (c == '>' && depth_ == 2) {
         state_ = Text;
       } else {
@@ -163,9 +178,12 @@ void Markup::step(char c) {
       }
       break;
     case Declaration:
-      if (c == '[') depth_++;
-      else if (c == ']') depth_ -= depth_ > 0;
-      else if (c == '>' && depth_ == 0) state_ = Text;
+      if (c == '[')
+        depth_++;
+      else if (c == ']')
+        depth_ -= depth_ > 0;
+      else if (c == '>' && depth_ == 0)
+        state_ = Text;
       break;
     case Instruction:
       if (c == '>') state_ = Text;

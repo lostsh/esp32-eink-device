@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "gps/service.h"
 
 #include <math.h>
@@ -36,7 +38,7 @@ constexpr int kMapTop = 284, kMapHeight = 196, kLegendHeight = 34;
 constexpr uint32_t kCheckMs = 1000;
 constexpr uint32_t kLookedMs = 10000, kLeftMs = 60000;
 constexpr uint32_t kLeftAfterMs = 60000;
-constexpr uint32_t kReleaseMs = 60;           // the finger is up, its click has been handled
+constexpr uint32_t kReleaseMs = 60;          // the finger is up, its click has been handled
 constexpr uint32_t kHideTimeMs = 5 * 60000;  // no time beats a wrong time, as in the title bar
 constexpr uint32_t kOldS = 5 * 60;           // an older position says its age when it is sent
 
@@ -80,7 +82,8 @@ Quantity duration(uint32_t seconds) {
 }
 
 const char *cardinal(float degrees) {
-  static const char *const kNames[] = {"north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"};
+  static const char *const kNames[] = {"north", "north-east", "east", "south-east",
+                                       "south", "south-west", "west", "north-west"};
   return kNames[(static_cast<int>(lroundf(degrees / 45)) % 8 + 8) % 8];
 }
 
@@ -181,19 +184,24 @@ class Gps : public App {
   std::string signature() const {
     const gps::Track &t = status_.track;
     switch (view_) {
-      case View::Position: return format("P%d %d", static_cast<int>(layout()), resting());
+      case View::Position:
+        return format("P%d %d", static_cast<int>(layout()), resting());
       case View::Track:
-        return format("T%d %d %d %d ", static_cast<int>(t.state), status_.intervalMin, status_.power == gps::Power::Missing,
-                      gps::powerShared()) +
+        return format("T%d %d %d %d ", static_cast<int>(t.state), status_.intervalMin,
+                      status_.power == gps::Power::Missing, gps::powerShared()) +
                t.file + (t.error ? t.error : "");
       case View::Time: {
         time_t unused;
         return format("C%d %d", status_.power == gps::Power::Off, gps::satelliteTime(&unused));
       }
-      case View::Interval: return format("I%d", gps::powerShared());
-      case View::Stop: return format("S%d %d %d %d", recording(), resting(), t.points > 0, t.error != nullptr);
-      case View::Recipients: return format("R%d", messageBlocked() != nullptr);
-      case View::Message: return format("M%d", sent_ ? static_cast<int>(sentState()) : -1);
+      case View::Interval:
+        return format("I%d", gps::powerShared());
+      case View::Stop:
+        return format("S%d %d %d %d", recording(), resting(), t.points > 0, t.error != nullptr);
+      case View::Recipients:
+        return format("R%d", messageBlocked() != nullptr);
+      case View::Message:
+        return format("M%d", sent_ ? static_cast<int>(sentState()) : -1);
     }
     return "";
   }
@@ -210,13 +218,27 @@ class Gps : public App {
     distance_ = duration_ = ascent_ = extra_ = {};
     detail_ = note_ = map_ = legend_ = back_ = heading_ = nullptr;
     switch (view_) {
-      case View::Position: buildPosition(); break;
-      case View::Track: buildTrack(); break;
-      case View::Time: buildTime(); break;
-      case View::Interval: buildInterval(); break;
-      case View::Stop: buildStop(); break;
-      case View::Recipients: buildRecipients(); break;
-      case View::Message: buildMessage(); break;
+      case View::Position:
+        buildPosition();
+        break;
+      case View::Track:
+        buildTrack();
+        break;
+      case View::Time:
+        buildTime();
+        break;
+      case View::Interval:
+        buildInterval();
+        break;
+      case View::Stop:
+        buildStop();
+        break;
+      case View::Recipients:
+        buildRecipients();
+        break;
+      case View::Message:
+        buildMessage();
+        break;
     }
     fill();
     apply(true);
@@ -284,7 +306,9 @@ class Gps : public App {
     (static_cast<Gps *>(lv_event_get_user_data(e))->*Action)();
   }
   template <View Target>
-  void open() { go(Target); }
+  void open() {
+    go(Target);
+  }
 
   int bodyHeight() const { return lv_obj_get_height(root_) - kTabHeight; }
 
@@ -320,7 +344,8 @@ class Gps : public App {
     lv_obj_set_style_bg_opa(r, LV_OPA_COVER, 0);
   }
 
-  lv_obj_t *button(const char *label, lv_event_cb_t action, int y, bool primary = false, int x = kMargin, int width = kInner) {
+  lv_obj_t *button(const char *label, lv_event_cb_t action, int y, bool primary = false, int x = kMargin,
+                   int width = kInner) {
     lv_obj_t *b = ui::button(root_, label, action, this);
     lv_obj_set_width(b, width);
     lv_obj_set_pos(b, x, y);
@@ -396,7 +421,8 @@ class Gps : public App {
 
   void tabs() {
     static const char *const kNames[] = {"Position", "Track", "Time"};
-    static constexpr lv_event_cb_t kActions[] = {on<&Gps::open<View::Position>>, on<&Gps::open<View::Track>>, on<&Gps::open<View::Time>>};
+    static constexpr lv_event_cb_t kActions[] = {on<&Gps::open<View::Position>>, on<&Gps::open<View::Track>>,
+                                                 on<&Gps::open<View::Time>>};
     for (int i = 0; i < 3; i++) {
       const bool active = i == static_cast<int>(view_);
       lv_obj_t *tab = ui::box(root_);
@@ -435,16 +461,20 @@ class Gps : public App {
       case Layout::Off: {
         lv_obj_align(ui::label(root_, &font_icons_96, apps::gps.icon), LV_ALIGN_TOP_MID, 0, 110);
         lv_obj_align(ui::label(root_, &font_ui_32, "The GPS is off"), LV_ALIGN_TOP_MID, 0, 250);
-        lv_obj_t *help = paragraph("Turn it on outside, when you need it: it uses a lot of battery.\n\n"
-                                   "It stays on when you leave this app, until you turn it off here.", 320);
+        lv_obj_t *help = paragraph(
+            "Turn it on outside, when you need it: it uses a lot of battery.\n\n"
+            "It stays on when you leave this app, until you turn it off here.",
+            320);
         lv_obj_set_style_text_align(help, LV_TEXT_ALIGN_CENTER, 0);
         button("Turn on the GPS", on<&Gps::turnOn>, bottom(), true);
         return;
       }
       case Layout::Missing:
         headline("The GPS does not answer", false);
-        paragraph("Its module is powered but silent.\n\nTurn it off, wait a few seconds, then turn it on again. "
-                  "If nothing changes, restart the device.", 96);
+        paragraph(
+            "Its module is powered but silent.\n\nTurn it off, wait a few seconds, then turn it on again. "
+            "If nothing changes, restart the device.",
+            96);
         button("Turn off the GPS", on<&Gps::turnOff>, bottom());
         return;
       case Layout::Search:
@@ -485,23 +515,32 @@ class Gps : public App {
   void fillSearch() {
     const uint32_t minutes = status_.searchingS / 60;
     put(title_, resting() ? "Resting" : "Searching");
-    put(detail_, !resting() ? elapsed(status_.searchingS) : paused() ? "recording paused" : "next try " + nextPoint(), countdown());
+    put(detail_,
+        !resting() ? elapsed(status_.searchingS)
+        : paused() ? "recording paused"
+                   : "next try " + nextPoint(),
+        countdown());
     put(distance_.value, std::to_string(status_.satellitesSeen));
     put(extra_.value, signalName(status_.bestSignalDb));
-    if (resting()) return put(note_, paused() ? "No position yet. The GPS is off during the pause." : "No position yet. The GPS is off until the next try.");
+    if (resting())
+      return put(note_, paused() ? "No position yet. The GPS is off during the pause."
+                                 : "No position yet. The GPS is off until the next try.");
     if (status_.power == gps::Power::Starting) return put(note_, "The GPS is starting.");
     if (minutes >= 3 && !status_.satellitesSeen)
-      return put(note_, "Nothing is heard: the GPS does not work indoors, and hardly behind a window.\n\n"
-                        "Go outside, away from walls, with the screen facing the sky.");
-    put(note_, "Go outside, with a wide view of the sky, and stay still.\n\n"
-               "Each time the GPS is turned on, finding the position takes at least half a minute, and can take several "
-               "under trees or between buildings. It does not work indoors.");
+      return put(note_,
+                 "Nothing is heard: the GPS does not work indoors, and hardly behind a window.\n\n"
+                 "Go outside, away from walls, with the screen facing the sky.");
+    put(note_,
+        "Go outside, with a wide view of the sky, and stay still.\n\n"
+        "Each time the GPS is turned on, finding the position takes at least half a minute, and can take several "
+        "under trees or between buildings. It does not work indoors.");
   }
 
   // Noise moves a still position by a few metres: the digits only follow real moves.
   void settle(const gps::Fix &fix) {
     const float north = (fix.latitude - shown_.latitude) * 111320;
-    const float east = (fix.longitude - shown_.longitude) * 111320 * cosf(fix.latitude * static_cast<float>(M_PI) / 180);
+    const float east =
+        (fix.longitude - shown_.longitude) * 111320 * cosf(fix.latitude * static_cast<float>(M_PI) / 180);
     const float climbed = fabsf(fix.altitudeM - shown_.altitudeM);
     const float altitude = !shown_.hasAltitude || climbed >= 3 ? fix.altitudeM : shown_.altitudeM;
     if (!shown_.valid || fix.speedKmh > 0 || hypotf(north, east) > 15) shown_ = fix;
@@ -514,8 +553,10 @@ class Gps : public App {
     const gps::Fix &fix = status_.fix;
     settle(fix);
     put(title_, fix.valid ? "Position found" : resting() ? "Resting" : hiking() ? "Searching" : "Signal lost");
-    put(detail_, resting() ? paused() ? "recording paused" : "next point " + nextPoint()
-                 : fix.valid ? format("%d satellites", status_.satellitesUsed) : format("%d heard", status_.satellitesSeen),
+    put(detail_,
+        resting()   ? paused() ? "recording paused" : "next point " + nextPoint()
+          : fix.valid ? format("%d satellites", status_.satellitesUsed)
+                    : format("%d heard", status_.satellitesSeen),
         fix.valid || countdown());
     if (filled_ != fix.valid) lv_obj_set_style_bg_opa(dot_, (filled_ = fix.valid) ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
     put(latitude_, format("%.5f°", shown_.latitude));
@@ -548,26 +589,36 @@ class Gps : public App {
   void buildTrack() {
     const gps::Track &t = status_.track;
     tabs();
-    if (!notice_.empty()) banner(notice_);
-    else if (t.error) banner(recording() ? std::string(t.error) + ": nothing is being saved" : loss());
-    else if (recording() && status_.power == gps::Power::Missing) banner("The GPS does not answer: nothing is being saved");
-    else if (recording()) headline(t.state == Mode::Active ? "Recording" : "Paused", t.state == Mode::Active);
-    else headline(t.file.empty() ? "Record a track" : "Track saved", false);
+    if (!notice_.empty())
+      banner(notice_);
+    else if (t.error)
+      banner(recording() ? std::string(t.error) + ": nothing is being saved" : loss());
+    else if (recording() && status_.power == gps::Power::Missing)
+      banner("The GPS does not answer: nothing is being saved");
+    else if (recording())
+      headline(t.state == Mode::Active ? "Recording" : "Paused", t.state == Mode::Active);
+    else
+      headline(t.file.empty() ? "Record a track" : "Track saved", false);
 
     if (!recording() && t.file.empty()) {
-      paragraph("Your path is saved on the SD card as a GPX file, which any map app on a phone or a computer can open.\n\n"
-                "The recording goes on when you leave this app.\n\n"
-                "Keep the device at the top of your bag: the GPS needs to see the sky.", 96);
+      paragraph(
+          "Your path is saved on the SD card as a GPX file, which any map app on a phone or a computer can open.\n\n"
+          "The recording goes on when you leave this app.\n\n"
+          "Keep the device at the top of your bag: the GPS needs to see the sky.",
+          96);
     } else {
       distance_ = field("Distance", kMargin, 82, &font_digits_72);
       duration_ = field("Duration, h:min", kColumn, 82, &font_digits_72);
       ascent_ = field("Ascent", kMargin, 190, &font_digits_48);
-      if (recording() && !status_.intervalMin) speed_ = field("Speed", kColumn, 190, &font_digits_48);
-      else extra_ = field("Points", kColumn, 190, &font_digits_48);
+      if (recording() && !status_.intervalMin)
+        speed_ = field("Speed", kColumn, 190, &font_digits_48);
+      else
+        extra_ = field("Points", kColumn, 190, &font_digits_48);
       addMap();
       const int y = kMapTop + kMapHeight + kLegendHeight + 8;
       if (recording()) {
-        caption(paused() ? "Start, from the pause" : "Back to the start", kMargin, y);  // the current position is not followed
+        caption(paused() ? "Start, from the pause" : "Back to the start", kMargin,
+                y);  // the current position is not followed
         back_ = text(&font_ui_24, kNothing, kMargin, y + 30);
         if (!status_.intervalMin) {
           caption("Heading", kColumn, y);
@@ -579,7 +630,8 @@ class Gps : public App {
       }
     }
     addIntervalButton();
-    if (!recording()) return void(button(t.file.empty() ? "Start recording" : "New recording", on<&Gps::start>, bottom(), true));
+    if (!recording())
+      return void(button(t.file.empty() ? "Start recording" : "New recording", on<&Gps::start>, bottom(), true));
     const bool active = t.state == Mode::Active;
     button(active ? "Pause" : "Resume", active ? on<&Gps::pause> : on<&Gps::resume>, bottom(), !active, kMargin, 238);
     button("Stop…", on<&Gps::open<View::Stop>>, bottom(), false, kMargin + 254, 238);
@@ -587,7 +639,8 @@ class Gps : public App {
 
   std::string loss() const {
     const gps::Track &t = status_.track;
-    return std::string(t.error) + (t.file.empty() ? ": the track is not saved" : ": the end of the track may be missing");
+    return std::string(t.error) +
+           (t.file.empty() ? ": the track is not saved" : ": the end of the track may be missing");
   }
 
   void addIntervalButton() {
@@ -595,7 +648,8 @@ class Gps : public App {
     lv_obj_t *l = lv_obj_get_child(b, 0);
     lv_obj_set_style_text_font(l, &font_ui_24, 0);
     lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
-    std::string label = status_.intervalMin ? format("Recording mode: every %d min…", status_.intervalMin) : "Recording mode: continuous…";
+    std::string label = status_.intervalMin ? format("Recording mode: every %d min…", status_.intervalMin)
+                                            : "Recording mode: continuous…";
     if (status_.intervalMin && gps::powerShared()) label += "\nThe radio is on: little battery saved";
     lv_label_set_text(l, label.c_str());
   }
@@ -614,8 +668,10 @@ class Gps : public App {
       put(heading_, status_.fix.valid && status_.fix.hasCourse ? headingName() : kNothing, true);
     }
     std::string detail;
-    if (t.state == Mode::Active && resting()) detail = (countdown() ? "a point " : "next point ") + nextPoint();  // short enough for "within 20 min"
-    else if (t.state == Mode::Active && !status_.fix.valid) detail = "waiting for a position";
+    if (t.state == Mode::Active && resting())
+      detail = (countdown() ? "a point " : "next point ") + nextPoint();  // short enough for "within 20 min"
+    else if (t.state == Mode::Active && !status_.fix.valid)
+      detail = "waiting for a position";
     put(detail_, detail, countdown());
   }
 
@@ -640,11 +696,15 @@ class Gps : public App {
     map_ = ui::box(root_);
     lv_obj_set_size(map_, kInner, kMapHeight);
     lv_obj_set_pos(map_, kMargin, kMapTop);
-    lv_obj_add_event_cb(map_, [](lv_event_t *e) { static_cast<Gps *>(lv_event_get_user_data(e))->drawMap(e); }, LV_EVENT_DRAW_MAIN, this);
+    lv_obj_add_event_cb(
+        map_, [](lv_event_t *e) { static_cast<Gps *>(lv_event_get_user_data(e))->drawMap(e); }, LV_EVENT_DRAW_MAIN,
+        this);
     legend_ = ui::box(root_);
     lv_obj_set_size(legend_, kInner, kLegendHeight);
     lv_obj_set_pos(legend_, kMargin, kMapTop + kMapHeight);
-    lv_obj_add_event_cb(legend_, [](lv_event_t *e) { static_cast<Gps *>(lv_event_get_user_data(e))->drawLegend(e); }, LV_EVENT_DRAW_MAIN, this);
+    lv_obj_add_event_cb(
+        legend_, [](lv_event_t *e) { static_cast<Gps *>(lv_event_get_user_data(e))->drawLegend(e); },
+        LV_EVENT_DRAW_MAIN, this);
     trail_.clear();
     scale_ = 0;
   }
@@ -662,7 +722,8 @@ class Gps : public App {
     }
     // At least 100 m across: the noise of a short walk must not fill the page.
     constexpr int kEdge = 14;
-    const float scale = std::min((kInner - 2 * kEdge) / std::max(east - west, 100.f), (kMapHeight - 2 * kEdge) / std::max(north - south, 100.f));
+    const float scale = std::min((kInner - 2 * kEdge) / std::max(east - west, 100.f),
+                                 (kMapHeight - 2 * kEdge) / std::max(north - south, 100.f));
     std::vector<Spot> trail;
     const auto project = [&](float eastM, float northM, bool gap) {
       const Spot s = {static_cast<lv_coord_t>(lroundf(kInner / 2 + (eastM - (west + east) / 2) * scale)),
@@ -682,7 +743,9 @@ class Gps : public App {
     const gps::Point &here = shape.back();
     const float away = hypotf(here.eastM, here.northM);
     ui::setText(back_, away < 30 ? "you are there"
-                                 : (roughly(away) + " " + cardinal(atan2f(-here.eastM, -here.northM) * 180 / static_cast<float>(M_PI))).c_str());
+                                 : (roughly(away) + " " +
+                                    cardinal(atan2f(-here.eastM, -here.northM) * 180 / static_cast<float>(M_PI)))
+                                       .c_str());
   }
 
   static void spot(lv_draw_ctx_t *context, int x, int y, bool filled) {
@@ -692,7 +755,8 @@ class Gps : public App {
     dsc.bg_color = filled ? lv_color_black() : lv_color_white();
     dsc.border_width = 4;
     dsc.border_color = lv_color_black();
-    const lv_area_t area = {static_cast<lv_coord_t>(x - 10), static_cast<lv_coord_t>(y - 10), static_cast<lv_coord_t>(x + 10), static_cast<lv_coord_t>(y + 10)};
+    const lv_area_t area = {static_cast<lv_coord_t>(x - 10), static_cast<lv_coord_t>(y - 10),
+                            static_cast<lv_coord_t>(x + 10), static_cast<lv_coord_t>(y + 10)};
     lv_draw_rect(context, &dsc, &area);
   }
   static void stroke(lv_draw_ctx_t *context, int x1, int y1, int x2, int y2, int width) {
@@ -701,7 +765,8 @@ class Gps : public App {
     dsc.width = width;
     dsc.color = lv_color_black();
     dsc.round_start = dsc.round_end = width > 3;
-    const lv_point_t a = {static_cast<lv_coord_t>(x1), static_cast<lv_coord_t>(y1)}, b = {static_cast<lv_coord_t>(x2), static_cast<lv_coord_t>(y2)};
+    const lv_point_t a = {static_cast<lv_coord_t>(x1), static_cast<lv_coord_t>(y1)},
+                     b = {static_cast<lv_coord_t>(x2), static_cast<lv_coord_t>(y2)};
     lv_draw_line(context, &dsc, &a, &b);
   }
   static void write(lv_draw_ctx_t *context, const std::string &content, int x, int y, int width = 200) {
@@ -709,7 +774,8 @@ class Gps : public App {
     lv_draw_label_dsc_init(&dsc);
     dsc.font = &font_ui_22;
     dsc.color = lv_color_black();
-    const lv_area_t area = {static_cast<lv_coord_t>(x), static_cast<lv_coord_t>(y), static_cast<lv_coord_t>(x + width), static_cast<lv_coord_t>(y + 28)};
+    const lv_area_t area = {static_cast<lv_coord_t>(x), static_cast<lv_coord_t>(y), static_cast<lv_coord_t>(x + width),
+                            static_cast<lv_coord_t>(y + 28)};
     lv_draw_label(context, &dsc, &area, content.c_str(), nullptr);
   }
 
@@ -718,7 +784,8 @@ class Gps : public App {
     const int x = map_->coords.x1, y = map_->coords.y1;
     if (trail_.empty()) return write(context, "The path will appear here.", x + 100, y + kMapHeight / 2 - 14, 300);
     for (size_t i = 1; i < trail_.size(); i++)
-      if (!trail_[i].gap) stroke(context, x + trail_[i - 1].x, y + trail_[i - 1].y, x + trail_[i].x, y + trail_[i].y, 5);
+      if (!trail_[i].gap)
+        stroke(context, x + trail_[i - 1].x, y + trail_[i - 1].y, x + trail_[i].x, y + trail_[i].y, 5);
     spot(context, x + trail_.front().x, y + trail_.front().y, false);
     if (trail_.size() > 1) spot(context, x + trail_.back().x, y + trail_.back().y, true);
   }
@@ -764,10 +831,13 @@ class Gps : public App {
     caption("This device is", kMargin, 312);
     gap_ = text(&font_ui_32, "", kMargin, 344);
     paragraph(!notice_.empty() ? notice_
-              : reliable       ? "Synchronize sets the clock of this device to the satellite time. It never happens by itself."
-              : hiking()       ? "During a long hike, the GPS turns off as soon as a point is saved. Synchronize before or after the recording."
-              : off            ? "Turn on the GPS, outside, to receive the time."
-                               : "The time has not been received yet. It comes a few seconds after the position.", 412);
+              : reliable
+                  ? "Synchronize sets the clock of this device to the satellite time. It never happens by itself."
+              : hiking() ? "During a long hike, the GPS turns off as soon as a point is saved. Synchronize before or "
+                           "after the recording."
+              : off      ? "Turn on the GPS, outside, to receive the time."
+                         : "The time has not been received yet. It comes a few seconds after the position.",
+              412);
     if (off && !reliable) return void(button("Turn on the GPS", on<&Gps::turnOn>, bottom(), true));
     lv_obj_t *b = button("Synchronize", on<&Gps::synchronize>, bottom(), reliable);
     if (reliable) return;
@@ -795,7 +865,8 @@ class Gps : public App {
 
   void synchronize() {
     time_t utc;
-    notice_ = gps::satelliteTime(&utc) && rtc::setUtc(utc) ? "Done: the clock was set to the satellite time." : "The clock could not be set.";
+    notice_ = gps::satelliteTime(&utc) && rtc::setUtc(utc) ? "Done: the clock was set to the satellite time."
+                                                           : "The clock could not be set.";
     gapS_ = 0;
     stale_ = true;
   }
@@ -812,8 +883,10 @@ class Gps : public App {
       y += 92;
     }
     y += 12;
-    lv_obj_t *help = paragraph("For long hikes, everything sleeps between two points. Straight lines join them: "
-                               "the distance comes out shorter.", y);
+    lv_obj_t *help = paragraph(
+        "For long hikes, everything sleeps between two points. Straight lines join them: "
+        "the distance comes out shorter.",
+        y);
     if (!gps::powerShared()) return;
     lv_obj_update_layout(help);
     y += lv_obj_get_height(help) + 24;
@@ -823,13 +896,15 @@ class Gps : public App {
     lv_obj_set_style_border_width(box, 3, 0);
     lv_obj_set_style_radius(box, 12, 0);
     lv_obj_set_style_pad_all(box, 14, 0);
-    lv_obj_t *l = ui::label(box, &font_ui_24, "The radio is on, so the GPS stays powered: turn the radio off in Settings to "
-                                              "save battery.");
+    lv_obj_t *l = ui::label(box, &font_ui_24,
+                            "The radio is on, so the GPS stays powered: turn the radio off in Settings to "
+                            "save battery.");
     lv_obj_set_width(l, lv_pct(100));
   }
 
   static void onInterval(lv_event_t *e) {
-    gps::setInterval(static_cast<int>(reinterpret_cast<intptr_t>(lv_obj_get_user_data(lv_event_get_current_target(e)))));
+    gps::setInterval(
+        static_cast<int>(reinterpret_cast<intptr_t>(lv_obj_get_user_data(lv_event_get_current_target(e)))));
     static_cast<Gps *>(lv_event_get_user_data(e))->go(View::Track);
   }
 
@@ -838,8 +913,15 @@ class Gps : public App {
   void buildStop() {
     head("Stop recording?", on<&Gps::open<View::Track>>);
     const gps::Track &t = status_.track;
-    paragraph(distance(t.distanceM).text() + " in " + (t.durationS < 3600 ? format("%u min", u(t.durationS / 60)) : format("%u h %02u min", u(t.durationS / 3600), u(t.durationS / 60 % 60))) +
-                  ".\n\n" + (t.error ? loss() + "." : t.points ? "The track is saved on the SD card." : "No point has been recorded yet: there is nothing to save.") + " Once stopped, it cannot be continued: for a break, use Pause instead.", kHeadHeight + 8);
+    paragraph(distance(t.distanceM).text() + " in " +
+                  (t.durationS < 3600 ? format("%u min", u(t.durationS / 60))
+                                      : format("%u h %02u min", u(t.durationS / 3600), u(t.durationS / 60 % 60))) +
+                  ".\n\n" +
+                  (t.error    ? loss() + "."
+                   : t.points ? "The track is saved on the SD card."
+                              : "No point has been recorded yet: there is nothing to save.") +
+                  " Once stopped, it cannot be continued: for a break, use Pause instead.",
+              kHeadHeight + 8);
     const int y = lv_obj_get_height(root_) - 16 - 76;
     if (resting()) {  // the GPS is already off, and stays off
       button("Stop", on<&Gps::stopAll>, y - 92, true);
@@ -869,7 +951,9 @@ class Gps : public App {
   const char *messageBlocked() const {
     if (!hal::radioWanted()) return "The radio is off";
     const messaging::Status s = messaging::status();
-    return !s.radio ? "The radio does not answer" : s.consent != Consent::Granted ? "Transmission is not allowed" : nullptr;
+    return !s.radio                        ? "The radio does not answer"
+           : s.consent != Consent::Granted ? "Transmission is not allowed"
+                                           : nullptr;
   }
 
   void openRecipients() {
@@ -885,10 +969,13 @@ class Gps : public App {
       const bool off = !hal::radioWanted();
       paragraph(off ? std::string("Sending needs the MeshCore radio. Turning it on restarts the device") +
                           (recording() ? ", which stops the recording: the track so far is kept." : ".")
-                    : hal::status().radio ? "MeshCore is in read-only mode. Allow transmission there first."
-                                          : "Restart the device. If nothing changes, see Settings.", kHeadHeight + 72);
-      if (off) button("Radio settings…", [](lv_event_t *) { app_manager::open(radioPower); }, height - 92);
-      else if (hal::status().radio) button("Open MeshCore", [](lv_event_t *) { app_manager::open(mesh); }, height - 92);
+                : hal::status().radio ? "MeshCore is in read-only mode. Allow transmission there first."
+                                      : "Restart the device. If nothing changes, see Settings.",
+                kHeadHeight + 72);
+      if (off)
+        button("Radio settings…", [](lv_event_t *) { app_manager::open(radioPower); }, height - 92);
+      else if (hal::status().radio)
+        button("Open MeshCore", [](lv_event_t *) { app_manager::open(mesh); }, height - 92);
       return;
     }
     conversations_ = messaging::conversations();
@@ -911,8 +998,14 @@ class Gps : public App {
     if (count > (page_ + 1) * kRows) button("Next", on<&Gps::nextRows>, y, false, kMargin + 254, 238);
   }
 
-  void previousRows() { page_--; stale_ = true; }
-  void nextRows() { page_++; stale_ = true; }
+  void previousRows() {
+    page_--;
+    stale_ = true;
+  }
+  void nextRows() {
+    page_++;
+    stale_ = true;
+  }
 
   static void onRecipient(lv_event_t *e) {
     auto *self = static_cast<Gps *>(lv_event_get_user_data(e));
@@ -964,8 +1057,10 @@ class Gps : public App {
     y += 36 + lv_obj_get_height(box) + 28;
 
     const int last = lv_obj_get_height(root_) - 92;
-    const std::string audience = peer_.channel ? "This channel is public: anyone within radio range, or further through repeaters, can read where you are."
-                                               : std::string("Only ") + peer_.name + " can read it.";
+    const std::string audience =
+        peer_.channel
+            ? "This channel is public: anyone within radio range, or further through repeaters, can read where you are."
+            : std::string("Only ") + peer_.name + " can read it.";
     if (!sent_) {
       if (!notice_.empty()) {
         text(&font_ui_32, "Not sent", kMargin, y);
@@ -978,13 +1073,21 @@ class Gps : public App {
       return;
     }
     const State state = sentState();
-    text(&font_ui_32, state == State::Pending ? "Sending…" : state == State::Failed ? "Not delivered" : state == State::Delivered ? "Delivered" : "Sent", kMargin, y);
+    text(&font_ui_32,
+         state == State::Pending     ? "Sending…"
+         : state == State::Failed    ? "Not delivered"
+         : state == State::Delivered ? "Delivered"
+                                     : "Sent",
+         kMargin, y);
     const std::string name = peer_.name;
     paragraph(state == State::Pending     ? "This can take a few seconds."
-              : state == State::Failed    ? peer_.channel ? "The radio could not send it." : name + " did not confirm. Try again from a higher or more open place."
+              : state == State::Failed    ? peer_.channel
+                                                ? "The radio could not send it."
+                                                : name + " did not confirm. Try again from a higher or more open place."
               : state == State::Delivered ? name + " received it."
               : peer_.channel             ? "A channel gives no confirmation that someone received it."
-                                          : "Waiting for " + name + " to confirm.", y + 48);
+                                          : "Waiting for " + name + " to confirm.",
+              y + 48);
     if (state == State::Failed) button("Try again", on<&Gps::retry>, last - 92, true);
     button("Done", on<&Gps::open<View::Position>>, last);
   }
@@ -1031,7 +1134,8 @@ class Gps : public App {
   lv_obj_t *title_ = nullptr, *detail_ = nullptr, *dot_ = nullptr, *note_ = nullptr;
   Field distance_, duration_, ascent_, extra_, altitude_, speed_;
   lv_obj_t *latitude_ = nullptr, *longitude_ = nullptr, *accuracy_ = nullptr, *heading_ = nullptr, *back_ = nullptr;
-  lv_obj_t *satellite_ = nullptr, *satelliteDate_ = nullptr, *device_ = nullptr, *deviceDate_ = nullptr, *gap_ = nullptr;
+  lv_obj_t *satellite_ = nullptr, *satelliteDate_ = nullptr, *device_ = nullptr, *deviceDate_ = nullptr,
+           *gap_ = nullptr;
   lv_obj_t *map_ = nullptr, *legend_ = nullptr;
 
   gps::Fix shown_;  // position on screen

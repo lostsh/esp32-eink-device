@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 // Layout: from the text of a chapter to a page of words placed to the pixel.
 #include "chapter.h"
@@ -12,9 +14,9 @@ class Metrics {
   virtual ~Metrics() = default;
   // Advance in pixels, including kerning with `next` (0 if there is none).
   virtual int advance(Face face, uint32_t cp, uint32_t next) const = 0;
-  int width = 0, height = 0;              // text area
-  int em = 0;                             // body text size
-  int lineHeight = 0, baseline = 0;       // body text; baseline from the top of the line
+  int width = 0, height = 0;         // text area
+  int em = 0;                        // body text size
+  int lineHeight = 0, baseline = 0;  // body text; baseline from the top of the line
   int titleHeight = 0, titleBaseline = 0;
 };
 
@@ -29,7 +31,7 @@ struct Page {
   uint32_t start = 0, end = 0;  // positions in the chapter text
   bool last = false;            // last of the chapter
   int percent = 0;
-  int toc = -1;                 // current table of contents entry
+  int toc = -1;  // current table of contents entry
   std::string text;
   std::vector<Run> runs;
 };

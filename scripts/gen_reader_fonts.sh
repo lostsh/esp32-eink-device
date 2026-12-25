@@ -1,4 +1,6 @@
 #!/bin/sh
+# Copyright (C) 2026 Yohann Vernhes
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Regenerates the reader fonts (Noto Serif SemiCondensed, OFL license in src/reader/fonts/OFL.txt).
 # Usage: scripts/gen_reader_fonts.sh <folder with the .ttf files>, downloaded from
 # https://github.com/notofonts/notofonts.github.io/tree/main/fonts/NotoSerif/hinted/ttf

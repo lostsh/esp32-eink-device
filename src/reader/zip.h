@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 // ZIP archive read in blocks. The directory is loaded once, then each entry is a stream.
 #include <memory>
@@ -43,7 +45,7 @@ class Zip {
   bool ok() const { return stage_ == Ready; }
 
   const std::vector<Entry> &entries() const { return entries_; }
-  int find(const std::string &path) const;  // -1 if missing
+  int find(const std::string &path) const;        // -1 if missing
   std::unique_ptr<Source> open(int entry) const;  // nullptr if unreadable
 
  private:
@@ -55,8 +57,8 @@ class Zip {
   std::vector<Entry> entries_;
   std::vector<uint8_t> buffer_;
   Stage stage_ = FindEnd;
-  uint32_t scanned_ = 0;            // end-of-file bytes already searched
-  uint32_t at_ = 0, left_ = 0;      // rest of the directory
+  uint32_t scanned_ = 0;        // end-of-file bytes already searched
+  uint32_t at_ = 0, left_ = 0;  // rest of the directory
   uint32_t count_ = 0;
 };
 

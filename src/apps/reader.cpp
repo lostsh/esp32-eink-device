@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include <stdio.h>
 
 #include <algorithm>
@@ -59,7 +61,9 @@ class LvMetrics : public reader::Metrics {
   const lv_font_t *faces[reader::FaceCount];
 
  private:
-  static int baselineOf(const lv_font_t *f, int height) { return (height - f->line_height) / 2 + f->line_height - f->base_line; }
+  static int baselineOf(const lv_font_t *f, int height) {
+    return (height - f->line_height) / 2 + f->line_height - f->base_line;
+  }
 };
 
 class Reader : public App {
@@ -79,7 +83,9 @@ class Reader : public App {
       slowShown_ = true;
       showMessage(opening_ ? "Opening the book…" : "Loading…", false);
     }
-    if (unsaved_ > 0 && view_ == Reading && (unsaved_ >= kSaveTurns || lv_tick_elaps(turnedAt_) > kSaveIdleMs) && !working()) save();
+    if (unsaved_ > 0 && view_ == Reading && (unsaved_ >= kSaveTurns || lv_tick_elaps(turnedAt_) > kSaveIdleMs) &&
+        !working())
+      save();
   }
 
   void onExit() override { save(); }
@@ -183,10 +189,13 @@ class Reader : public App {
       lv_obj_set_style_border_color(row, lv_color_hex(0x888888), 0);
       lv_obj_set_user_data(row, reinterpret_cast<void *>(static_cast<intptr_t>(i)));
       onClick(row, [](lv_event_t *e) {
-        self(e)->select(static_cast<int>(reinterpret_cast<intptr_t>(lv_obj_get_user_data(lv_event_get_current_target(e)))));
+        self(e)->select(
+            static_cast<int>(reinterpret_cast<intptr_t>(lv_obj_get_user_data(lv_event_get_current_target(e)))));
       });
-      if (view == Library) fillBook(row, books_[i]);
-      else fillEntry(row, i);
+      if (view == Library)
+        fillBook(row, books_[i]);
+      else
+        fillEntry(row, i);
     }
     if (count <= all) return;
     char text[24];
@@ -206,8 +215,10 @@ class Reader : public App {
 
   void flip(int direction) {
     const int first = listFirst_ + direction * listStep_;
-    if (view_ == Library) showLibrary(first);
-    else showContents(first);
+    if (view_ == Library)
+      showLibrary(first);
+    else
+      showContents(first);
   }
 
   void select(int index) {
@@ -221,12 +232,16 @@ class Reader : public App {
 
   void showLibrary(int first = 0) {
     if (!hal::status().sd)
-      return showMessage("No SD card.\n\nCopy your books (EPUB or TXT) to a \"books\" folder on an SD card "
-                         "formatted as FAT32, insert it, then restart.", true);
+      return showMessage(
+          "No SD card.\n\nCopy your books (EPUB or TXT) to a \"books\" folder on an SD card "
+          "formatted as FAT32, insert it, then restart.",
+          true);
     if (view_ != Library || books_.empty()) books_ = shelf_.books();
     if (books_.empty())
-      return showMessage("No books on the SD card.\n\nCopy EPUB or TXT files to a \"books\" folder "
-                         "or to the root of the card.", true);
+      return showMessage(
+          "No books on the SD card.\n\nCopy EPUB or TXT files to a \"books\" folder "
+          "or to the root of the card.",
+          true);
     showList(Library, "Reader", [](lv_event_t *) { app_manager::goHome(); }, books_.size(), 97, first);
   }
 
@@ -241,7 +256,8 @@ class Reader : public App {
   static void fillBook(lv_obj_t *row, const reader::ShelfItem &book) {
     const int width = book.progress ? 390 : 492;
     line(row, &font_ui_24, feeds::displayable(book.title), 24, 16, width);
-    lv_obj_set_style_text_color(line(row, &font_ui_22, feeds::displayable(book.detail), 24, 50, width), lv_color_hex(0x444444), 0);
+    lv_obj_set_style_text_color(line(row, &font_ui_22, feeds::displayable(book.detail), 24, 50, width),
+                                lv_color_hex(0x444444), 0);
     if (!book.progress) return;
     char text[16];
     snprintf(text, sizeof text, book.progress->percent >= 100 ? "Done" : "%d %%", book.progress->percent);
@@ -278,8 +294,9 @@ class Reader : public App {
     lv_obj_align(l, LV_ALIGN_CENTER, 0, withBack ? -60 : 0);
     if (!withBack) return;
     path_.clear();
-    lv_obj_t *b = ui::button(content_, library ? "Library" : "Home", library ? +[](lv_event_t *e) { self(e)->showLibrary(); }
-                                                                                       : +[](lv_event_t *) { app_manager::goHome(); }, this);
+    lv_obj_t *b = ui::button(
+        content_, library ? "Library" : "Home",
+        library ? +[](lv_event_t *e) { self(e)->showLibrary(); } : +[](lv_event_t *) { app_manager::goHome(); }, this);
     lv_obj_set_width(b, 300);
     lv_obj_align(b, LV_ALIGN_BOTTOM_MID, 0, -120);
   }
@@ -303,7 +320,8 @@ class Reader : public App {
       clear(Reading);
       onClick(content_, [](lv_event_t *e) { self(e)->onTap(LV_EVENT_CLICKED); });
       lv_obj_add_event_cb(content_, [](lv_event_t *e) { self(e)->onTap(LV_EVENT_PRESSED); }, LV_EVENT_PRESSED, this);
-      lv_obj_add_event_cb(content_, [](lv_event_t *e) { self(e)->draw(lv_event_get_draw_ctx(e)); }, LV_EVENT_DRAW_MAIN, this);
+      lv_obj_add_event_cb(
+          content_, [](lv_event_t *e) { self(e)->draw(lv_event_get_draw_ctx(e)); }, LV_EVENT_DRAW_MAIN, this);
       chapterLabel_ = line(content_, &font_ui_22, "", kMarginX, kHeight - 40, 390);
       percentLabel_ = line(content_, &font_ui_22, "", kWidth - kMarginX - 80, kHeight - 40, 80);
       lv_obj_set_style_text_align(percentLabel_, LV_TEXT_ALIGN_RIGHT, 0);
@@ -314,7 +332,9 @@ class Reader : public App {
         lv_obj_center(l);
       }
     }
-    ui::setText(chapterLabel_, feeds::displayable(page.toc >= 0 && !book_->isText() ? book_->tocTitle(page.toc) : progress_.title.c_str()).c_str());
+    ui::setText(chapterLabel_, feeds::displayable(page.toc >= 0 && !book_->isText() ? book_->tocTitle(page.toc)
+                                                                                    : progress_.title.c_str())
+                                   .c_str());
     char text[16];
     snprintf(text, sizeof text, "%d %%", page.percent);
     ui::setText(percentLabel_, text);
@@ -384,16 +404,18 @@ class Reader : public App {
     lv_obj_t *title = line(menu_, &font_ui_24, progress_.title, 0, 0, 406);
     lv_point_t size;
     lv_txt_get_size(&size, progress_.title.c_str(), &font_ui_24, 0, 0, 406, LV_TEXT_FLAG_NONE);
-    if (size.y > lv_font_get_line_height(&font_ui_24)) lv_obj_set_height(title, 2 * lv_font_get_line_height(&font_ui_24));
+    if (size.y > lv_font_get_line_height(&font_ui_24))
+      lv_obj_set_height(title, 2 * lv_font_get_line_height(&font_ui_24));
     if (!progress_.author.empty()) line(menu_, &font_ui_22, progress_.author, 0, 0, 406);
 
     static const lv_font_t *const kSamples[] = {&font_read_regular_26, &font_read_regular_30, &font_read_regular_36};
     lv_obj_t *sizes = ui::box(menu_);
     lv_obj_set_size(sizes, 406, 84);
     for (int i = 0; i < 3; i++) {
-      lv_obj_t *b = ui::button(sizes, "Aa", [](lv_event_t *e) {
-        self(e)->setSize(static_cast<int>(lv_obj_get_index(lv_event_get_current_target(e))));
-      }, this);
+      lv_obj_t *b = ui::button(
+          sizes, "Aa",
+          [](lv_event_t *e) { self(e)->setSize(static_cast<int>(lv_obj_get_index(lv_event_get_current_target(e)))); },
+          this);
       lv_obj_set_size(b, 122, 84);
       lv_obj_set_x(b, i * 142);
       lv_obj_t *sample = lv_obj_get_child(b, 0);
@@ -413,7 +435,9 @@ class Reader : public App {
     menuButton("Resume reading", [](lv_event_t *e) { self(e)->showPage(); });
   }
 
-  void menuButton(const char *text, lv_event_cb_t onPress) { lv_obj_set_width(ui::button(menu_, text, onPress, this), 406); }
+  void menuButton(const char *text, lv_event_cb_t onPress) {
+    lv_obj_set_width(ui::button(menu_, text, onPress, this), 406);
+  }
 
   void setSize(int size) {
     if (size == progress_.size) return showPage();

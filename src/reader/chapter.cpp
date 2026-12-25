@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "chapter.h"
 
 #include <stdlib.h>
@@ -136,15 +138,17 @@ void TextBuilder::lineBreak() {
 
 // A line made only of signs ("* * *", "⁂", "~") separates two scenes.
 bool TextBuilder::makeSeparator() {
-  static constexpr uint32_t kSigns[] = {'*', '~', '#', '_', '=', '-', '+', 0xB7, 0x2022, 0x2042, 0x2013, 0x2014,
-                                        0x25CA, 0x25CF, 0x2605, 0x2606, 0x2665, 0x2666, 0x2726, 0x2736, 0x273D, 0x2756, 0x2766};
+  static constexpr uint32_t kSigns[] = {'*',    '~',    '#',    '_',    '=',    '-',    '+',    0xB7,
+                                        0x2022, 0x2042, 0x2013, 0x2014, 0x25CA, 0x25CF, 0x2605, 0x2606,
+                                        0x2665, 0x2666, 0x2726, 0x2736, 0x273D, 0x2756, 0x2766};
   if (text_.size() > 48) return false;
   std::string plain;
   const char *p = text_.data(), *end = p + text_.size();
   while (p < end) {
     const uint32_t cp = nextUtf8(p, end);
     if (cp < ' ') continue;
-    if (cp != ' ' && cp != kNbsp && std::find(std::begin(kSigns), std::end(kSigns), cp) == std::end(kSigns)) return false;
+    if (cp != ' ' && cp != kNbsp && std::find(std::begin(kSigns), std::end(kSigns), cp) == std::end(kSigns))
+      return false;
     appendUtf8(plain, cp < 0x2100 ? cp : '*');  // ornaments are not in the font
   }
   text_ = plain;
@@ -156,9 +160,12 @@ void TextBuilder::endParagraph() {
     while (text_.size() > 1 && (text_.back() == LineBreak || text_.back() == ' ')) text_.pop_back();
     Kind kind = kind_;
     if (kind == Body) {
-      if (continued_) kind = Continuation;
-      else if (makeSeparator()) kind = Separator;
-      else if (gap_) kind = BodyAfterGap;
+      if (continued_)
+        kind = Continuation;
+      else if (makeSeparator())
+        kind = Separator;
+      else if (gap_)
+        kind = BodyAfterGap;
     }
     commit(kind, text_);
     if (kind_ == ListItem) kind_ = ListText;
@@ -173,7 +180,8 @@ void TextBuilder::endParagraph() {
 
 void TextBuilder::commit(Kind kind, const std::string &content) {
   const char head = kind, tail = '\n';
-  if (!store_.append(&head, 1) || !store_.append(content.data(), content.size()) || !store_.append(&tail, 1)) failed_ = true;
+  if (!store_.append(&head, 1) || !store_.append(content.data(), content.size()) || !store_.append(&tail, 1))
+    failed_ = true;
 }
 
 // --- Conversion --------------------------------------------------------------
@@ -198,9 +206,9 @@ class Chapter::XhtmlConverter : public Converter, private Markup::Handler {
  private:
   static bool isBlock(const std::string &n) {
     static constexpr const char *kBlocks[] = {
-        "p",       "div",     "li",     "blockquote", "tr",    "section", "article", "ul",         "ol",   "dl",   "dt",
-        "dd",      "header",  "footer", "aside",      "nav",   "main",    "figure",  "figcaption", "pre",  "body", "table",
-        "address", "caption", "center", "hr"};
+        "p",          "div", "li",   "blockquote", "tr",      "section", "article", "ul",   "ol",
+        "dl",         "dt",  "dd",   "header",     "footer",  "aside",   "nav",     "main", "figure",
+        "figcaption", "pre", "body", "table",      "address", "caption", "center",  "hr"};
     if (n.size() == 2 && n[0] == 'h' && n[1] >= '1' && n[1] <= '6') return true;
     for (const char *b : kBlocks)
       if (n == b) return true;
@@ -230,9 +238,12 @@ class Chapter::XhtmlConverter : public Converter, private Markup::Handler {
     if (!anchors_.empty()) findAnchor(tag);
 
     if (block) {
-      if (n[0] == 'h' && n.size() == 2 && n != "hr") heading_ = n[1] <= '2' ? Title : Subtitle;
-      else if (n == "blockquote") quotes_++;
-      else if (n == "pre") pre_ = true;
+      if (n[0] == 'h' && n.size() == 2 && n != "hr")
+        heading_ = n[1] <= '2' ? Title : Subtitle;
+      else if (n == "blockquote")
+        quotes_++;
+      else if (n == "pre")
+        pre_ = true;
       else if (n == "ul" || n == "ol") {
         if (lists_ < kMaxLists) numbers_[lists_] = n == "ol" ? 1 : 0;
         lists_++;
@@ -281,11 +292,16 @@ class Chapter::XhtmlConverter : public Converter, private Markup::Handler {
     }
     if (isBlock(n)) {
       out_.endParagraph();
-      if (n[0] == 'h' && n.size() == 2) heading_ = Body;
-      else if (n == "blockquote") quotes_ -= quotes_ > 0;
-      else if (n == "pre") pre_ = false;
-      else if (n == "ul" || n == "ol") lists_ -= lists_ > 0;
-      else if (n == "p") paragraphItalic_ = paragraphBold_ = false;
+      if (n[0] == 'h' && n.size() == 2)
+        heading_ = Body;
+      else if (n == "blockquote")
+        quotes_ -= quotes_ > 0;
+      else if (n == "pre")
+        pre_ = false;
+      else if (n == "ul" || n == "ol")
+        lists_ -= lists_ > 0;
+      else if (n == "p")
+        paragraphItalic_ = paragraphBold_ = false;
       if (n == "li") out_.setMarker("");
       updateKind();
     } else if (n == "sup") {
@@ -305,7 +321,8 @@ class Chapter::XhtmlConverter : public Converter, private Markup::Handler {
     if (pre_ && cp == '\n') return out_.lineBreak();
     if (pre_ && cp == ' ') cp = kNbsp;
     if (sups_ > 0 && cp >= '0' && cp <= '9') {
-      static constexpr uint16_t kSuperscript[] = {0x2070, 0xB9, 0xB2, 0xB3, 0x2074, 0x2075, 0x2076, 0x2077, 0x2078, 0x2079};
+      static constexpr uint16_t kSuperscript[] = {0x2070, 0xB9,   0xB2,   0xB3,   0x2074,
+                                                  0x2075, 0x2076, 0x2077, 0x2078, 0x2079};
       cp = kSuperscript[cp - '0'];
     }
     out_.put(cp);
@@ -335,9 +352,7 @@ class Chapter::XhtmlConverter : public Converter, private Markup::Handler {
     Decoder d;
     for (char c : s) d.feed(static_cast<uint8_t>(c), [this](uint32_t cp) { out_.put(cp); });
   }
-  void updateKind() {
-    out_.setKind(heading_ != Body ? heading_ : lists_ > 0 ? ListText : quotes_ > 0 ? Quote : Body);
-  }
+  void updateKind() { out_.setKind(heading_ != Body ? heading_ : lists_ > 0 ? ListText : quotes_ > 0 ? Quote : Body); }
   void updateStyle() {
     out_.setStyle(italics_ > 0 || spanItalic_ || paragraphItalic_, bolds_ > 0 || spanBold_ || paragraphBold_);
   }
@@ -405,8 +420,10 @@ static constexpr uint32_t kMaxSource = 16 * 1024 * 1024;
 
 Chapter::Chapter(std::unique_ptr<Source> source, uint32_t sourceSize, Format format, std::vector<Anchor> anchors)
     : source_(std::move(source)), sourceSize_(sourceSize) {
-  if (format == Xhtml) converter_.reset(new XhtmlConverter(builder_, std::move(anchors), marks_));
-  else converter_.reset(new PlainConverter(builder_, format == WrappedText));
+  if (format == Xhtml)
+    converter_.reset(new XhtmlConverter(builder_, std::move(anchors), marks_));
+  else
+    converter_.reset(new PlainConverter(builder_, format == WrappedText));
 }
 
 Chapter::~Chapter() = default;
@@ -444,7 +461,8 @@ float Chapter::fraction(uint32_t at) const {
   const auto &from = *(it - 1);
   const std::pair<uint32_t, uint32_t> to = it == progress_.end() ? std::make_pair(store_.end(), consumed_) : *it;
   float source = from.second;
-  if (to.first > from.first) source += static_cast<float>(at - from.first) / (to.first - from.first) * (to.second - from.second);
+  if (to.first > from.first)
+    source += static_cast<float>(at - from.first) / (to.first - from.first) * (to.second - from.second);
   return std::min(1.f, source / sourceSize_);
 }
 

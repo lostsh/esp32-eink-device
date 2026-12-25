@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "keyboard.h"
 
 #include <stdio.h>
@@ -24,29 +26,35 @@ struct Key {
   const char *text;
 };
 
-static constexpr char kShiftKey[] = "Shift", kEraseKey[] = "Del", kLetters[] = "abc", kDigits[] = "123", kMore[] = "#+=";
+static constexpr char kShiftKey[] = "Shift", kEraseKey[] = "Del", kLetters[] = "abc", kDigits[] = "123",
+                      kMore[] = "#+=";
 static constexpr char kSpace[] = "space";
 
 static constexpr Key kLetterPage[] = {
-    {0, 2, "é"}, {0, 2, "è"}, {0, 2, "ê"}, {0, 2, "à"}, {0, 2, "â"}, {0, 2, "ù"}, {0, 2, "ç"}, {0, 2, "ô"}, {0, 2, "î"}, {0, 2, "'"},
-    {1, 2, "a"}, {1, 2, "z"}, {1, 2, "e"}, {1, 2, "r"}, {1, 2, "t"}, {1, 2, "y"}, {1, 2, "u"}, {1, 2, "i"}, {1, 2, "o"}, {1, 2, "p"},
-    {2, 2, "q"}, {2, 2, "s"}, {2, 2, "d"}, {2, 2, "f"}, {2, 2, "g"}, {2, 2, "h"}, {2, 2, "j"}, {2, 2, "k"}, {2, 2, "l"}, {2, 2, "m"},
-    {3, 3, kShiftKey}, {3, 2, "w"}, {3, 2, "x"}, {3, 2, "c"}, {3, 2, "v"}, {3, 2, "b"}, {3, 2, "n"}, {3, 2, "-"}, {3, 3, kEraseKey},
-    {4, 3, kDigits}, {4, 2, ","}, {4, 8, kSpace}, {4, 2, "."}, {4, 2, "?"}, {4, 3, "!"},
+    {0, 2, "é"}, {0, 2, "è"},    {0, 2, "ê"}, {0, 2, "à"}, {0, 2, "â"}, {0, 2, "ù"}, {0, 2, "ç"},       {0, 2, "ô"},
+    {0, 2, "î"}, {0, 2, "'"},    {1, 2, "a"}, {1, 2, "z"}, {1, 2, "e"}, {1, 2, "r"}, {1, 2, "t"},       {1, 2, "y"},
+    {1, 2, "u"}, {1, 2, "i"},    {1, 2, "o"}, {1, 2, "p"}, {2, 2, "q"}, {2, 2, "s"}, {2, 2, "d"},       {2, 2, "f"},
+    {2, 2, "g"}, {2, 2, "h"},    {2, 2, "j"}, {2, 2, "k"}, {2, 2, "l"}, {2, 2, "m"}, {3, 3, kShiftKey}, {3, 2, "w"},
+    {3, 2, "x"}, {3, 2, "c"},    {3, 2, "v"}, {3, 2, "b"}, {3, 2, "n"}, {3, 2, "-"}, {3, 3, kEraseKey}, {4, 3, kDigits},
+    {4, 2, ","}, {4, 8, kSpace}, {4, 2, "."}, {4, 2, "?"}, {4, 3, "!"},
 };
 static constexpr Key kDigitPage[] = {
-    {0, 2, "1"}, {0, 2, "2"}, {0, 2, "3"}, {0, 2, "4"}, {0, 2, "5"}, {0, 2, "6"}, {0, 2, "7"}, {0, 2, "8"}, {0, 2, "9"}, {0, 2, "0"},
-    {1, 2, "@"}, {1, 2, "#"}, {1, 2, "&"}, {1, 2, "_"}, {1, 2, "("}, {1, 2, ")"}, {1, 2, "/"}, {1, 2, ":"}, {1, 2, ";"}, {1, 2, "\""},
-    {2, 2, "+"}, {2, 2, "*"}, {2, 2, "="}, {2, 2, "%"}, {2, 2, "€"}, {2, 2, "$"}, {2, 2, "<"}, {2, 2, ">"}, {2, 2, "«"}, {2, 2, "»"},
-    {3, 3, kMore}, {3, 2, "°"}, {3, 2, "["}, {3, 2, "]"}, {3, 2, "{"}, {3, 2, "}"}, {3, 2, "'"}, {3, 2, "-"}, {3, 3, kEraseKey},
-    {4, 3, kLetters}, {4, 2, ","}, {4, 8, kSpace}, {4, 2, "."}, {4, 2, "?"}, {4, 3, "!"},
+    {0, 2, "1"}, {0, 2, "2"}, {0, 2, "3"},   {0, 2, "4"},       {0, 2, "5"},      {0, 2, "6"},  {0, 2, "7"},
+    {0, 2, "8"}, {0, 2, "9"}, {0, 2, "0"},   {1, 2, "@"},       {1, 2, "#"},      {1, 2, "&"},  {1, 2, "_"},
+    {1, 2, "("}, {1, 2, ")"}, {1, 2, "/"},   {1, 2, ":"},       {1, 2, ";"},      {1, 2, "\""}, {2, 2, "+"},
+    {2, 2, "*"}, {2, 2, "="}, {2, 2, "%"},   {2, 2, "€"},       {2, 2, "$"},      {2, 2, "<"},  {2, 2, ">"},
+    {2, 2, "«"}, {2, 2, "»"}, {3, 3, kMore}, {3, 2, "°"},       {3, 2, "["},      {3, 2, "]"},  {3, 2, "{"},
+    {3, 2, "}"}, {3, 2, "'"}, {3, 2, "-"},   {3, 3, kEraseKey}, {4, 3, kLetters}, {4, 2, ","},  {4, 8, kSpace},
+    {4, 2, "."}, {4, 2, "?"}, {4, 3, "!"},
 };
 static constexpr Key kMorePage[] = {
-    {0, 2, "ë"}, {0, 2, "ï"}, {0, 2, "û"}, {0, 2, "ü"}, {0, 2, "ÿ"}, {0, 2, "œ"}, {0, 2, "æ"}, {0, 2, "ä"}, {0, 2, "ö"}, {0, 2, "ñ"},
-    {1, 2, "á"}, {1, 2, "í"}, {1, 2, "ó"}, {1, 2, "ú"}, {1, 2, "ß"}, {1, 2, "£"}, {1, 2, "§"}, {1, 2, "µ"}, {1, 2, "²"}, {1, 2, "…"},
-    {2, 2, "\\"}, {2, 2, "|"}, {2, 2, "~"}, {2, 2, "^"}, {2, 2, "`"}, {2, 2, "×"}, {2, 2, "÷"}, {2, 2, "±"}, {2, 2, "·"}, {2, 2, "•"},
-    {3, 3, kShiftKey}, {3, 2, "’"}, {3, 2, "“"}, {3, 2, "”"}, {3, 2, "–"}, {3, 2, "¿"}, {3, 2, "¡"}, {3, 2, "-"}, {3, 3, kEraseKey},
-    {4, 3, kLetters}, {4, 2, ","}, {4, 8, kSpace}, {4, 2, "."}, {4, 2, "?"}, {4, 3, "!"},
+    {0, 2, "ë"}, {0, 2, "ï"}, {0, 2, "û"},       {0, 2, "ü"},       {0, 2, "ÿ"},      {0, 2, "œ"}, {0, 2, "æ"},
+    {0, 2, "ä"}, {0, 2, "ö"}, {0, 2, "ñ"},       {1, 2, "á"},       {1, 2, "í"},      {1, 2, "ó"}, {1, 2, "ú"},
+    {1, 2, "ß"}, {1, 2, "£"}, {1, 2, "§"},       {1, 2, "µ"},       {1, 2, "²"},      {1, 2, "…"}, {2, 2, "\\"},
+    {2, 2, "|"}, {2, 2, "~"}, {2, 2, "^"},       {2, 2, "`"},       {2, 2, "×"},      {2, 2, "÷"}, {2, 2, "±"},
+    {2, 2, "·"}, {2, 2, "•"}, {3, 3, kShiftKey}, {3, 2, "’"},       {3, 2, "“"},      {3, 2, "”"}, {3, 2, "–"},
+    {3, 2, "¿"}, {3, 2, "¡"}, {3, 2, "-"},       {3, 3, kEraseKey}, {4, 3, kLetters}, {4, 2, ","}, {4, 8, kSpace},
+    {4, 2, "."}, {4, 2, "?"}, {4, 3, "!"},
 };
 
 struct Page {
@@ -61,10 +69,14 @@ static constexpr Page kPages[] = {
 
 static std::string upper(const char *character) {
   std::string s = character;
-  if (s.size() == 1 && s[0] >= 'a' && s[0] <= 'z') s[0] -= 32;
-  else if (s == "ÿ") s = "Ÿ";
-  else if (s == "œ") s = "Œ";
-  else if (s.size() == 2 && s[0] == '\xC3' && static_cast<uint8_t>(s[1]) >= 0xA0 && s != "÷") s[1] -= 32;
+  if (s.size() == 1 && s[0] >= 'a' && s[0] <= 'z')
+    s[0] -= 32;
+  else if (s == "ÿ")
+    s = "Ÿ";
+  else if (s == "œ")
+    s = "Œ";
+  else if (s.size() == 2 && s[0] == '\xC3' && static_cast<uint8_t>(s[1]) >= 0xA0 && s != "÷")
+    s[1] -= 32;
   return s;
 }
 
@@ -77,14 +89,14 @@ Keyboard::Keyboard(lv_obj_t *parent, const char *title, const char *confirm, std
   lv_obj_set_style_bg_color(panel_, lv_color_white(), 0);
   lv_obj_set_style_bg_opa(panel_, LV_OPA_COVER, 0);
 
-  lv_obj_t *cancel = button(panel_, "Cancel", [](lv_event_t *e) {
-    static_cast<Keyboard *>(lv_event_get_user_data(e))->outcome_ = Outcome::Cancelled;
-  }, this);
+  lv_obj_t *cancel = button(
+      panel_, "Cancel",
+      [](lv_event_t *e) { static_cast<Keyboard *>(lv_event_get_user_data(e))->outcome_ = Outcome::Cancelled; }, this);
   lv_obj_set_width(cancel, 200);
   lv_obj_align(cancel, LV_ALIGN_TOP_LEFT, kMargin, 12);
-  lv_obj_t *ok = button(panel_, confirm, [](lv_event_t *e) {
-    static_cast<Keyboard *>(lv_event_get_user_data(e))->outcome_ = Outcome::Confirmed;
-  }, this);
+  lv_obj_t *ok = button(
+      panel_, confirm,
+      [](lv_event_t *e) { static_cast<Keyboard *>(lv_event_get_user_data(e))->outcome_ = Outcome::Confirmed; }, this);
   lv_obj_set_width(ok, 200);
   lv_obj_align(ok, LV_ALIGN_TOP_RIGHT, -kMargin, 12);
 
@@ -104,7 +116,8 @@ Keyboard::Keyboard(lv_obj_t *parent, const char *title, const char *confirm, std
   lv_obj_align(keys_, LV_ALIGN_BOTTOM_MID, 0, 0);
   lv_obj_add_flag(keys_, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(keys_, onDraw, LV_EVENT_DRAW_MAIN, this);
-  for (const lv_event_code_t code : {LV_EVENT_PRESSED, LV_EVENT_PRESSING, LV_EVENT_RELEASED, LV_EVENT_PRESS_LOST, LV_EVENT_LONG_PRESSED_REPEAT})
+  for (const lv_event_code_t code :
+       {LV_EVENT_PRESSED, LV_EVENT_PRESSING, LV_EVENT_RELEASED, LV_EVENT_PRESS_LOST, LV_EVENT_LONG_PRESSED_REPEAT})
     lv_obj_add_event_cb(keys_, onTouch, code, this);
   lv_obj_update_layout(panel_);  // a touch may arrive before the first display
   show();
@@ -116,7 +129,9 @@ Keyboard::Outcome Keyboard::update() {
   // Without a pause, display right after a press: the finger will most likely still be down at the
   // end of the refresh, and the next letter will not be missed.
   const uint32_t quiet = lv_tick_elaps(typedAt_);
-  if (stale_ && ((!down_ && lv_tick_elaps(releasedAt_) >= kPauseMs) || (quiet < kFreshMs && lv_tick_elaps(staleSince_) >= kMaxDelayMs))) show();
+  if (stale_ && ((!down_ && lv_tick_elaps(releasedAt_) >= kPauseMs) ||
+                 (quiet < kFreshMs && lv_tick_elaps(staleSince_) >= kMaxDelayMs)))
+    show();
   return outcome_;
 }
 

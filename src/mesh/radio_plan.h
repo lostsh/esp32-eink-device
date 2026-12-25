@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 // MeshCore "EU/UK (Narrow)" channel, from https://api.meshcore.nz/api/v1/config.
 // 869.4-869.65 MHz band, French regulator decision Arcep 2021-1589: 500 mW ERP (27 dBm) and 10% of

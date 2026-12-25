@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include <stdio.h>
 #include <sys/stat.h>
 
@@ -29,7 +31,8 @@ static std::vector<uint8_t> captured() {
   std::vector<uint8_t> px(540 * 960);
   const std::string path = std::string("sim/out/") + powerSim.capture + ".pgm";
   FILE *f = fopen(path.c_str(), "rb");
-  if (!f || fseek(f, -static_cast<long>(px.size()), SEEK_END) != 0 || fread(px.data(), 1, px.size(), f) != px.size()) px.clear();
+  if (!f || fseek(f, -static_cast<long>(px.size()), SEEK_END) != 0 || fread(px.data(), 1, px.size(), f) != px.size())
+    px.clear();
   if (f) fclose(f);
   return px;
 }
@@ -51,9 +54,17 @@ static int gradient(int x, int y) { return (x / 34 + y / 60) % 16; }
 
 static std::string bmp(int height) {
   std::string s(54, '\0');
-  const auto put = [&](int at, uint32_t v) { for (int i = 0; i < 4; i++) s[at + i] = v >> (8 * i); };
-  s[0] = 'B'; s[1] = 'M';
-  put(10, 54); put(14, 40); put(18, 540); put(22, height); s[26] = 1; s[28] = 24;
+  const auto put = [&](int at, uint32_t v) {
+    for (int i = 0; i < 4; i++) s[at + i] = v >> (8 * i);
+  };
+  s[0] = 'B';
+  s[1] = 'M';
+  put(10, 54);
+  put(14, 40);
+  put(18, 540);
+  put(22, height);
+  s[26] = 1;
+  s[28] = 24;
   for (int i = 0; i < 960; i++)
     for (int x = 0; x < 540; x++) s.append(3, static_cast<char>(gradient(x, height > 0 ? 959 - i : i) * 17));
   return s;
@@ -76,8 +87,11 @@ void testPower() {
   // --- Time in the bar ---
   check(!shows("14:05"), "time unknown: nothing in the bar");
   powerSim.clockValid = true;
-  powerSim.clock.tm_year = 126; powerSim.clock.tm_mon = 11; powerSim.clock.tm_mday = 25;
-  powerSim.clock.tm_hour = 14; powerSim.clock.tm_min = 5;
+  powerSim.clock.tm_year = 126;
+  powerSim.clock.tm_mon = 11;
+  powerSim.clock.tm_mday = 25;
+  powerSim.clock.tm_hour = 14;
+  powerSim.clock.tm_min = 5;
   tap(270, 878);
   check(shows("14:05") && shows("25 Dec 2026"), "the time shows when an app opens");
   save("power-1-settings");
@@ -86,7 +100,8 @@ void testPower() {
   run(20000);
   check(refreshes == before && shows("14:05"), "a passing minute redraws nothing");
   tap(400, 634);
-  check(refreshes == before + 1 && shows("14:06") && shows("Auto sleep: off"), "the time follows the refresh of a press");
+  check(refreshes == before + 1 && shows("14:06") && shows("Auto sleep: off"),
+        "the time follows the refresh of a press");
   tap(400, 634);
   check(shows("Auto sleep: on"), "sleep can be enabled again");
   const char *const kSteps[] = {"2 h", "8 h", "24 h", "never"};
@@ -134,14 +149,16 @@ void testPower() {
   tap(256, 450);
   save("power-10-clock");
   tap(270, 786);
-  check(shows("28 Feb 2026") && powerSim.clock.tm_hour == 11 && powerSim.clock.tm_min == 9, "clock setting: saved, back to the settings");
+  check(shows("28 Feb 2026") && powerSim.clock.tm_hour == 11 && powerSim.clock.tm_min == 9,
+        "clock setting: saved, back to the settings");
   powerSim.clock = kept;
   homeFlag = true;
   run(200);
   before = refreshes;
   powerSim.clock.tm_min = 30;
   run(3600000);
-  check(refreshes == before + 1 && !shows("14:"), "an hour without a touch: the time disappears once, then nothing more");
+  check(refreshes == before + 1 && !shows("14:"),
+        "an hour without a touch: the time disappears once, then nothing more");
   tap(270, 878);
   run(400000);
   before = refreshes;
@@ -196,7 +213,8 @@ void testPower() {
   run(200);
   bool safe = true;
   std::string bad = bmp(960);
-  for (const std::string &data : {bad.substr(0, 20), bad.substr(0, 200000), std::string(3000, 'x'), std::string("BM") + std::string(60, '\xFF')}) {
+  for (const std::string &data : {bad.substr(0, 20), bad.substr(0, 200000), std::string(3000, 'x'),
+                                  std::string("BM") + std::string(60, '\xFF')}) {
     storage::write("/poweroff.bmp", data);
     turnOff("power-6-invalid");
     safe &= matches(captured(), builtin);

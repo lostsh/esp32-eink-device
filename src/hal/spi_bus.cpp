@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "spi_bus.h"
 
 #include <Arduino.h>
@@ -80,8 +82,10 @@ void powerGps(bool on) {
   Lock lock;  // turns the supply on
   gpsOn = on;
   if (!radioDisabled) return;
-  if (on) sleepRadio();
-  else cutRail();
+  if (on)
+    sleepRadio();
+  else
+    cutRail();
 }
 
 void cutRail() {

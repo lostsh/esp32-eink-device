@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 // Sleep, power-off and battery monitoring. No Arduino type: the simulator
 // provides a fake version (sim/power_sim.cpp).
@@ -24,7 +26,7 @@ struct Stats {
   uint32_t asleepS = 0;  // since boot
   uint32_t uptimeS = 0;
   uint32_t touch = 0, radio = 0, button = 0, timer = 0;  // wake-ups
-  const char *blocked = nullptr;  // reason why sleep is disabled, otherwise nullptr
+  const char *blocked = nullptr;                         // reason why sleep is disabled, otherwise nullptr
 };
 Stats stats();
 

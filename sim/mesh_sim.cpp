@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "mesh_sim.h"
 
 #include <lvgl.h>
@@ -89,7 +91,8 @@ Device::Device(const char *name, bool transmit) : node(*this, *this, *this, wall
   node.begin();
 }
 
-Relay::Relay() : gate_(*this, *this), pool_(gate_), clock_(wall, *this), mesh_(gate_, *this, *this, clock_, pool_, seen_) {
+Relay::Relay()
+    : gate_(*this, *this), pool_(gate_), clock_(wall, *this), mesh_(gate_, *this, *this, clock_, pool_, seen_) {
   gate_.allowed = true;
   mesh_.self_id = mesh::LocalIdentity(this);
   mesh_.begin();

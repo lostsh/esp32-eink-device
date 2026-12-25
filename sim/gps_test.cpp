@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 // GPS engine: sentences of the L76K, hostile input, simulated walks compared with the truth, GPX files.
 // GPS_KEEP=1 leaves the files in sim/sd/tracks, for an external XML or schema check.
 #include "gps_test.h"
@@ -32,7 +34,9 @@ struct Hike {
   bool fix = true;
   double distance = 0, ascent = 0, descent = 0, moving = 0;  // truth
 
-  explicit Hike(const Sky &sky = kOpen, uint32_t seed = 1, uint32_t bootMs = 5000) : module(sky, seed), ms(bootMs) { engine.powered(true, ms); }
+  explicit Hike(const Sky &sky = kOpen, uint32_t seed = 1, uint32_t bootMs = 5000) : module(sky, seed), ms(bootMs) {
+    engine.powered(true, ms);
+  }
 
   void second(bool on = true) {
     const std::string s = on ? module.burst(utc, walker, fix) : "";
@@ -122,14 +126,16 @@ static Gpx parse(const std::string &s) {
     }
     if (ended) return out;
     const std::string name = tag.substr(0, tag.find(' ')), parent = open.empty() ? "" : open.back();
-    static const char *const kParents[][2] = {{"gpx", ""}, {"metadata", "gpx"}, {"trk", "gpx"}, {"name", "trk"}, {"trkseg", "trk"}, {"trkpt", "trkseg"}};
+    static const char *const kParents[][2] = {{"gpx", ""},     {"metadata", "gpx"}, {"trk", "gpx"},
+                                              {"name", "trk"}, {"trkseg", "trk"},   {"trkpt", "trkseg"}};
     bool known = parent == "trkpt" || (name == "time" && parent == "metadata");
     for (const auto &k : kParents) known |= name == k[0] && parent == k[1];
     if (!known) return out;
     if (name == "trkseg") out.segments++;
     if (name == "trkpt") {
       double a, b;
-      if (sscanf(tag.c_str(), "trkpt lat=\"%lf\" lon=\"%lf\"", &a, &b) != 2 || fabs(a) > 90 || fabs(b) > 180) return out;
+      if (sscanf(tag.c_str(), "trkpt lat=\"%lf\" lon=\"%lf\"", &a, &b) != 2 || fabs(a) > 90 || fabs(b) > 180)
+        return out;
       if (out.points++) out.metres += hypot((a - latitude) * 111143, (b - longitude) * 78475);
       latitude = a;
       longitude = b;
@@ -177,10 +183,12 @@ static void clean() {
 
 // ---------------------------------------------------------------- Sentences and time
 
-static const char *const kBurst[] = {
-    "GNGGA,090500.000,4518.12345,N,00554.98765,E,1,14,0.9,1012.3,M,50.1,M,,", "GNGSA,A,3,05,12,15,18,24,25,29,,,,,,1.5,0.9,1.1,1",
-    "GPGSV,2,1,07,05,43,190,31,12,28,240,38,15,51,300,41,18,63,050,44,0", "GPGSV,2,2,07,24,20,140,29,25,14,270,,29,33,090,35,0",
-    "BDGSV,1,1,03,19,44,100,36,20,55,200,39,22,18,310,27,0", "GNRMC,090500.000,A,4518.12345,N,00554.98765,E,2.70,84.40,251226,,,A,V"};
+static const char *const kBurst[] = {"GNGGA,090500.000,4518.12345,N,00554.98765,E,1,14,0.9,1012.3,M,50.1,M,,",
+                                     "GNGSA,A,3,05,12,15,18,24,25,29,,,,,,1.5,0.9,1.1,1",
+                                     "GPGSV,2,1,07,05,43,190,31,12,28,240,38,15,51,300,41,18,63,050,44,0",
+                                     "GPGSV,2,2,07,24,20,140,29,25,14,270,,29,33,090,35,0",
+                                     "BDGSV,1,1,03,19,44,100,36,20,55,200,39,22,18,310,27,0",
+                                     "GNRMC,090500.000,A,4518.12345,N,00554.98765,E,2.70,84.40,251226,,,A,V"};
 
 static bool decode(const std::string &s, Epoch &e, size_t chunk = 1) {
   Decoder d;
@@ -193,28 +201,37 @@ static void testSentences() {
   std::string burst;
   for (const char *b : kBurst) burst += sentence(b);
   Epoch e;
-  check(decode(burst, e) && e.valid && fabs(e.latitude - (45 + 18.12345 / 60)) < 1e-10 && fabs(e.longitude - (5 + 54.98765 / 60)) < 1e-10 &&
-            e.used == 14 && e.fixType == 3 && fabsf(e.altitudeM - 1012.3f) < 0.01f && fabsf(e.speedMs - 1.389f) < 0.001f && e.heard == 9 &&
+  check(decode(burst, e) && e.valid && fabs(e.latitude - (45 + 18.12345 / 60)) < 1e-10 &&
+            fabs(e.longitude - (5 + 54.98765 / 60)) < 1e-10 && e.used == 14 && e.fixType == 3 &&
+            fabsf(e.altitudeM - 1012.3f) < 0.01f && fabsf(e.speedMs - 1.389f) < 0.001f && e.heard == 9 &&
             e.bestDb == 44 && e.day * 86400LL + e.timeOfDayMs / 1000 == kChristmas,
         "gps: burst of the L76K, all constellations together");
-  const auto one = [&](const char *body) { e = Epoch(); return decode(sentence(body), e) && e.valid; };
-  check(one("GPGGA,120000,3351.5000,S,15112.6000,W,2,05,,,,,,,") && fabs(e.latitude + 33.8583333333) < 1e-9 && fabs(e.longitude + 151.21) < 1e-9 && !e.hasAltitude,
+  const auto one = [&](const char *body) {
+    e = Epoch();
+    return decode(sentence(body), e) && e.valid;
+  };
+  check(one("GPGGA,120000,3351.5000,S,15112.6000,W,2,05,,,,,,,") && fabs(e.latitude + 33.8583333333) < 1e-9 &&
+            fabs(e.longitude + 151.21) < 1e-9 && !e.hasAltitude,
         "gps: GGA alone, south and west, empty fields");
-  check(one("GPRMC,120000.00,A,3351.5,N,15112.6,E,,,010127,,") && !e.hasSpeed && e.used == -1, "gps: RMC alone, no speed");
+  check(one("GPRMC,120000.00,A,3351.5,N,15112.6,E,,,010127,,") && !e.hasSpeed && e.used == -1,
+        "gps: RMC alone, no speed");
   bool refused = true;
   for (const char *bad :
        {"GPGGA,120000,9100.0,N,00500.0,E,1,05,1.0,10,M,,M,,", "GPGGA,120000,4560.0,N,00500.0,E,1,05,1.0,10,M,,M,,",
         "GPGGA,120000,4500.0,X,00500.0,E,1,05,1.0,10,M,,M,,", "GPGGA,120000,4500.0,N,18100.0,E,1,05,1.0,10,M,,M,,",
         "GPGGA,120000,4500.0,N,00500.0,E,6,05,1.0,10,M,,M,,", "GPGGA,120000,0000.0,N,00000.0,E,1,05,1.0,10,M,,M,,",
-        "GPGGA,120000,,N,,E,1,05,1.0,10,M,,M,,", "GPGGA,120000,4e2,N,00500.0,E,1,05,1.0,10,M,,M,,", "GPGGA,120000,nan,N,00500.0,E,1,05,1.0,10,M,,M,,",
-        "GPRMC,120000,V,4500.0,N,00500.0,E,1,1,010127,,,A", "GPRMC,120000,A,4500.0,N,00500.0,E,1,1,010127,,,E", "GPGGA,120000,4500.0,N", "GPGGA", ""})
+        "GPGGA,120000,,N,,E,1,05,1.0,10,M,,M,,", "GPGGA,120000,4e2,N,00500.0,E,1,05,1.0,10,M,,M,,",
+        "GPGGA,120000,nan,N,00500.0,E,1,05,1.0,10,M,,M,,", "GPRMC,120000,V,4500.0,N,00500.0,E,1,1,010127,,,A",
+        "GPRMC,120000,A,4500.0,N,00500.0,E,1,1,010127,,,E", "GPGGA,120000,4500.0,N", "GPGGA", ""})
     refused &= !one(bad);
   check(refused, "gps: out of range, estimated or incomplete positions refused");
   std::string wrong = sentence(kBurst[0]);
   wrong[20] ^= 1;
   std::string bare = std::string("$") + kBurst[0] + "\r\n";
-  check(!decode(wrong, e) && !decode(bare, e) && !decode("$" + std::string(5000, 'A') + "\r\n", e), "gps: checksum required, endless line dropped");
-  check(decode("$GPGGA,12\xFF" + burst.substr(0, 30) + burst, e) && e.valid, "gps: garbage and cut sentence before a good one");
+  check(!decode(wrong, e) && !decode(bare, e) && !decode("$" + std::string(5000, 'A') + "\r\n", e),
+        "gps: checksum required, endless line dropped");
+  check(decode("$GPGGA,12\xFF" + burst.substr(0, 30) + burst, e) && e.valid,
+        "gps: garbage and cut sentence before a good one");
   const long before = liveBlocks;
   Engine engine;
   const long afterNew = liveBlocks;
@@ -232,8 +249,10 @@ static void testTime() {
     time_t t = 0;
     return h.engine.satelliteTime(h.ms, &t) ? static_cast<int64_t>(t) - h.utc : INT64_MIN;
   };
-  check(first(kChristmas, 5) == INT64_MIN && llabs(first(kChristmas, 12)) <= 1, "gps: time given after ten seconds that agree");
-  check(first(1167000000, 30) == INT64_MIN && first(kChristmas - 1024 * 604800LL, 30) == INT64_MIN && first(2400000000LL, 30) == INT64_MIN,
+  check(first(kChristmas, 5) == INT64_MIN && llabs(first(kChristmas, 12)) <= 1,
+        "gps: time given after ten seconds that agree");
+  check(first(1167000000, 30) == INT64_MIN && first(kChristmas - 1024 * 604800LL, 30) == INT64_MIN &&
+            first(2400000000LL, 30) == INT64_MIN,
         "gps: implausible dates refused (2006, 1024-week rollover, 2046)");
   check(llabs(first(1798761590, 30)) <= 1, "gps: time across New Year");
 
@@ -251,8 +270,8 @@ static void testTime() {
   h.fix = false;
   for (int i = 0; i < 1800; i++) h.second();
   time_t t = 0;
-  check(h.engine.satelliteTime(h.ms + 500, &t) && t == h.utc && !h.engine.status().fix.valid && h.engine.status().fixAgeS >= 1799 &&
-            h.engine.status().searchingS >= 1790,
+  check(h.engine.satelliteTime(h.ms + 500, &t) && t == h.utc && !h.engine.status().fix.valid &&
+            h.engine.status().fixAgeS >= 1799 && h.engine.status().searchingS >= 1790,
         "gps: time kept without satellites, position marked as old");
   h.fix = true;
   h.utc += 18;  // the leap seconds have just been received
@@ -275,7 +294,10 @@ static void testTime() {
     if (i > 60) {
       for (int k = 0; k < 1000; k += 10) {  // when does the second change?
         late.engine.satelliteTime(late.ms + 950 + k, &t);
-        if (t > late.utc) { worst = std::max(worst, k - 50.0); break; }
+        if (t > late.utc) {
+          worst = std::max(worst, k - 50.0);
+          break;
+        }
       }
     }
     late.ms += 1000;
@@ -294,15 +316,25 @@ static void testHostile() {
   bool sane = true;
   for (int round = 0; round < 30000; round++) {
     std::string s = round % 10 ? h.module.burst(h.utc + rng() % 5, h.walker) : "";
-    if (s.empty()) for (int i = rng() % 300; i > 0; i--) s += static_cast<char>(rng());
+    if (s.empty())
+      for (int i = rng() % 300; i > 0; i--) s += static_cast<char>(rng());
     for (int k = rng() % 6; k > 0 && !s.empty(); k--) {
       const size_t at = rng() % s.size();
       switch (rng() % 5) {
-        case 0: s[at] = rng(); break;
-        case 1: s.erase(at, rng() % 40); break;
-        case 2: s.insert(at, s.substr(rng() % s.size(), rng() % 60)); break;
-        case 3: s[at] = ","[0]; break;
-        default: s[at] = "0123456789.-*$"[rng() % 14];
+        case 0:
+          s[at] = rng();
+          break;
+        case 1:
+          s.erase(at, rng() % 40);
+          break;
+        case 2:
+          s.insert(at, s.substr(rng() % s.size(), rng() % 60));
+          break;
+        case 3:
+          s[at] = ","[0];
+          break;
+        default:
+          s[at] = "0123456789.-*$"[rng() % 14];
       }
     }
     if (round % 3 == 0) {  // damaged fields with a right checksum
@@ -327,8 +359,9 @@ static void testHostile() {
     h.utc++;
     h.engine.tick(h.ms);
     const Status st = h.engine.status();
-    sane &= fabs(st.fix.latitude) <= 90 && fabs(st.fix.longitude) <= 180 && st.fix.speedKmh >= 0 && st.fix.speedKmh < 2000 && st.fix.courseDeg >= 0 &&
-            st.fix.courseDeg < 360 && fabsf(st.fix.altitudeM) <= 18000 && st.satellitesUsed <= 99;
+    sane &= fabs(st.fix.latitude) <= 90 && fabs(st.fix.longitude) <= 180 && st.fix.speedKmh >= 0 &&
+            st.fix.speedKmh < 2000 && st.fix.courseDeg >= 0 && st.fix.courseDeg < 360 &&
+            fabsf(st.fix.altitudeM) <= 18000 && st.satellitesUsed <= 99;
   }
   h.engine.stop(h.ms);
   check(sane, "gps: 30000 damaged bursts, no absurd value");
@@ -344,8 +377,8 @@ static void testFixQuality() {
   h.fix = false;
   h.stay(20);
   Status s = h.engine.status();
-  check(h.engine.talking() && h.engine.epochs() >= 19 && !s.fix.valid && s.searchingS == 20 && s.satellitesSeen == 2 && s.bestSignalDb == 21 &&
-            s.fixAgeS == UINT32_MAX,
+  check(h.engine.talking() && h.engine.epochs() >= 19 && !s.fix.valid && s.searchingS == 20 && s.satellitesSeen == 2 &&
+            s.bestSignalDb == 21 && s.fixAgeS == UINT32_MAX,
         "gps: searching, two satellites heard");
   h.fix = true;
   h.walker.east = 3000;  // a first position 3 km away
@@ -355,7 +388,8 @@ static void testFixQuality() {
   const bool waiting = !h.engine.status().fix.valid;
   h.stay(2);
   s = h.engine.status();
-  check(waiting && s.fix.valid && fabs(s.fix.longitude - kLongitude) < 1e-6 && s.fix.hasAltitude && s.satellitesUsed == 14 && s.satellitesSeen == 14,
+  check(waiting && s.fix.valid && fabs(s.fix.longitude - kLongitude) < 1e-6 && s.fix.hasAltitude &&
+            s.satellitesUsed == 14 && s.satellitesSeen == 14,
         "gps: isolated first position ignored, then a fix");
   h.walker.north = 800;
   h.stay(2);
@@ -371,28 +405,36 @@ static void testFixQuality() {
   w.stay(30);
   const uint32_t before = w.engine.revision();
   int zero = 0;
-  for (int i = 0; i < 600; i++) { w.stay(1); zero += w.engine.status().fix.speedKmh == 0; }
-  check(zero == 600 && w.engine.revision() - before <= 600, "gps: speed 0 when standing, one revision per second at most");
+  for (int i = 0; i < 600; i++) {
+    w.stay(1);
+    zero += w.engine.status().fix.speedKmh == 0;
+  }
+  check(zero == 600 && w.engine.revision() - before <= 600,
+        "gps: speed 0 when standing, one revision per second at most");
   w.walk(90, 100, 4);
   s = w.engine.status();
   printf("       walking at 4 km/h to the east: %.1f km/h, %.0f degrees\n", s.fix.speedKmh, s.fix.courseDeg);
-  check(fabsf(s.fix.speedKmh - 4) < 0.7f && s.fix.hasCourse && fabsf(s.fix.courseDeg - 90) < 45, "gps: speed and course when walking");
+  check(fabsf(s.fix.speedKmh - 4) < 0.7f && s.fix.hasCourse && fabsf(s.fix.courseDeg - 90) < 45,
+        "gps: speed and course when walking");
   w.fix = false;
   w.stay(4);
   const bool still = w.engine.status().fix.valid;
   w.stay(3);
-  check(still && !w.engine.status().fix.valid && w.engine.status().fix.speedKmh == 0, "gps: position dropped after five seconds without satellites");
+  check(still && !w.engine.status().fix.valid && w.engine.status().fix.speedKmh == 0,
+        "gps: position dropped after five seconds without satellites");
 
   // GGA only: speed and course from the positions.
   Engine e;
   e.powered(true, 0);
   for (int i = 0; i < 120; i++) {
-    const std::string g = sentence("GNGGA," + format("1200%02d", i % 60) + "," + Module::coordinate(kLatitude, 2, "NS") + "," +
-                                   Module::coordinate(kLongitude + i * 1.4 / 78475, 3, "EW") + ",1,09,1.0,500.0,M,,M,,");
+    const std::string g =
+        sentence("GNGGA," + format("1200%02d", i % 60) + "," + Module::coordinate(kLatitude, 2, "NS") + "," +
+                 Module::coordinate(kLongitude + i * 1.4 / 78475, 3, "EW") + ",1,09,1.0,500.0,M,,M,,");
     e.feed(g.data(), g.size(), 1000 * i);
     e.tick(1000 * i + 500);
   }
-  check(fabsf(e.status().fix.speedKmh - 5) < 0.3f && fabsf(e.status().fix.courseDeg - 90) < 2, "gps: GGA only, speed from the positions");
+  check(fabsf(e.status().fix.speedKmh - 5) < 0.3f && fabsf(e.status().fix.courseDeg - 90) < 2,
+        "gps: GGA only, speed from the positions");
 }
 
 // About 10 km and 650 m of climb in hairpins, with stops.
@@ -408,7 +450,15 @@ static void mountain(Hike &h, const std::function<void(int)> &pause) {
   h.walk(170, 800, 5, 0);
 }
 
-struct Error { double worst = 0, sum = 0; int n = 0; void add(double v) { sum += v; n++; if (fabs(v) > fabs(worst)) worst = v; } };
+struct Error {
+  double worst = 0, sum = 0;
+  int n = 0;
+  void add(double v) {
+    sum += v;
+    n++;
+    if (fabs(v) > fabs(worst)) worst = v;
+  }
+};
 
 static void testWalks() {
   for (const auto &c : {std::make_pair("open sky", kOpen), std::make_pair("forest", kForest)}) {
@@ -428,13 +478,20 @@ static void testWalks() {
       const Gpx g = gpx(t.file);
       file.add(100 * (g.metres / h.distance - 1));
       valid &= g.valid && g.points == static_cast<int>(t.points) && g.segments == 1;
-      if (seed == 1) printf("       walk of %.0f m, +%.0f -%.0f m, %.0f s moving: %u points\n", h.distance, h.ascent, h.descent, h.moving, t.points);
+      if (seed == 1)
+        printf("       walk of %.0f m, +%.0f -%.0f m, %.0f s moving: %u points\n", h.distance, h.ascent, h.descent,
+               h.moving, t.points);
       clean();
     }
-    printf("       %s, 20 walks, mean (worst) error: distance %+.1f (%+.1f) %%, ascent %+.1f (%+.1f) %%, descent %+.1f (%+.1f) %%, moving time %+.1f (%+.1f) %%\n", c.first,
-           distance.sum / 20, distance.worst, ascent.sum / 20, ascent.worst, descent.sum / 20, descent.worst, moving.sum / 20, moving.worst);
+    printf(
+        "       %s, 20 walks, mean (worst) error: distance %+.1f (%+.1f) %%, ascent %+.1f (%+.1f) %%, descent %+.1f "
+        "(%+.1f) %%, moving time %+.1f (%+.1f) %%\n",
+        c.first, distance.sum / 20, distance.worst, ascent.sum / 20, ascent.worst, descent.sum / 20, descent.worst,
+        moving.sum / 20, moving.worst);
     const bool open = c.second.hdop < 1;
-    check(valid && fabs(distance.worst) < (open ? 4 : 8) && fabs(ascent.worst) < (open ? 12 : 20) && fabs(moving.worst) < 8, "gps: walk close to the truth");
+    check(valid && fabs(distance.worst) < (open ? 4 : 8) && fabs(ascent.worst) < (open ? 12 : 20) &&
+              fabs(moving.worst) < 8,
+          "gps: walk close to the truth");
   }
 }
 
@@ -453,7 +510,8 @@ static void testStill() {
       up = std::max<double>(up, t.ascentM);
       clean();
     }
-    printf("       one hour standing still, %s: %.0f m on average, %.0f m at worst, ascent %.0f m at worst\n", c.first, sum / 20, worst, up);
+    printf("       one hour standing still, %s: %.0f m on average, %.0f m at worst, ascent %.0f m at worst\n", c.first,
+           sum / 20, worst, up);
     check(c.second.hdop < 1 ? worst <= 10 : worst <= 100, "gps: standing still adds almost nothing");
   }
 }
@@ -470,7 +528,8 @@ static void testTrack() {
   h.fix = true;
   h.engine.start(h.ms);
   h.stay(15);
-  check(h.track().file == "/tracks/2026-12-25_1006.gpx" && gpx(h.track().file).valid, "gps: file created at the first point, in local time");
+  check(h.track().file == "/tracks/2026-12-25_1006.gpx" && gpx(h.track().file).valid,
+        "gps: file created at the first point, in local time");
   h.walk(90, 500);
 
   // Tunnel of 400 m.
@@ -481,21 +540,26 @@ static void testTrack() {
   h.stay(20);
   Track t = h.track();
   printf("       tunnel: %u m for %.0f m\n", t.distanceM, h.distance);
-  check(fabs(t.distanceM / h.distance - 1) < 0.06 && fabs(t.movingS / h.moving - 1) < 0.1, "gps: tunnel crossed in a straight line");
+  check(fabs(t.distanceM / h.distance - 1) < 0.06 && fabs(t.movingS / h.moving - 1) < 0.1,
+        "gps: tunnel crossed in a straight line");
 
   h.engine.pause(h.ms);
   const Track paused = h.track();
   h.walk(0, 1000);
   t = h.track();
-  check(t.state == Recording::Paused && t.points == paused.points && t.distanceM == paused.distanceM && t.durationS == paused.durationS && t.movingS == paused.movingS,
+  check(t.state == Recording::Paused && t.points == paused.points && t.distanceM == paused.distanceM &&
+            t.durationS == paused.durationS && t.movingS == paused.movingS,
         "gps: nothing counted during a pause");
   h.engine.resume(h.ms);
   h.walk(90, 300);
   h.engine.stop(h.ms);
   t = h.track();
   const Gpx g = gpx(t.file);
-  check(g.valid && g.segments == 2 && g.points == static_cast<int>(t.points) && contents(t.file).find("<?next") == std::string::npos, "gps: a pause starts a segment");
-  check(fabs(static_cast<double>(t.distanceM) - paused.distanceM - 300) < 30, "gps: the way walked during the pause is not counted");
+  check(g.valid && g.segments == 2 && g.points == static_cast<int>(t.points) &&
+            contents(t.file).find("<?next") == std::string::npos,
+        "gps: a pause starts a segment");
+  check(fabs(static_cast<double>(t.distanceM) - paused.distanceM - 300) < 30,
+        "gps: the way walked during the pause is not counted");
   int gaps = 0;
   for (const Point &p : h.engine.shape(200)) gaps += p.gap;
   check(gaps == 1, "gps: the gap is in the shape");
@@ -510,7 +574,9 @@ static void testTrack() {
   again.start();
   again.stay(5);
   again.engine.stop(again.ms);
-  check(again.track().file == name.substr(0, name.size() - 4) + "_2.gpx" && gpx(name).valid && gpx(again.track().file).valid, "gps: an existing file is never overwritten");
+  check(again.track().file == name.substr(0, name.size() - 4) + "_2.gpx" && gpx(name).valid &&
+            gpx(again.track().file).valid,
+        "gps: an existing file is never overwritten");
   clean();
 
   Hike year(kOpen, 1, UINT32_MAX - 300000);
@@ -521,15 +587,17 @@ static void testTrack() {
   year.engine.stop(year.ms);
   t = year.track();
   const Gpx y = gpx(t.file);
-  check(t.file == "/tracks/2026-12-31_2355.gpx" && y.valid && y.segments == 1 && y.first.substr(0, 4) == "2026" && y.last.substr(0, 4) == "2027" &&
-            fabs(t.distanceM / year.distance - 1) < 0.05 && llabs(static_cast<int64_t>(t.durationS) - static_cast<int64_t>(year.moving)) <= 1,
+  check(t.file == "/tracks/2026-12-31_2355.gpx" && y.valid && y.segments == 1 && y.first.substr(0, 4) == "2026" &&
+            y.last.substr(0, 4) == "2027" && fabs(t.distanceM / year.distance - 1) < 0.05 &&
+            llabs(static_cast<int64_t>(t.durationS) - static_cast<int64_t>(year.moving)) <= 1,
         "gps: New Year and wrap of millis() during a track");
   clean();
 }
 
 // Taveuni, Fiji: south, and across the 180th meridian. Then far north, where a degree of longitude is short.
 static void testFarAway() {
-  for (const auto &c : {std::make_pair(-16.85, 179.995), std::make_pair(-16.85, -179.995), std::make_pair(78.2, 15.6)}) {
+  for (const auto &c :
+       {std::make_pair(-16.85, 179.995), std::make_pair(-16.85, -179.995), std::make_pair(78.2, 15.6)}) {
     Hike h(kOpen);
     h.module.latitude0 = c.first;
     h.module.longitude0 = c.second;
@@ -542,7 +610,8 @@ static void testFarAway() {
     const Track t = h.track();
     const Point end = h.engine.shape(2).back();
     const Gpx g = gpx(t.file);
-    check(g.valid && g.segments == 1 && fabs(t.distanceM / h.distance - 1) < 0.05 && hypot(end.eastM - h.walker.east, end.northM - h.walker.north) < 40,
+    check(g.valid && g.segments == 1 && fabs(t.distanceM / h.distance - 1) < 0.05 &&
+              hypot(end.eastM - h.walker.east, end.northM - h.walker.north) < 40,
           format("gps: walk of 3 km from %.2f, %.3f", c.first, c.second).c_str());
     clean();
   }
@@ -560,7 +629,8 @@ static void testTurnedOff() {
   h.start();
   h.stay(5);
   h.engine.powered(false, h.ms);
-  check(h.track().points == 1 && h.engine.status().fixAgeS < 5, "gps: resting between two points, the position is kept");
+  check(h.track().points == 1 && h.engine.status().fixAgeS < 5,
+        "gps: resting between two points, the position is kept");
   h.engine.stop(h.ms);
   check(h.engine.status().fixAgeS == UINT32_MAX, "gps: stopped while resting, the position is forgotten");
   clean();
@@ -596,9 +666,12 @@ static void testInterval() {
       int t = 0;
       const auto second = [&](bool on) {  // 5 h: hairpins up, half an hour of rest, down
         t++;
-        if (t < 7200) h.step(t / 90 % 2 ? 80 : -40, 3, 0.15, 1);
-        else if (t > 9000) h.step(200, 4.5, -0.08, 1);
-        else h.walker.speed = 0;
+        if (t < 7200)
+          h.step(t / 90 % 2 ? 80 : -40, 3, 0.15, 1);
+        else if (t > 9000)
+          h.step(200, 4.5, -0.08, 1);
+        else
+          h.walker.speed = 0;
         h.second(on);
       };
       while (t < 18000) {
@@ -611,12 +684,16 @@ static void testInterval() {
       ascent.add(100 * (k.ascentM / h.ascent - 1));
       moving.add(100 * (k.movingS / h.moving - 1));
       const Gpx g = gpx(k.file);
-      valid &= g.valid && g.segments == 1 && g.points == static_cast<int>(k.points) && static_cast<int>(k.points) == 18000 / (minutes * 60) &&
-               h.engine.status().missedPoints == 0 && k.durationS >= 18000;
+      valid &= g.valid && g.segments == 1 && g.points == static_cast<int>(k.points) &&
+               static_cast<int>(k.points) == 18000 / (minutes * 60) && h.engine.status().missedPoints == 0 &&
+               k.durationS >= 18000;
       clean();
     }
-    printf("       every %2d min, mean (worst): distance %+.0f (%+.0f) %%, ascent %+.0f (%+.0f) %%, moving time %+.0f (%+.0f) %%, on %.0f s per point (first fix after 5 s)\n", minutes,
-           distance.sum / 10, distance.worst, ascent.sum / 10, ascent.worst, moving.sum / 10, moving.worst, double(onS) / wakes);
+    printf(
+        "       every %2d min, mean (worst): distance %+.0f (%+.0f) %%, ascent %+.0f (%+.0f) %%, moving time %+.0f "
+        "(%+.0f) %%, on %.0f s per point (first fix after 5 s)\n",
+        minutes, distance.sum / 10, distance.worst, ascent.sum / 10, ascent.worst, moving.sum / 10, moving.worst,
+        double(onS) / wakes);
     check(valid && ascent.worst < 15, "gps: long hike, one point per wake-up, a single segment");
   }
   Hike h(kOpen);
@@ -632,7 +709,8 @@ static void testInterval() {
   rest(h, 5, 30, still, &onS);
   check(h.track().points == 25 && onS > 60 && onS < 80, "gps: long hike, a poor position is accepted after a while");
   rest(h, 5, 1000, still);
-  check(h.track().points == 25 && h.engine.status().missedPoints == 1 && !h.engine.pointSaved(), "gps: long hike, no satellites: point missed");
+  check(h.track().points == 25 && h.engine.status().missedPoints == 1 && !h.engine.pointSaved(),
+        "gps: long hike, no satellites: point missed");
   h.engine.powered(true, h.ms);
   h.module.set(kOpen);
   h.fix = true;
@@ -676,7 +754,10 @@ static void testBursts() {
           each &= e.epochs() == static_cast<uint32_t>(i);
           ms += 1000;
         }
-        if (!each) check(false, format("gps: one epoch per burst (fix %d, four sentences %d, tick at %d): %u", fix, four, wake, e.epochs()).c_str());
+        if (!each)
+          check(false, format("gps: one epoch per burst (fix %d, four sentences %d, tick at %d): %u", fix, four, wake,
+                              e.epochs())
+                           .c_str());
       }
   std::mt19937 rng(9);
   for (const bool fix : {false, true}) {
@@ -688,12 +769,14 @@ static void testBursts() {
     for (int i = 0; i < 500; i++) {  // the start or the end of the burst is lost, one time out of two
       std::string s = only4(m.burst(kChristmas + i, {}, fix));
       if (rng() % 2) s = rng() % 2 ? s.substr(rng() % s.size()) : s.substr(0, rng() % s.size());
-      complete += s.find("RMC,") != std::string::npos || (s.find("GGA,") != std::string::npos && s.find("\r") != std::string::npos);
+      complete += s.find("RMC,") != std::string::npos ||
+                  (s.find("GGA,") != std::string::npos && s.find("\r") != std::string::npos);
       e.feed(s.data(), s.size(), ms + 100);
       e.tick(ms + 950);
       ms += 1000;
     }
-    if (abs(static_cast<int>(e.epochs()) - complete) > 40) check(false, format("gps: damaged bursts counted: %u for %d", e.epochs(), complete).c_str());
+    if (abs(static_cast<int>(e.epochs()) - complete) > 40)
+      check(false, format("gps: damaged bursts counted: %u for %d", e.epochs(), complete).c_str());
   }
   check(true, "gps: one epoch per burst, four sentences or all, with or without a fix");
 
@@ -702,7 +785,9 @@ static void testBursts() {
   h.engine.powered(false, h.ms);
   h.engine.powered(true, h.ms);
   Status s = h.engine.status();
-  check(s.bestSignalDb == 0 && s.satellitesSeen == 0 && s.satellitesUsed == 0 && h.engine.epochs() == 0 && !h.engine.talking(), "gps: signal and satellites forgotten at power-on");
+  check(s.bestSignalDb == 0 && s.satellitesSeen == 0 && s.satellitesUsed == 0 && h.engine.epochs() == 0 &&
+            !h.engine.talking(),
+        "gps: signal and satellites forgotten at power-on");
   h.engine.tick(h.ms + 45000);
   check(h.engine.status().bestSignalDb == 0, "gps: and still zero after 45 s of silence");
 
@@ -731,10 +816,12 @@ static void testBursts() {
     onTime.add(t);
     e.stop(ms);
     const std::string file = e.status().track.file;
-    if (!file.empty() && contents(file).find("<ele>") == std::string::npos) check(false, "gps: altitude in a point despite damaged sentences");
+    if (!file.empty() && contents(file).find("<ele>") == std::string::npos)
+      check(false, "gps: altitude in a point despite damaged sentences");
   }
   clean();
-  printf("       cold start of 60 s, half of the bursts damaged: point after %.0f s on average, %.0f at worst\n", onTime.sum / onTime.n, onTime.worst);
+  printf("       cold start of 60 s, half of the bursts damaged: point after %.0f s on average, %.0f at worst\n",
+         onTime.sum / onTime.n, onTime.worst);
   check(missed == 0, "gps: long hike, damaged bursts: point saved within an attempt of 90 s");
 }
 
@@ -788,7 +875,8 @@ static void testCard() {
   full.walk(0, 120);
   full.engine.stop(full.ms);
   g = gpx(full.track().file);
-  check(valid && error && g.valid && g.points == static_cast<int>(full.track().points), "gps: full card: file still valid, then complete");
+  check(valid && error && g.valid && g.points == static_cast<int>(full.track().points),
+        "gps: full card: file still valid, then complete");
   clean();
 
   Hike lost(kOpen);
@@ -803,7 +891,8 @@ static void testCard() {
   lost.engine.stop(lost.ms);
   g = gpx(lost.track().file);
   printf("       six hours without a card: %d points kept out of %u\n", g.points, t.points);
-  check(g.valid && g.points > 512 && g.points < 1100 && liveBlocks - before < 50, "gps: hours without a card: bounded memory, thinner track");
+  check(g.valid && g.points > 512 && g.points < 1100 && liveBlocks - before < 50,
+        "gps: hours without a card: bounded memory, thinner track");
   clean();
 }
 
@@ -833,7 +922,8 @@ static void testPowerCut() {
     cuts++;
     readable += g.valid;
     most = std::max(most, before - g.points);
-    if (!g.valid) printf("       cut after %d sectors: ...%s\n", limit, s.substr(s.size() > 300 ? s.size() - 300 : 0).c_str());
+    if (!g.valid)
+      printf("       cut after %d sectors: ...%s\n", limit, s.substr(s.size() > 300 ? s.size() - 300 : 0).c_str());
     // The engine left alone would now continue this file.
     clean();
   }
@@ -880,16 +970,19 @@ static void testLongTrack() {
       const std::vector<Point> p = h.engine.shape(max);
       largest = std::max(largest, p.size());
       ends &= p.size() <= max && p.size() >= 2 && p[0].eastM == 0 && p[0].northM == 0 &&
-              hypot(p.back().eastM - h.walker.east, p.back().northM - h.walker.north) < 45 + 0.005 * hypot(h.walker.east, h.walker.north);
+              hypot(p.back().eastM - h.walker.east, p.back().northM - h.walker.north) <
+                  45 + 0.005 * hypot(h.walker.east, h.walker.north);
     }
   }
   h.engine.stop(h.ms);
   const Track t = h.track();
   const std::string s = contents(t.file);
   const Gpx g = parse(s);
-  printf("       24 h: %u points, %.1f km for %.1f, %zu KB, %d sectors written, shape of %zu points at most, %ld blocks\n", t.points, t.distanceM / 1000.0, h.distance / 1000,
-         s.size() / 1024, storage::sim::written, largest, peak);
-  check(g.valid && g.points == static_cast<int>(t.points) && peak < 10 && largest <= 514, "gps: 24 hours with bounded memory");
+  printf(
+      "       24 h: %u points, %.1f km for %.1f, %zu KB, %d sectors written, shape of %zu points at most, %ld blocks\n",
+      t.points, t.distanceM / 1000.0, h.distance / 1000, s.size() / 1024, storage::sim::written, largest, peak);
+  check(g.valid && g.points == static_cast<int>(t.points) && peak < 10 && largest <= 514,
+        "gps: 24 hours with bounded memory");
   check(ends, "gps: the shape has the start, the latest point and the size asked");
   check(h.engine.shape(0).empty() && h.engine.shape(1).size() == 1, "gps: shape of 0 or 1 point");
   clean();

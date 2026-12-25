@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 // MeshCore messaging as seen by the apps. On the board: src/hal/mesh_service.cpp; on PC:
 // sim/mesh_sim.cpp. Both rely on Node (node.h), which contains the whole protocol.
@@ -20,11 +22,11 @@ enum class Result : uint8_t { Ok, NoRadio, Forbidden, AirtimeSpent, TooSoon, Too
 struct Conversation {
   Id id;
   bool channel;
-  char key[5];          // start of the public key, tells two identical names apart; empty for a channel
+  char key[5];  // start of the public key, tells two identical names apart; empty for a channel
   uint16_t unread;
-  uint32_t at;          // time of the last message, 0 if unknown or if there is none
+  uint32_t at;  // time of the last message, 0 if unknown or if there is none
   char name[kNameSize];
-  char preview[72];     // start of the last message, empty if there is none
+  char preview[72];  // start of the last message, empty if there is none
 };
 
 struct Message {
@@ -43,7 +45,7 @@ struct Status {
   uint32_t airtimeLimitMs;  // legal maximum over one hour
   int contacts;
   char name[kNameSize];
-  char key[17];             // start of the public key, in hexadecimal
+  char key[17];  // start of the public key, in hexadecimal
 };
 
 void begin();
@@ -56,7 +58,7 @@ uint32_t revision();  // changes whenever a message, contact, channel or setting
 int unread();         // total unread; very cheap
 
 Status status();
-std::vector<Conversation> conversations();  // channels and contacts, recent activity first
+std::vector<Conversation> conversations();       // channels and contacts, recent activity first
 std::vector<Message> messages(Id conversation);  // oldest to most recent
 void markRead(Id conversation);
 

@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include <lvgl.h>
 #include <stdlib.h>
 #include <string.h>
@@ -33,12 +35,14 @@ lv_point_t keyPoint(const std::string &c) {
     int column = 0;
     for (const char *p = kRows[row]; *p; column++) {
       const int n = (*p & 0xE0) == 0xC0 ? 2 : 1;
-      if (c == std::string(p, n)) return {static_cast<lv_coord_t>(27 + 54 * column), static_cast<lv_coord_t>(537 + 94 * row)};
+      if (c == std::string(p, n))
+        return {static_cast<lv_coord_t>(27 + 54 * column), static_cast<lv_coord_t>(537 + 94 * row)};
       p += n;
     }
   }
   static const std::string kThird = "wxcvbn-";
-  if (c != " " && kThird.find(c) != std::string::npos) return {static_cast<lv_coord_t>(81 + 27 + 54 * kThird.find(c)), 819};
+  if (c != " " && kThird.find(c) != std::string::npos)
+    return {static_cast<lv_coord_t>(81 + 27 + 54 * kThird.find(c)), 819};
   if (c == "SHIFT") return {40, 819};
   if (c == "DEL") return {500, 819};
   if (c == "123") return {40, 913};
@@ -99,7 +103,8 @@ void testKeyboard() {
   typeText(sentence, 80, 60);
   check(keyboard->text() == sentence, "keyboard: 7 letters per second, none lost despite the refreshes");
   if (keyboard->text() != sentence) printf("       \"%s\"\n", keyboard->text().c_str());
-  check(refreshes - before <= 8 && shows((sentence + "|").c_str()), "keyboard: the display follows without refreshing on every letter");
+  check(refreshes - before <= 8 && shows((sentence + "|").c_str()),
+        "keyboard: the display follows without refreshing on every letter");
   printf("       %d refreshes for 37 characters\n", refreshes - before);
   typeText("éééé", 80, 200);
   check(keyboard->text() == sentence + "é", "keyboard: limit counted in bytes, not letters");
@@ -182,10 +187,12 @@ void testApp() {
   tap(140, kFoot);
   check(shows("Enable transmission"), "mesh: \"Announce\" without consent asks for it again");
   tap(270, 814);
-  check(shows("transmission enabled") && static_cast<int>(me().sentAt.size()) == sentBefore, "mesh: accepting sends nothing by itself");
+  check(shows("transmission enabled") && static_cast<int>(me().sentAt.size()) == sentBefore,
+        "mesh: accepting sends nothing by itself");
   tap(140, kFoot);
   run(8000);
-  check(shows("Announcement sent") && conversationNamed(alice.node, status().name), "mesh: announcement received by the others");
+  check(shows("Announcement sent") && conversationNamed(alice.node, status().name),
+        "mesh: announcement received by the others");
   tap(140, kFoot);
   check(shows("wait a minute"), "mesh: announcement too soon refused, with the reason");
 
@@ -197,7 +204,8 @@ void testApp() {
   save("mesh-3-typing");
   before = refreshes;
   tap(420, 134);
-  check(shows("on se retrouve à midi ?") && shows("pending") && refreshes == before + 1, "mesh: message shown, a single refresh");
+  check(shows("on se retrouve à midi ?") && shows("pending") && refreshes == before + 1,
+        "mesh: message shown, a single refresh");
   run(15000);
   check(shows("delivered"), "mesh: the state changes to \"delivered\"");
   const Id fromAlice = conversationNamed(alice.node, status().name);
@@ -231,7 +239,8 @@ void testApp() {
   run(8000);
   camille.node.send(conversationNamed(camille.node, status().name), "Tu me reçois ? Je suis au refuge.");
   run(12000);
-  check(unread() == 2 && shows("Je suis au refuge") && shows("premier essai"), "mesh: unread counts and previews in the list");
+  check(unread() == 2 && shows("Je suis au refuge") && shows("premier essai"),
+        "mesh: unread counts and previews in the list");
   save("mesh-5-list");
   homeFlag = true;
   run(200);
@@ -241,7 +250,10 @@ void testApp() {
 
   // Long conversation.
   for (int i = 1; i <= 25; i++) {
-    hugo.node.send(publicId, ("Message " + std::to_string(i) + (i % 3 ? "" : ", un peu plus long que les autres pour occuper deux ou trois lignes de l'écran")).c_str());
+    hugo.node.send(publicId,
+                   ("Message " + std::to_string(i) +
+                    (i % 3 ? "" : ", un peu plus long que les autres pour occuper deux ou trois lignes de l'écran"))
+                       .c_str());
     ether.run(12000);
   }
   run(2000);
@@ -287,12 +299,15 @@ void testApp() {
   check(!shows("#rando") && shows("Public"), "mesh: channel left");
   tap(400, kFoot);
   tap(270, 314);
-  check(shows("Transmission: off") && status().consent == Consent::Refused, "mesh: transmission turned off from the settings");
+  check(shows("Transmission: off") && status().consent == Consent::Refused,
+        "mesh: transmission turned off from the settings");
   back();
   const size_t sent = me().sentAt.size();
-  alice.node.send(conversationNamed(alice.node, "béa") ? conversationNamed(alice.node, "béa") : fromAlice, "Toujours là ?");
+  alice.node.send(conversationNamed(alice.node, "béa") ? conversationNamed(alice.node, "béa") : fromAlice,
+                  "Toujours là ?");
   run(60000);
-  check(shows("Toujours là ?") && me().sentAt.size() == sent, "mesh: transmission off, message read, no acknowledgement");
+  check(shows("Toujours là ?") && me().sentAt.size() == sent,
+        "mesh: transmission off, message read, no acknowledgement");
 
   // Dozens of contacts and a hostile name.
   {

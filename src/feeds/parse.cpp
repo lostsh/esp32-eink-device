@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "parse.h"
 
 #include <ArduinoJson.h>
@@ -56,8 +58,10 @@ class FeedReader {
         begin(target, text, &item.meta);
       } else if (inside && name == "link" && item.url.empty()) {
         const std::string href = attribute(tag, "href");
-        if (!href.empty()) item.url = decodeEntities(href);
-        else if (tag.back() != '/') begin(target, text, &item.url);
+        if (!href.empty())
+          item.url = decodeEntities(href);
+        else if (tag.back() != '/')
+          begin(target, text, &item.url);
       } else if (target && name[0] == '/') {
         *target = decodeEntities(text);
         target = nullptr;
@@ -120,7 +124,8 @@ bool parseCertFr(ByteSource &in, Section &out) {
   for (FeedReader reader(in); reader.next(item);) {
     // The title ends with the date, already shown separately.
     const size_t paren = item.title.rfind(" (");
-    if (paren != std::string::npos && item.title.back() == ')' && item.title.size() - paren < 24) item.title.resize(paren);
+    if (paren != std::string::npos && item.title.back() == ')' && item.title.size() - paren < 24)
+      item.title.resize(paren);
     // The feed is not sorted: keep the most recent ones along the way.
     const auto newer = [](const Item &a, const Item &b) { return a.date > b.date; };
     items.insert(std::upper_bound(items.begin(), items.end(), item, newer), item);
@@ -213,7 +218,9 @@ bool parseExploited(ByteSource &in, Section &out) {
     const std::string vendor = displayable(str(details["vendorProject"]));
     const std::string product = displayable(str(details["product"]));
     Item item;
-    item.title = product.compare(0, vendor.size(), vendor) == 0 ? product : product.empty() ? vendor : vendor + " " + product;
+    item.title = product.compare(0, vendor.size(), vendor) == 0 ? product
+                 : product.empty()                              ? vendor
+                                                                : vendor + " " + product;
     if (item.title.empty()) item.title = cve;
     item.date = parseDate(str(entry["timestamps"]["asserted_at"]).c_str());
 

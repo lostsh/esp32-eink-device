@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "off_screen.h"
 
 #include <lvgl.h>
@@ -18,7 +20,8 @@ static uint32_t le32(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | 
 static uint8_t *loadCustom() {
   const std::unique_ptr<storage::File> file = storage::open("/poweroff.bmp");
   uint8_t header[54];
-  if (!file || file->read(header, sizeof header) != sizeof header || header[0] != 'B' || header[1] != 'M') return nullptr;
+  if (!file || file->read(header, sizeof header) != sizeof header || header[0] != 'B' || header[1] != 'M')
+    return nullptr;
   const int32_t height = static_cast<int32_t>(le32(header + 22));
   if (le32(header + 18) != kWidth || (height != kHeight && height != -kHeight)) return nullptr;
   if ((header[28] | header[29] << 8) != 24 || le32(header + 30) != 0) return nullptr;
@@ -27,7 +30,7 @@ static uint8_t *loadCustom() {
   auto *out = static_cast<uint8_t *>(malloc(power::kOffImageSize));
   if (!out) return nullptr;
   memcpy(out, power::offImage(0), kPalette);  // 16 grays, black to white
-  uint8_t line[kWidth * 3];                  // 1620 bytes: already a multiple of 4, so no padding
+  uint8_t line[kWidth * 3];                   // 1620 bytes: already a multiple of 4, so no padding
   for (int i = 0; i < kHeight; i++) {
     if (file->read(line, sizeof line) != sizeof line) {
       free(out);

@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include <SPI.h>
 #include <freertos/FreeRTOS.h>
@@ -13,10 +15,10 @@ void begin();
 
 // Radio and GPS have their own regulator, switched together. It is on if the radio is wanted, if the GPS
 // is on, and during SD access: otherwise the bus lines would power the radio.
-void disableRadio();  // once, at boot
+void disableRadio();     // once, at boot
 void powerGps(bool on);  // without effect on the supply when the radio is wanted
-void idle();          // cuts if the bus is no longer in use; from loop() only
-void cutRail();       // cuts right away, lock held
+void idle();             // cuts if the bus is no longer in use; from loop() only
+void cutRail();          // cuts right away, lock held
 
 class Lock {
  public:

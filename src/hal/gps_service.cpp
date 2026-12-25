@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include <Arduino.h>
 #include <Preferences.h>
 
@@ -13,7 +15,8 @@ static constexpr uint32_t kFastBaud = 38400;    // MIA-M10Q; the L76K is switche
 static constexpr uint32_t kSilentMs = 4000;     // without a valid sentence: try the other speed
 static constexpr uint32_t kMissingMs = 12000;
 static constexpr uint32_t kTickMs = 200;
-static constexpr uint32_t kOffTickMs = 10000;  // a track may be waiting for the SD card; and the engine's clock freezes after 25 days without a call
+static constexpr uint32_t kOffTickMs =
+    10000;  // a track may be waiting for the SD card; and the engine's clock freezes after 25 days without a call
 
 // The module sends one burst of sentences per second; the CPU can sleep in between.
 static constexpr uint32_t kPeriodMs = 1000;
@@ -31,9 +34,9 @@ static constexpr uint32_t kNothingHeardMs = 45000;
 static constexpr uint32_t kMinRestMs = 20000;
 
 // A reset during a recording (crash, brownout, reset button) starts a new one by itself.
-static constexpr uint32_t kRestartDelayMs = 5000;           // after the first screen
+static constexpr uint32_t kRestartDelayMs = 5000;            // after the first screen
 static constexpr uint32_t kRestartStableMs = 2 * kMinuteMs;  // without another reset: the count starts over
-static constexpr uint8_t kMaxRestarts = 3;                  // in a row
+static constexpr uint8_t kMaxRestarts = 3;                   // in a row
 
 static Engine *engine;
 static Preferences prefs;
@@ -47,8 +50,8 @@ static uint32_t extraRevision = 0;
 
 static uint32_t openedAt = 0, tickAt = 0;
 static uint32_t baud = kDefaultBaud;
-static bool isL76k = false;  // remembered: at 38400 baud nothing tells the two modules apart
-static bool found = false;   // valid sentences are arriving
+static bool isL76k = false;   // remembered: at 38400 baud nothing tells the two modules apart
+static bool found = false;    // valid sentences are arriving
 static bool located = false;  // a position since power-on
 static bool fastAsked = false, fastRefused = false;
 static bool keepsSettings = false;  // even with the power cut: its backup pin is supplied
@@ -113,7 +116,7 @@ static void configure() {
 }
 
 static void open(uint32_t now) {
-  spi_bus::powerGps(true);  // first: a serial port at rest is high, it would power the module
+  spi_bus::powerGps(true);                      // first: a serial port at rest is high, it would power the module
   if (!Serial1) Serial1.setRxBufferSize(4096);  // several seconds: a screen refresh blocks loop()
   Serial1.begin(baud, SERIAL_8N1, PIN_GPS_RX, PIN_GPS_TX);
   Serial1.write(0xFF);  // wakes a MIA-M10Q from standby
@@ -369,8 +372,10 @@ void update() {
     }
     if (opened && !wanted && (found || now - openedAt > kMissingMs)) close(now);
     if (opened && hiking()) {
-      if (engine->pointSaved()) rest(now, true);
-      else if (hopeless(now)) rest(now, false);
+      if (engine->pointSaved())
+        rest(now, true);
+      else if (hopeless(now))
+        rest(now, false);
     }
     // "Locate now" during a pause: back to rest, nothing else would turn it off.
     if (opened && wanted && interval && recording == Recording::Paused && now - openedAt > kAttemptMs) {

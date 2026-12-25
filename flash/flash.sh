@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (C) 2026 Yohann Vernhes
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Flashes the board from a machine with Nix, then deletes everything that was downloaded.
 #
 # During the session, caches and temporary files go to flash/.work.
@@ -59,7 +61,7 @@ backup() {
 have_backup() { compgen -G "$backups/*.bin" >/dev/null; }
 
 need_build() {
-  [ -f "$build/$1" ] || { echo "Firmware missing: run 'pio run' in the devcontainer."; return 1; }
+  [ -f "$build/$1" ] || { echo "Firmware missing: run 'pio run' first."; return 1; }
 }
 
 # Full image: bootloader, partitions and app. Erases the settings stored on the board.

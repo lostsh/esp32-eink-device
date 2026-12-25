@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "app_manager.h"
 
 #include "apps/apps.h"
@@ -48,8 +50,10 @@ static bool mayTouchSleep() {
 }
 
 static void setTouchAsleep(bool asleep) {
-  if (asleep) touchAsleep = hal::sleepTouch();
-  else hal::wakeTouch(), touchAsleep = false;
+  if (asleep)
+    touchAsleep = hal::sleepTouch();
+  else
+    hal::wakeTouch(), touchAsleep = false;
   ui::showAsleep(touchAsleep);
 }
 
@@ -111,9 +115,12 @@ void update() {
     setTouchAsleep(false);
     side = pressed = false;  // this press only wakes the screen
   }
-  if (held) open(apps::powerOff);
-  else if (side && activeInfo == &apps::launcher) goToSleep();
-  else if (pressed) goHome();
+  if (held)
+    open(apps::powerOff);
+  else if (side && activeInfo == &apps::launcher)
+    goToSleep();
+  else if (pressed)
+    goHome();
   if (const char *note = power::shouldTurnOff()) shutdown(note);
   if (offNote) turnOff();
   if (next) apply();
@@ -124,9 +131,7 @@ void update() {
   lv_timer_handler();
 }
 
-void open(const AppInfo &app) {
-  next = &app;
-}
+void open(const AppInfo &app) { next = &app; }
 
 void goHome() { open(apps::launcher); }
 

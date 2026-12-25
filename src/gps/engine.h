@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 // NMEA decoding, position filtering and GPX recording. No hardware: time is given by the caller,
 // files go through hal/storage.h. Not thread-safe, everything is called from loop().
@@ -20,11 +22,11 @@ class Engine {
   void setInterval(int minutes);  // 0: continuous
   // Interval mode, since powered(true): a position good enough was saved, the GPS can be turned off.
   bool pointSaved() const;
-  void missed();  // the caller gave up on this point
+  void missed();                                             // the caller gave up on this point
   void feed(const char *data, size_t size, uint32_t nowMs);  // any split, garbage included
-  void tick(uint32_t nowMs);              // ages, durations, periodic file writes; several times per second at most
-  bool talking() const;                   // a sentence with a valid checksum arrived since powered(true)
-  uint32_t epochs() const;                // complete one-second bursts received since powered(true)
+  void tick(uint32_t nowMs);  // ages, durations, periodic file writes; several times per second at most
+  bool talking() const;       // a sentence with a valid checksum arrived since powered(true)
+  uint32_t epochs() const;    // complete one-second bursts received since powered(true)
 
   uint32_t revision() const;
   Status status() const;  // `power` is filled in by the caller

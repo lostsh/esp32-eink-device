@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 // LilyGo T5 E-Paper S3 Pro H752-01, from the vendor's docs/pinmap.md.
 // The display pins are defined in lib/epdiy (epd_board_v7.c).
@@ -26,7 +28,6 @@
 #define I2C_ADDR_RTC 0x51
 #define I2C_ADDR_GAUGE 0x55
 #define I2C_ADDR_CHARGER 0x6B
-#define I2C_ADDR_TPS65185 0x68
 
 // Panel VCOM voltage in mV (default value of the factory firmware).
 #define EPD_VCOM_MV 1560

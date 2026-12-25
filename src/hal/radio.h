@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include <Dispatcher.h>
 #include <freertos/FreeRTOS.h>
@@ -14,8 +16,8 @@ hal::RadioStats stats();
 
 mesh::Radio &driver();
 void attach(TaskHandle_t task);  // task woken by every radio interrupt
-bool interruptPending();  // a packet is waiting to be read, or a transmission is over
-bool deaf();              // listening could not resume, the mesh task must try again
+bool interruptPending();         // a packet is waiting to be read, or a transmission is over
+bool deaf();                     // listening could not resume, the mesh task must try again
 bool setPower(int dbm);
 // Raw radio noise, to create a key. Slow: 10 ms per byte.
 void noise(uint8_t *out, size_t size);

@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "shelf.h"
 
 #include <stdio.h>
@@ -47,8 +49,9 @@ void Shelf::load() {
 
 bool Shelf::remember(const Progress &progress) {
   const Progress copy = progress;
-  entries_.erase(std::remove_if(entries_.begin(), entries_.end(), [&](const Progress &p) { return p.path == copy.path; }),
-                 entries_.end());
+  entries_.erase(
+      std::remove_if(entries_.begin(), entries_.end(), [&](const Progress &p) { return p.path == copy.path; }),
+      entries_.end());
   entries_.insert(entries_.begin(), copy);
   if (entries_.size() > kMaxEntries) entries_.pop_back();
 
@@ -89,9 +92,12 @@ static std::string sortKey(const std::string &title) {
   const char *p = title.data(), *end = p + title.size();
   while (p < end) {
     const uint32_t cp = nextUtf8(p, end);
-    if (cp >= 0xC0 && cp <= 0xFF) key += kPlain[cp - 0xC0];
-    else if (cp < 0x80) key += lower(static_cast<char>(cp));
-    else appendUtf8(key, cp);
+    if (cp >= 0xC0 && cp <= 0xFF)
+      key += kPlain[cp - 0xC0];
+    else if (cp < 0x80)
+      key += lower(static_cast<char>(cp));
+    else
+      appendUtf8(key, cp);
   }
   return key;
 }

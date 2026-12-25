@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Yohann Vernhes
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Converts the TeX hyphenation patterns to a sorted table for src/reader/hyphen.cpp.
 
 Usage: gen_hyphen_fr.py hyph-fr.tex > src/reader/hyphen_fr.inc

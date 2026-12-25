@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Protocol: real encrypted exchanges between MeshCore nodes, then hostile packets.
 #include "mesh_test.h"
 
@@ -21,7 +23,8 @@ static uint32_t busiestHour(const Station &s) {
   uint32_t worst = 0;
   for (size_t i = 0; i < s.sentAt.size(); i++) {
     uint32_t sum = 0;
-    for (size_t j = i; j < s.sentAt.size() && s.sentAt[j].first - s.sentAt[i].first < kHourMs; j++) sum += s.sentAt[j].second;
+    for (size_t j = i; j < s.sentAt.size() && s.sentAt[j].first - s.sentAt[i].first < kHourMs; j++)
+      sum += s.sentAt[j].second;
     worst = std::max(worst, sum);
   }
   return worst;
@@ -47,7 +50,8 @@ static void testExchange() {
   check(last(alice, toBob).state == State::Sent, "mesh: then sent");
   ether.run(10000);
   check(last(alice, toBob).state == State::Delivered, "mesh: then delivered, on an encrypted acknowledgement");
-  check(!strcmp(last(bob, toAlice).text, "Salut, ça va ?") && bob.node.unread() == 1, "mesh: received, decrypted, unread");
+  check(!strcmp(last(bob, toAlice).text, "Salut, ça va ?") && bob.node.unread() == 1,
+        "mesh: received, decrypted, unread");
   bob.node.markRead(toAlice);
   check(bob.node.unread() == 0, "mesh: marked as read");
   ether.run(10000);
@@ -58,7 +62,8 @@ static void testExchange() {
   check(longest.size() == 160 && bob.node.send(toAlice, longest.c_str()) == Result::Ok, "mesh: 160 bytes accepted");
   check(bob.node.send(toAlice, (longest + "e").c_str()) == Result::TooLong, "mesh: 161 bytes refused");
   ether.run(20000);
-  check(last(alice, toBob).text == longest && last(bob, toAlice).state == State::Delivered, "mesh: longest message delivered");
+  check(last(alice, toBob).text == longest && last(bob, toAlice).state == State::Delivered,
+        "mesh: longest message delivered");
 
   const Id publicId = conversationNamed(alice.node, "Public");
   std::string post(alice.node.maxText(publicId), 'x');
@@ -112,7 +117,8 @@ static void testLoss() {
   const int before = ether.transmissions;
   alice.node.send(toBob, "Allô ?");
   ether.run(120000);
-  check(last(alice, toBob).state == State::Failed && ether.transmissions == before + 3, "mesh: no answer, failure after three attempts");
+  check(last(alice, toBob).state == State::Failed && ether.transmissions == before + 3,
+        "mesh: no answer, failure after three attempts");
   ether.hears = [](int, int) { return true; };
   check(alice.node.retry(last(alice, toBob).id) == Result::Ok, "mesh: a failed message can be resent");
   ether.run(20000);
@@ -165,7 +171,8 @@ static void testLimits() {
   stranger.mesh().forward = false;
   meet(alice, bob);
   const Id publicId = conversationNamed(mute.node, "Public"), toBob = conversationNamed(alice.node, "Bob");
-  check(mute.node.send(publicId, "x") == Result::Forbidden && mute.node.announce() == Result::Forbidden, "mesh: transmission refused without consent");
+  check(mute.node.send(publicId, "x") == Result::Forbidden && mute.node.announce() == Result::Forbidden,
+        "mesh: transmission refused without consent");
 
   // Bob knows the mute device (briefly allowed to transmit) and writes to it.
   mute.node.setTransmit(true);
@@ -175,14 +182,16 @@ static void testLimits() {
   mute.sentAt.clear();
   bob.node.send(conversationNamed(bob.node, "Muet"), "accuse réception !");
   ether.run(60000);
-  check(!strcmp(last(mute, conversationNamed(mute.node, "Bob")).text, "accuse réception !") && mute.sentAt.empty() && !mute.node.busy(),
+  check(!strcmp(last(mute, conversationNamed(mute.node, "Bob")).text, "accuse réception !") && mute.sentAt.empty() &&
+            !mute.node.busy(),
         "mesh: without consent, message read but no acknowledgement");
   mute.node.setTransmit(true);
   ether.run(60000);
   check(mute.sentAt.empty(), "mesh: nothing old goes out when consent is given");
   mute.node.setTransmit(false);
 
-  check(alice.node.announce() == Result::Ok && alice.node.announce() == Result::TooSoon, "mesh: no two announcements within the same minute");
+  check(alice.node.announce() == Result::Ok && alice.node.announce() == Result::TooSoon,
+        "mesh: no two announcements within the same minute");
   ether.run(5000);
 
   // Alice writes nonstop: the busiest hour must stay under 10%.
@@ -214,13 +223,15 @@ static void testLimits() {
   }
   acks = busiestHour(alice);
   printf("       acknowledgements in the busiest hour: %u ms\n", acks);
-  check(acks <= kAirtimeLimitMs / 2 + 5000 && alice.node.send(toBob, "à moi") == Result::Ok, "mesh: acknowledgements leave half of the airtime to the user");
+  check(acks <= kAirtimeLimitMs / 2 + 5000 && alice.node.send(toBob, "à moi") == Result::Ok,
+        "mesh: acknowledgements leave half of the airtime to the user");
   ether.run(5000);
 
   Airtime airtime;
   uint32_t clock = UINT32_MAX - 30 * 60 * 1000;  // the counter wraps to zero in half an hour
   for (int i = 0; i < 60; i++) airtime.add(clock += 60000, 1000);
-  check(airtime.used(clock) == 60000 && airtime.used(clock + 62 * 60000) == 0, "mesh: correct count when millis() wraps to zero");
+  check(airtime.used(clock) == 60000 && airtime.used(clock + 62 * 60000) == 0,
+        "mesh: correct count when millis() wraps to zero");
 }
 
 static std::string raw(const mesh::Packet *packet) {
@@ -247,23 +258,30 @@ static void testHostile() {
   ether.run(10000);
 
   char out[24];
-  clean(out, sizeof out, "a\xFF\xFE\xC3(\xED\xA0\x80" "b\n\tc\xE2\x80\xAE" "d\xC0\x80\xE2\x82");
+  clean(out, sizeof out,
+        "a\xFF\xFE\xC3(\xED\xA0\x80"
+        "b\n\tc\xE2\x80\xAE"
+        "d\xC0\x80\xE2\x82");
   check(!strcmp(out, "a?(?b  cd?"), "mesh: invalid bytes, line breaks and invisible characters neutralized");
   clean(out, 6, "ééé");
   check(!strcmp(out, "éé"), "mesh: cut between two characters");
 
   mesh::GroupChannel channel = {};
-  static const uint8_t kPublic[] = {0x8b, 0x33, 0x87, 0xe9, 0xc5, 0xcd, 0xea, 0x6a, 0xc9, 0xe5, 0xed, 0xba, 0xa1, 0x15, 0xcd, 0x72};
+  static const uint8_t kPublic[] = {0x8b, 0x33, 0x87, 0xe9, 0xc5, 0xcd, 0xea, 0x6a,
+                                    0xc9, 0xe5, 0xed, 0xba, 0xa1, 0x15, 0xcd, 0x72};
   memcpy(channel.secret, kPublic, 16);
   mesh::Utils::sha256(channel.hash, 1, channel.secret, 16);
   const auto post = [&](uint32_t time, const std::string &text) {
     std::string data(reinterpret_cast<const char *>(&time), 4);
     data += '\0';
     data += text;
-    inject(alice, evil, evil.mesh().createGroupDatagram(PAYLOAD_TYPE_GRP_TXT, channel, reinterpret_cast<const uint8_t *>(data.data()), data.size()));
+    inject(alice, evil,
+           evil.mesh().createGroupDatagram(PAYLOAD_TYPE_GRP_TXT, channel,
+                                           reinterpret_cast<const uint8_t *>(data.data()), data.size()));
   };
   post(1, "\xFF\xFF: \xF0\x9F\x91\x8D ok\xFF");
-  check(!strcmp(last(alice, publicId).author, "?") && !strcmp(last(alice, publicId).text, "\xF0\x9F\x91\x8D ok?"), "mesh: invalid UTF-8 cleaned in a channel");
+  check(!strcmp(last(alice, publicId).author, "?") && !strcmp(last(alice, publicId).text, "\xF0\x9F\x91\x8D ok?"),
+        "mesh: invalid UTF-8 cleaned in a channel");
   const size_t count = alice.node.messages(publicId).size();
   post(2, "");
   post(3, "x: \n\n\n");
@@ -271,20 +289,25 @@ static void testHostile() {
   post(4, std::string(160, 'w'));
   check(strlen(last(alice, publicId).text) == 160, "mesh: text without an author accepted");
   for (int i = 0; i < 1000; i++) post(100 + i, "Spam: " + std::to_string(i));
-  check(alice.node.messages(toBob).size() == 1 && alice.node.messages(publicId).size() == 199, "mesh: 1000 messages on Public do not erase the private conversation");
+  check(alice.node.messages(toBob).size() == 1 && alice.node.messages(publicId).size() == 199,
+        "mesh: 1000 messages on Public do not erase the private conversation");
 
   for (int i = 0; i < 400; i++) {
     mesh::LocalIdentity fake(&evil);
     uint8_t data[MAX_ADVERT_DATA_SIZE];
     const std::string name = "Faux " + std::to_string(i) + "\xFF";
-    inject(alice, evil, evil.mesh().createAdvert(fake, data, AdvertDataBuilder(ADV_TYPE_CHAT, name.c_str()).encodeTo(data)));
+    inject(alice, evil,
+           evil.mesh().createAdvert(fake, data, AdvertDataBuilder(ADV_TYPE_CHAT, name.c_str()).encodeTo(data)));
   }
-  check(alice.node.status().contacts == 100 && conversationNamed(alice.node, "Bob") == toBob, "mesh: 400 fake contacts, at most 100 kept, including the ones written to");
+  check(alice.node.status().contacts == 100 && conversationNamed(alice.node, "Bob") == toBob,
+        "mesh: 400 fake contacts, at most 100 kept, including the ones written to");
   mesh::LocalIdentity repeater(&evil);
   uint8_t data[MAX_ADVERT_DATA_SIZE];
-  inject(alice, evil, evil.mesh().createAdvert(repeater, data, AdvertDataBuilder(ADV_TYPE_REPEATER, "Relais").encodeTo(data)));
+  inject(alice, evil,
+         evil.mesh().createAdvert(repeater, data, AdvertDataBuilder(ADV_TYPE_REPEATER, "Relais").encodeTo(data)));
   check(!conversationNamed(alice.node, "Relais"), "mesh: repeaters do not clutter the contacts");
-  mesh::Packet *forged = evil.mesh().createAdvert(repeater, data, AdvertDataBuilder(ADV_TYPE_CHAT, "Usurpateur").encodeTo(data));
+  mesh::Packet *forged =
+      evil.mesh().createAdvert(repeater, data, AdvertDataBuilder(ADV_TYPE_CHAT, "Usurpateur").encodeTo(data));
   forged->payload[40] ^= 1;
   inject(alice, evil, forged);
   check(!conversationNamed(alice.node, "Usurpateur"), "mesh: announcement with a forged signature refused");
@@ -293,7 +316,8 @@ static void testHostile() {
   meet(alice, bob);
   {
     mesh::LocalIdentity cheat(&evil);
-    inject(alice, evil, evil.mesh().createAdvert(cheat, data, AdvertDataBuilder(ADV_TYPE_CHAT, "Tricheur").encodeTo(data)));
+    inject(alice, evil,
+           evil.mesh().createAdvert(cheat, data, AdvertDataBuilder(ADV_TYPE_CHAT, "Tricheur").encodeTo(data)));
     check(conversationNamed(alice.node, "Tricheur"), "mesh: cheater added");
     uint8_t secret[PUB_KEY_SIZE], key[PUB_KEY_SIZE];
     const std::string identity = alice.node.saveIdentity();
@@ -307,7 +331,8 @@ static void testHostile() {
         uint8_t body[64];
         evil.random(body, sizeof body);
         body[0] = path;
-        mesh::Packet *packet = evil.mesh().createDatagram(PAYLOAD_TYPE_TXT_MSG, mesh::Identity(key), secret, body, length);
+        mesh::Packet *packet =
+            evil.mesh().createDatagram(PAYLOAD_TYPE_TXT_MSG, mesh::Identity(key), secret, body, length);
         packet->header = PAYLOAD_TYPE_PATH << PH_TYPE_SHIFT;
         inject(alice, evil, packet);
       }
@@ -317,7 +342,8 @@ static void testHostile() {
   ether.run(60000);  // lets the answers to the cheater go out
 
   // Noise, then real packets damaged or truncated.
-  mesh::Packet *model = evil.mesh().createGroupDatagram(PAYLOAD_TYPE_GRP_TXT, channel, reinterpret_cast<const uint8_t *>("abcd\0x: y"), 9);
+  mesh::Packet *model = evil.mesh().createGroupDatagram(PAYLOAD_TYPE_GRP_TXT, channel,
+                                                        reinterpret_cast<const uint8_t *>("abcd\0x: y"), 9);
   model->header |= ROUTE_TYPE_FLOOD;
   const std::string valid = raw(model);
   evil.mesh().releasePacket(model);
@@ -341,7 +367,8 @@ static void testHostile() {
   const size_t before = alice.node.messages(toBob).size();
   alice.node.send(toBob, "toujours là");
   ether.run(60000);
-  check(alice.node.messages(toBob).size() == before + 1 && last(alice, toBob).state == State::Delivered, "mesh: still works afterwards");
+  check(alice.node.messages(toBob).size() == before + 1 && last(alice, toBob).state == State::Delivered,
+        "mesh: still works afterwards");
 }
 
 static void testClock() {

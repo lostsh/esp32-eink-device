@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "touch.h"
 
 #include <Arduino.h>
@@ -12,8 +14,9 @@ namespace touch {
 static TouchDrvGT911 gt911;
 static bool homeFlag = false;
 static bool dozing = false;
+static bool found = false;
 
-static bool readGt911(lv_point_t *p) {
+static bool readPoint(lv_point_t *p) {
   // The controller publishes at roughly the rate it is read: a missing point is only
   // a release if it lasts.
   static constexpr uint32_t kReleaseMs = 60;
@@ -31,8 +34,6 @@ static bool readGt911(lv_point_t *p) {
   return pressed;
 }
 
-static bool (*readPoint)(lv_point_t *) = nullptr;
-
 static void readCb(lv_indev_drv_t *, lv_indev_data_t *data) {
   static lv_point_t last;
   data->state = !dozing && readPoint(&last) ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
@@ -43,22 +44,18 @@ static void readCb(lv_indev_drv_t *, lv_indev_data_t *data) {
 static bool beginGt911() { return gt911.begin(Wire, GT911_SLAVE_ADDRESS_L, PIN_I2C_SDA, PIN_I2C_SCL); }
 
 const char *begin() {
-  const char *name = nullptr;
   gt911.setPins(PIN_TOUCH_RST, PIN_TOUCH_INT);
-  if (beginGt911()) {
-    gt911.setInterruptMode(LOW_LEVEL_QUERY);
-    gt911.setHomeButtonCallback([](void *) { homeFlag = true; }, nullptr);
-    readPoint = readGt911;
-    name = "GT911";
-  }
-  if (!name) return nullptr;
+  if (!beginGt911()) return nullptr;
+  gt911.setInterruptMode(LOW_LEVEL_QUERY);
+  gt911.setHomeButtonCallback([](void *) { homeFlag = true; }, nullptr);
+  found = true;
 
   static lv_indev_drv_t drv;
   lv_indev_drv_init(&drv);
   drv.type = LV_INDEV_TYPE_POINTER;
   drv.read_cb = readCb;
   lv_indev_drv_register(&drv);
-  return name;
+  return "GT911";
 }
 
 bool homePressed() {
@@ -68,7 +65,7 @@ bool homePressed() {
 }
 
 bool doze() {
-  if (dozing || readPoint != readGt911) return dozing;
+  if (dozing || !found) return dozing;
   gt911.sleep();  // leaves the interrupt pin low, which the chip requires
   return dozing = true;
 }
@@ -86,7 +83,7 @@ void wake() {
 bool asleep() { return dozing; }
 
 void sleep() {
-  if (readPoint == readGt911) gt911.sleep();
+  if (found) gt911.sleep();
   // Held in reset during deep sleep, as the factory firmware does.
   pinMode(PIN_TOUCH_RST, OUTPUT);
   digitalWrite(PIN_TOUCH_RST, LOW);

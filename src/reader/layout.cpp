@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "layout.h"
 
 #include <algorithm>
@@ -34,15 +36,24 @@ bool Layout::load(const TextStore &text, uint32_t start) {
   while (p < stop) {
     const uint16_t at = p - raw_.data();
     const uint32_t cp = nextUtf8(p, stop);
-    if (cp == ItalicOn || cp == ItalicOff) italic = cp == ItalicOn;
-    else if (cp == BoldOn || cp == BoldOff) bold = cp == BoldOn;
-    else glyphs_.push_back({cp, static_cast<uint32_t>(isHeading(kind_) ? Heading : bold ? Bold : italic ? Italic : Regular), at, 0});
+    if (cp == ItalicOn || cp == ItalicOff)
+      italic = cp == ItalicOn;
+    else if (cp == BoldOn || cp == BoldOff)
+      bold = cp == BoldOn;
+    else
+      glyphs_.push_back({cp,
+                         static_cast<uint32_t>(isHeading(kind_) ? Heading
+                                               : bold           ? Bold
+                                               : italic         ? Italic
+                                                                : Regular),
+                         at, 0});
   }
   for (size_t i = 0; i < glyphs_.size(); i++) {
     Glyph &g = glyphs_[i];
     if (g.cp == kSoftHyphen || g.cp == LineBreak) continue;
     const bool kerned = i + 1 < glyphs_.size() && glyphs_[i + 1].face == g.face;
-    g.width = std::max(1, std::min(255, m_.advance(static_cast<Face>(g.face), g.cp, kerned ? static_cast<uint32_t>(glyphs_[i + 1].cp) : 0)));
+    g.width = std::max(1, std::min(255, m_.advance(static_cast<Face>(g.face), g.cp,
+                                                   kerned ? static_cast<uint32_t>(glyphs_[i + 1].cp) : 0)));
   }
   breakLines();
   return true;
@@ -145,11 +156,16 @@ size_t Layout::hyphenate(size_t from, size_t overflow, int room) const {
 int Layout::spaceBetween(Kind above, Kind below) const {
   const auto around = [this](Kind k, bool before) {
     switch (k) {
-      case Title: return before ? m_.lineHeight * 3 / 2 : m_.lineHeight;
-      case Subtitle: return before ? m_.lineHeight : m_.lineHeight / 2;
-      case BodyAfterGap: return before ? m_.lineHeight : 0;
-      case Separator: return m_.lineHeight / 2;
-      default: return 0;
+      case Title:
+        return before ? m_.lineHeight * 3 / 2 : m_.lineHeight;
+      case Subtitle:
+        return before ? m_.lineHeight : m_.lineHeight / 2;
+      case BodyAfterGap:
+        return before ? m_.lineHeight : 0;
+      case Separator:
+        return m_.lineHeight / 2;
+      default:
+        return 0;
     }
   };
   if (isHeading(above) && isHeading(below)) return m_.lineHeight / 4;

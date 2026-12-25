@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 // GPS as seen by the apps. On the board: src/hal/gps_service.cpp, which feeds an Engine (engine.h)
 // from the serial port; on PC: sim/gps_sim.cpp. Everything runs in loop(), without a task.
@@ -18,7 +20,7 @@ enum class Power : uint8_t {
 };
 
 struct Fix {
-  bool valid = false;  // a position younger than a few seconds
+  bool valid = false;                  // a position younger than a few seconds
   double latitude = 0, longitude = 0;  // WGS84 degrees
   bool hasAltitude = false;            // 3D fix
   float altitudeM = 0;                 // above mean sea level
@@ -32,12 +34,12 @@ enum class Recording : uint8_t { Idle, Active, Paused };
 
 struct Track {
   Recording state = Recording::Idle;
-  std::string file;         // "/tracks/2026-12-25_1405.gpx"; kept after stop(), empty if there was none since boot
+  std::string file;             // "/tracks/2026-12-25_1405.gpx"; kept after stop(), empty if there was none since boot
   const char *error = nullptr;  // recording in trouble (SD card removed or full), otherwise nullptr
   uint32_t points = 0;
   uint32_t distanceM = 0;
   uint32_t ascentM = 0, descentM = 0;
-  uint32_t durationS = 0;   // pauses excluded
+  uint32_t durationS = 0;  // pauses excluded
   uint32_t movingS = 0;
 };
 
@@ -49,17 +51,17 @@ struct Point {
 struct Status {
   Power power = Power::Off;
   int satellitesUsed = 0, satellitesSeen = 0;
-  int bestSignalDb = 0;     // strongest C/N0, 0 if nothing is heard
-  uint32_t searchingS = 0;  // since power-on or since the position was lost, 0 with a valid fix
-  Fix fix;                  // last known position, even when !fix.valid
+  int bestSignalDb = 0;           // strongest C/N0, 0 if nothing is heard
+  uint32_t searchingS = 0;        // since power-on or since the position was lost, 0 with a valid fix
+  Fix fix;                        // last known position, even when !fix.valid
   uint32_t fixAgeS = UINT32_MAX;  // UINT32_MAX: no position since turnOn()
-  int intervalMin = 0;      // see setInterval()
-  uint32_t nextPointS = 0;  // when Resting: time until the next attempt
-  uint32_t missedPoints = 0;  // attempts given up without a position, in this track
+  int intervalMin = 0;            // see setInterval()
+  uint32_t nextPointS = 0;        // when Resting: time until the next attempt
+  uint32_t missedPoints = 0;      // attempts given up without a position, in this track
   Track track;
 };
 
-enum class Result : uint8_t { Ok, NoCard, NoTime, WriteFailed };
+enum class Result : uint8_t { Ok, NoCard };
 
 // The GPS is off at boot. Turning it on or off never restarts the board. It shares the radio's power
 // supply: with the radio on, the module stays powered (no battery saved), see powerShared().
@@ -89,9 +91,9 @@ bool satelliteTime(time_t *utc);
 
 // --- Called by main.cpp and power.cpp only ---
 void begin();
-void update();        // in loop(): serial port, engine, file
-void flush();         // writes whatever is pending, before a power-off
-uint32_t idleMs();    // time until update() is needed again: 0 busy, UINT32_MAX when off
+void update();      // in loop(): serial port, engine, file
+void flush();       // writes whatever is pending, before a power-off
+uint32_t idleMs();  // time until update() is needed again: 0 busy, UINT32_MAX when off
 
 const char *describe(Result result);
 

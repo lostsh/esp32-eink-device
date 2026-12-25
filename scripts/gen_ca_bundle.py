@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Yohann Vernhes
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Converts a PEM file of certificate authorities to data/ca_bundle.bin, in the format WiFiClientSecure expects.
 
 uv run --with cryptography scripts/gen_ca_bundle.py /etc/ssl/certs/ca-certificates.crt

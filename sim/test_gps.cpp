@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -92,8 +94,9 @@ bool tidy() {
   const auto areaOf = [](lv_obj_t *l) {
     lv_area_t a = l->coords;
     lv_point_t size;
-    lv_txt_get_size(&size, lv_label_get_text(l), lv_obj_get_style_text_font(l, 0), 0, lv_obj_get_style_text_line_space(l, 0),
-                    lv_label_get_long_mode(l) == LV_LABEL_LONG_WRAP ? lv_obj_get_width(l) : LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    lv_txt_get_size(
+        &size, lv_label_get_text(l), lv_obj_get_style_text_font(l, 0), 0, lv_obj_get_style_text_line_space(l, 0),
+        lv_label_get_long_mode(l) == LV_LABEL_LONG_WRAP ? lv_obj_get_width(l) : LV_COORD_MAX, LV_TEXT_FLAG_NONE);
     if (size.x < lv_area_get_width(&a)) {
       if (lv_obj_get_style_text_align(l, 0) == LV_TEXT_ALIGN_CENTER) a.x1 += (lv_area_get_width(&a) - size.x) / 2;
       a.x2 = a.x1 + size.x - 1;
@@ -102,15 +105,19 @@ bool tidy() {
   };
   for (size_t i = 0; i < labels.size(); i++) {
     const lv_area_t a = areaOf(labels[i]);
-    if (a.x1 < 0 || a.x2 >= 540 || a.y2 >= 960) ok = false, printf("       outside: \"%s\"\n", lv_label_get_text(labels[i]));
+    if (a.x1 < 0 || a.x2 >= 540 || a.y2 >= 960)
+      ok = false, printf("       outside: \"%s\"\n", lv_label_get_text(labels[i]));
     lv_obj_t *box = lv_obj_get_parent(labels[i]);
-    if (a.x1 < box->coords.x1 || a.x2 > box->coords.x2) ok = false, printf("       cut: \"%s\"\n", lv_label_get_text(labels[i]));
-    if (lv_label_get_long_mode(labels[i]) == LV_LABEL_LONG_DOT && strstr(lv_label_get_text(labels[i]), "...")) ok = false, printf("       shortened: \"%s\"\n", lv_label_get_text(labels[i]));
+    if (a.x1 < box->coords.x1 || a.x2 > box->coords.x2)
+      ok = false, printf("       cut: \"%s\"\n", lv_label_get_text(labels[i]));
+    if (lv_label_get_long_mode(labels[i]) == LV_LABEL_LONG_DOT && strstr(lv_label_get_text(labels[i]), "..."))
+      ok = false, printf("       shortened: \"%s\"\n", lv_label_get_text(labels[i]));
     for (size_t j = 0; j < i; j++) {
       const lv_area_t b = areaOf(labels[j]);
       lv_area_t both;
       if (_lv_area_intersect(&both, &a, &b) && lv_area_get_width(&both) > 1 && lv_area_get_height(&both) > 12)
-        ok = false, printf("       overlap: \"%s\" and \"%s\"\n", lv_label_get_text(labels[i]), lv_label_get_text(labels[j]));
+        ok = false,
+        printf("       overlap: \"%s\" and \"%s\"\n", lv_label_get_text(labels[i]), lv_label_get_text(labels[j]));
     }
   }
   return ok;
@@ -131,7 +138,8 @@ void testPosition() {
   check(during(3600, still) <= 1, "gps: off, no refresh for an hour, apart from the time leaving the bar");
   int before = refreshes;
   tap(270, kLast);
-  check(gpsSim.status.power == Power::Starting && shows("Searching") && refreshes == before + 1, "gps: turned on by the button, in one refresh");
+  check(gpsSim.status.power == Power::Starting && shows("Searching") && refreshes == before + 1,
+        "gps: turned on by the button, in one refresh");
   shot("03-starting");
   gpsSim.status.power = Power::On;
   gpsSim.status.satellitesSeen = 3;
@@ -156,7 +164,8 @@ void testPosition() {
   gpsSim.status.satellitesSeen = 14;
   gpsSim.locate(45.832619, 6.865178, 1284.4f, 0, 0);
   pass(1);
-  check(shows("45.83262°") && shows("6.86518°") && shows("1284") && refreshes == before + 1, "gps: position shown as soon as it is known");
+  check(shows("45.83262°") && shows("6.86518°") && shows("1284") && refreshes == before + 1,
+        "gps: position shown as soon as it is known");
   check(shows("not moving") && shows("about 5 m"), "gps: no heading at rest, accuracy in metres");
   shot("07-position");
   tap(270, 400);
@@ -177,7 +186,8 @@ void testPosition() {
   shot("08-walking");
   gpsSim.lose();
   tap(270, 400);
-  check(shows("Signal lost") && shows("received at") && shows("45.8"), "gps: signal lost, last position kept with its time");
+  check(shows("Signal lost") && shows("received at") && shows("45.8"),
+        "gps: signal lost, last position kept with its time");
   shot("09-lost");
   check(during(1800, still) <= 1, "gps: signal lost, no refresh for half an hour");
 }
@@ -195,7 +205,8 @@ void testTrack() {
   gpsSim.startResult = gps::Result::Ok;
   int before = refreshes;
   tap(270, kLast);
-  check(gpsSim.status.track.state == Recording::Active && shows("Recording") && refreshes == before + 1, "gps: recording started, in one refresh");
+  check(gpsSim.status.track.state == Recording::Active && shows("Recording") && refreshes == before + 1,
+        "gps: recording started, in one refresh");
   shot("12-started");
   walk(900);
   gpsSim.status.track.ascentM = 46;
@@ -229,15 +240,18 @@ void testTrack() {
   openGps();
   gpsSim.status.track.error = nullptr;
   tap(kRight, kLast);
-  check(shows("is saved on the SD card") && gpsSim.status.track.state == Recording::Active, "gps: stopping asks for confirmation");
+  check(shows("is saved on the SD card") && gpsSim.status.track.state == Recording::Active,
+        "gps: stopping asks for confirmation");
   shot("17-stop");
   tap(270, kFoot);
   check(shows("Pause") && gpsSim.status.track.state == Recording::Active, "gps: recording kept");
   tabPosition();
   tap(270, kLast);
-  check(shows("Stop recording?") && gpsSim.status.power == Power::On, "gps: turning off the GPS asks too while recording");
+  check(shows("Stop recording?") && gpsSim.status.power == Power::On,
+        "gps: turning off the GPS asks too while recording");
   tap(270, kFootAbove);
-  check(shows("Track saved") && shows("/tracks/2026-12-25_1405.gpx") && gpsSim.status.power == Power::On, "gps: stopped, the file is named");
+  check(shows("Track saved") && shows("/tracks/2026-12-25_1405.gpx") && gpsSim.status.power == Power::On,
+        "gps: stopped, the file is named");
   shot("18-saved");
   tap(270, kLast);
   walk(5);
@@ -278,7 +292,8 @@ void testHike() {
   check(shows("radio is on"), "gps: radio on, little battery saved");
   shot("22-interval-radio");
   tap(270, kChoice + 2 * 92);
-  check(gpsSim.status.intervalMin == 5 && shows("mode: every 5 min") && shows("radio is on"), "gps: a point every 5 minutes, back to the track");
+  check(gpsSim.status.intervalMin == 5 && shows("mode: every 5 min") && shows("radio is on"),
+        "gps: a point every 5 minutes, back to the track");
   tap(270, kAbove);
   tap(270, kChoice + 4 * 92);
   check(gpsSim.status.intervalMin == 30 && shows("mode: every 30 min"), "gps: up to a point every 30 minutes");
@@ -296,7 +311,8 @@ void testHike() {
   check(shows(expected), "gps: resting, time of the next point");
   shot("23-resting");
   const int resting = during(270, still);
-  check(resting == 1 && powerSim.touchAsleep && shows("Press the side button"), "gps: resting, one refresh to say that the touch screen sleeps");
+  check(resting == 1 && powerSim.touchAsleep && shows("Press the side button"),
+        "gps: resting, one refresh to say that the touch screen sleeps");
   shot("23b-touch-asleep");
   // Hours of hike, nobody touching the screen.
   int before = refreshes;
@@ -329,19 +345,22 @@ void testHike() {
   check(shows("Resting") && shows("Position received at"), "gps: resting, position with its time");
   shot("25-position-resting");
   tap(kLeft, kLast);
-  check(gpsSim.status.power == Power::Starting && !shows("Locate now"), "gps: resting, a position can be asked for at once");
+  check(gpsSim.status.power == Power::Starting && !shows("Locate now"),
+        "gps: resting, a position can be asked for at once");
   gpsSim.rest(274);
   pass(1);
   check(shows("Locate now"), "gps: resting again");
   tabTrack();
   tap(kLeft, kLast);
-  check(shows("Paused") && gpsSim.status.power == Power::Resting && !shows("next point"), "gps: long hike paused, no next point announced");
+  check(shows("Paused") && gpsSim.status.power == Power::Resting && !shows("next point"),
+        "gps: long hike paused, no next point announced");
   tabPosition();
   check(shows("recording paused") && !shows("next point"), "gps: position while paused");
   shot("25b-position-paused");
   tabTrack();
   tap(kLeft, kLast);
-  check(gpsSim.status.track.state == Recording::Active && gpsSim.status.power == Power::Starting, "gps: long hike resumed");
+  check(gpsSim.status.track.state == Recording::Active && gpsSim.status.power == Power::Starting,
+        "gps: long hike resumed");
   gpsSim.rest(274);
   pass(1);
   tap(kRight, kLast);
@@ -364,8 +383,12 @@ void testTime() {
   gps::turnOff();
   gpsSim.status.intervalMin = 0;
   powerSim.clock = {};
-  powerSim.clock.tm_year = 126; powerSim.clock.tm_mon = 11; powerSim.clock.tm_mday = 25;
-  powerSim.clock.tm_hour = 14; powerSim.clock.tm_min = 5; powerSim.clock.tm_sec = 10;
+  powerSim.clock.tm_year = 126;
+  powerSim.clock.tm_mon = 11;
+  powerSim.clock.tm_mday = 25;
+  powerSim.clock.tm_hour = 14;
+  powerSim.clock.tm_min = 5;
+  powerSim.clock.tm_sec = 10;
   const time_t device = mktime(&powerSim.clock);
   tabTime();
   check(shows("Turn on the GPS") && shows("14:05") && shows("not received"), "gps: time, GPS off");
@@ -393,7 +416,9 @@ void testTime() {
   check(shows("15:0"), "gps: a touch shows the times again");
   before = refreshes;
   tap(270, kLast);
-  check(shows("on time") && shows("was set") && labs(mktime(&powerSim.clock) - gpsSim.utc) <= 1 && refreshes == before + 1, "gps: synchronized, in one refresh");
+  check(shows("on time") && shows("was set") && labs(mktime(&powerSim.clock) - gpsSim.utc) <= 1 &&
+            refreshes == before + 1,
+        "gps: synchronized, in one refresh");
   shot("29-time-done");
   powerSim.clockValid = false;
   tabTrack();
@@ -438,10 +463,13 @@ void testSend() {
   tap(270, kAbove);
   int row = 0;
   std::vector<Conversation> all = conversations();
-  while (row < static_cast<int>(all.size()) && strcmp(all[row].name, "Alice du refuge de la Croix 1234") != 0 && strncmp(all[row].name, "Alice du", 8) != 0) row++;
+  while (row < static_cast<int>(all.size()) && strcmp(all[row].name, "Alice du refuge de la Croix 1234") != 0 &&
+         strncmp(all[row].name, "Alice du", 8) != 0)
+    row++;
   const size_t sentBefore = me().sentAt.size();
   tap(200, 176 + 54 + 108 * row);
-  check(shows("Only Alice du") && shows("45.83262, 6.86518 (my position at 15:0") && me().sentAt.size() == sentBefore, "gps: exact text shown before sending, nothing sent yet");
+  check(shows("Only Alice du") && shows("45.83262, 6.86518 (my position at 15:0") && me().sentAt.size() == sentBefore,
+        "gps: exact text shown before sending, nothing sent yet");
   shot("34-message");
   tap(270, kFootAbove);
   check(shows("Sending"), "gps: sending");
@@ -449,7 +477,8 @@ void testSend() {
   check(shows("Delivered"), "gps: delivery shown");
   shot("35-delivered");
   const std::vector<Message> received = friendly.node.messages(conversationNamed(friendly.node, status().name));
-  check(!received.empty() && strstr(received.back().text, "45.83262, 6.86518 (my position at 15:0"), "gps: the text received is the one shown");
+  check(!received.empty() && strstr(received.back().text, "45.83262, 6.86518 (my position at 15:0"),
+        "gps: the text received is the one shown");
   int before = refreshes;
   run(60000);
   check(refreshes == before, "gps: result, no refresh at rest");
@@ -565,8 +594,11 @@ void testGps() {
   setenv("TZ", rtc::kTimezone, 1);
   tzset();
   powerSim.clock = {};
-  powerSim.clock.tm_year = 126; powerSim.clock.tm_mon = 11; powerSim.clock.tm_mday = 25;
-  powerSim.clock.tm_hour = 14; powerSim.clock.tm_min = 5;
+  powerSim.clock.tm_year = 126;
+  powerSim.clock.tm_mon = 11;
+  powerSim.clock.tm_mday = 25;
+  powerSim.clock.tm_hour = 14;
+  powerSim.clock.tm_min = 5;
   powerSim.clockValid = true;
   testPosition();
   testTrack();

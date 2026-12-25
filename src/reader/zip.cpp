@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Yohann Vernhes
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "zip.h"
 
 #include <stdlib.h>
@@ -45,8 +47,10 @@ class Inflater : public Source {
   size_t read(char *out, size_t size) override {
     while (ready_ == 0) {
       if (failed_ || done_ || left_ == 0) return 0;
-      if (!state_) failed_ = true;
-      else inflate();
+      if (!state_)
+        failed_ = true;
+      else
+        inflate();
     }
     const size_t n = std::min(size, ready_);
     memcpy(out, state_->window + from_, n);
@@ -71,8 +75,9 @@ class Inflater : public Source {
       inputDone_ = inSize_ == 0;
     }
     size_t in = inSize_ - inAt_, out = TINFL_LZ_DICT_SIZE - to_;
-    const tinfl_status status = tinfl_decompress(&state_->inflator, state_->input + inAt_, &in, state_->window,
-                                                 state_->window + to_, &out, inputDone_ ? 0 : TINFL_FLAG_HAS_MORE_INPUT);
+    const tinfl_status status =
+        tinfl_decompress(&state_->inflator, state_->input + inAt_, &in, state_->window, state_->window + to_, &out,
+                         inputDone_ ? 0 : TINFL_FLAG_HAS_MORE_INPUT);
     inAt_ += in;
     from_ = to_;
     to_ = (to_ + out) % TINFL_LZ_DICT_SIZE;
@@ -92,7 +97,8 @@ class Inflater : public Source {
 // Reports contents shorter than announced or with a wrong checksum.
 class Checked : public Source {
  public:
-  Checked(std::unique_ptr<Source> source, const Zip::Entry &e) : source_(std::move(source)), left_(e.size), expected_(e.crc) {}
+  Checked(std::unique_ptr<Source> source, const Zip::Entry &e)
+      : source_(std::move(source)), left_(e.size), expected_(e.crc) {}
   size_t read(char *out, size_t size) override {
     const size_t n = source_->read(out, std::min<size_t>(size, left_));
     static constexpr uint32_t kTable[16] = {0,          0x1DB71064, 0x3B6E20C8, 0x26D930AC, 0x76DC4190, 0x6B6B51F4,
@@ -118,8 +124,10 @@ class Checked : public Source {
 }  // namespace
 
 bool Zip::step() {
-  if (stage_ == FindEnd && !findEnd()) stage_ = Failed;
-  else if (stage_ == ReadDirectory && !readDirectory()) stage_ = Failed;
+  if (stage_ == FindEnd && !findEnd())
+    stage_ = Failed;
+  else if (stage_ == ReadDirectory && !readDirectory())
+    stage_ = Failed;
   return stage_ == FindEnd || stage_ == ReadDirectory;
 }
 
@@ -190,8 +198,10 @@ std::unique_ptr<Source> Zip::open(int index) const {
   const uint64_t data = static_cast<uint64_t>(e.header) + 30 + u16(header + 26) + u16(header + 28);
   if (data > file_->size() || e.packed > file_->size() - data) return nullptr;
   std::unique_ptr<Source> source;
-  if (e.method == 0) source.reset(new FileRange(file_, data, data + e.packed));
-  else source.reset(new Inflater(file_, e, data));
+  if (e.method == 0)
+    source.reset(new FileRange(file_, data, data + e.packed));
+  else
+    source.reset(new Inflater(file_, e, data));
   return std::unique_ptr<Source>(new Checked(std::move(source), e));
 }
 
