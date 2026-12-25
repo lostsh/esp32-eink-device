@@ -63,6 +63,8 @@ bool homeHeld() {
   powerSim.homeHeld = false;
   return held;
 }
+bool sleepTouch() { return powerSim.touchAsleep = true; }
+void wakeTouch() { powerSim.touchAsleep = false; }
 }  // namespace hal
 
 namespace rtc {

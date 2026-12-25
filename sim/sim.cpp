@@ -15,6 +15,7 @@
 #include "fixtures.h"
 #include "gps_test.h"
 #include "hal/hal.h"
+#include "power_sim.h"
 #include "sim.h"
 #include "sim_mem.h"
 
@@ -172,7 +173,7 @@ int main() {
   lv_indev_drv_init(&id);
   id.type = LV_INDEV_TYPE_POINTER;
   id.read_cb = [](lv_indev_drv_t *, lv_indev_data_t *d) {
-    d->state = touching ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+    d->state = touching && !powerSim.touchAsleep ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
     d->point = touchAt;
   };
   lv_indev_drv_register(&id);

@@ -81,6 +81,7 @@ void drawHike(float length) {
 
 // Every visible label must fit in the screen and not overlap another one.
 void collect(lv_obj_t *o, std::vector<lv_obj_t *> &out) {
+  if (lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) return;
   if (lv_obj_check_type(o, &lv_label_class) && *lv_label_get_text(o)) out.push_back(o);
   for (uint32_t i = 0; i < lv_obj_get_child_cnt(o); i++) collect(lv_obj_get_child(o, i), out);
 }
@@ -295,7 +296,8 @@ void testHike() {
   check(shows(expected), "gps: resting, time of the next point");
   shot("23-resting");
   const int resting = during(270, still);
-  check(resting == 0, "gps: resting, no refresh");
+  check(resting == 1 && powerSim.touchAsleep && shows("Press the side button"), "gps: resting, one refresh to say that the touch screen sleeps");
+  shot("23b-touch-asleep");
   // Hours of hike, nobody touching the screen.
   int before = refreshes;
   for (int i = 0; i < 24; i++) {
@@ -313,7 +315,14 @@ void testHike() {
   check(refreshes - before <= 25, "gps: long hike, one refresh per point");
   printf("       long hike: %d refreshes for 24 points in 2 h\n", refreshes - before);
   gpsSim.status.missedPoints = 3;
-  tap(270, 300);
+  check(powerSim.touchAsleep, "gps: touch screen asleep during the whole hike");
+  before = refreshes;
+  tap(270, kLast);
+  check(refreshes == before && !shows("Stop recording?"), "gps: touch screen asleep, a touch does nothing");
+  homeFlag = true;
+  run(300);
+  check(!powerSim.touchAsleep && !shows("Press the side button") && shows("Back to the start"),
+        "gps: the side button wakes the touch screen, without leaving the page");
   check(shows("3 missed"), "gps: missed points counted");
   shot("24-long-hike");
   tabPosition();

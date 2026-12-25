@@ -43,7 +43,12 @@ void pass(int seconds, double kmh = 0, double heading = 0) {
     }
   }
 }
+// After a minute without a touch, a long hike puts the touch screen to sleep.
 void press(int x, int y) {
+  if (powerSim.touchAsleep) {
+    homeFlag = true;
+    run(300);
+  }
   tap(x, y);
   gps_board::update();
 }

@@ -82,7 +82,9 @@ static const WakePin kWakePins[] = {
     {static_cast<gpio_num_t>(PIN_BOOT), GPIO_INTR_LOW_LEVEL, kIdleMs, &counts.button},
 };
 
-static bool asserted(const WakePin &w) { return gpio_get_level(w.pin) == (w.level == GPIO_INTR_HIGH_LEVEL); }
+// The interrupt pin of a sleeping touch panel is held low: it would wake the board at once.
+static bool used(const WakePin &w) { return w.pin != PIN_TOUCH_INT || !touch::asleep(); }
+static bool asserted(const WakePin &w) { return used(w) && gpio_get_level(w.pin) == (w.level == GPIO_INTR_HIGH_LEVEL); }
 
 static void stayAwake(uint32_t ms) {
   const uint32_t until = millis() + ms;
@@ -196,7 +198,7 @@ static void lightSleep(uint32_t ms) {
     edge[i] = GPIO.pin[kWakePins[i].pin].int_type;
     enabled[i] = GPIO.pin[kWakePins[i].pin].int_ena;
     gpio_intr_disable(kWakePins[i].pin);
-    gpio_wakeup_enable(kWakePins[i].pin, kWakePins[i].level);
+    if (used(kWakePins[i])) gpio_wakeup_enable(kWakePins[i].pin, kWakePins[i].level);
   }
   esp_sleep_enable_gpio_wakeup();
   esp_sleep_enable_timer_wakeup(ms * 1000ULL);

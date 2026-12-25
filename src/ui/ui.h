@@ -10,6 +10,8 @@ lv_obj_t *buildFrame(lv_obj_t *screen, const char *title, bool backButton);
 lv_obj_t *buildFullScreen(lv_obj_t *screen);
 // Updates the bar's battery, at most once per minute, and the time.
 void updateFrame();
+// Touch screen asleep: the title bar says how to wake it. No effect without a title bar.
+void showAsleep(bool asleep);
 
 // Transparent container, without border or scrolling.
 lv_obj_t *box(lv_obj_t *parent);

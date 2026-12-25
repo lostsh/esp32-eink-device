@@ -74,6 +74,7 @@ Then Track > Start recording. The recording goes on with the app closed; Stop as
 Tracks are GPX files in the `tracks` folder of the SD card, named after the date and time of the start.
 
 Long hike: Track > Recording mode saves a point every 2, 5, 10 or 30 minutes; the GPS and the board sleep in between.
+After a minute without a touch, the touch screen sleeps too: the side button wakes it.
 The track is made of straight lines, so its distance is shorter than the real one. Turn off the radio first
 (Settings > Radio): otherwise the GPS stays powered and little battery is saved.
 

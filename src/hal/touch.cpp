@@ -11,6 +11,7 @@ namespace touch {
 
 static TouchDrvGT911 gt911;
 static bool homeFlag = false;
+static bool dozing = false;
 
 static bool readGt911(lv_point_t *p) {
   // The controller publishes at roughly the rate it is read: a missing point is only
@@ -34,7 +35,7 @@ static bool (*readPoint)(lv_point_t *) = nullptr;
 
 static void readCb(lv_indev_drv_t *, lv_indev_data_t *data) {
   static lv_point_t last;
-  data->state = readPoint(&last) ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+  data->state = !dozing && readPoint(&last) ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
   data->point = last;
 }
 
@@ -62,6 +63,37 @@ bool homePressed() {
   homeFlag = false;
   return pressed;
 }
+
+bool doze() {
+  if (dozing || readPoint != readGt911) return dozing;
+  gt911.sleep();  // leaves the interrupt pin low, which the chip requires
+  return dozing = true;
+}
+
+void wake() {
+  if (!dozing) return;
+  gt911.wakeup();
+  bool answers = false;
+  for (int i = 0; i < 10 && !answers; i++) {
+    delay(20);
+    answers = gt911.getChipID() == GT911_DEV_ID;
+  }
+  if (!answers) {
+    log_e("touch: no answer after the wake-up, reset");
+    digitalWrite(PIN_TOUCH_RST, LOW);
+    pinMode(PIN_TOUCH_INT, OUTPUT);
+    digitalWrite(PIN_TOUCH_INT, LOW);  // selects the I2C address
+    delay(10);
+    digitalWrite(PIN_TOUCH_RST, HIGH);
+    delay(60);
+    pinMode(PIN_TOUCH_INT, INPUT);
+    delay(100);
+  }
+  gt911.setInterruptMode(LOW_LEVEL_QUERY);
+  dozing = homeFlag = false;
+}
+
+bool asleep() { return dozing; }
 
 void sleep() {
   if (readPoint == readGt911) gt911.sleep();

@@ -8,6 +8,7 @@ struct PowerSim {
   bool usb = false;
   bool meshListening = false;
   bool homeHeld = false;        // side button held
+  bool touchAsleep = false;
   const char *mustTurnOff = nullptr;
   const char *capture = nullptr;  // saves the screen under this name when the power is cut
   int offCalls = 0;

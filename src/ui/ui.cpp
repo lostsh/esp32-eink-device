@@ -14,6 +14,9 @@ static constexpr uint32_t kBatteryPeriodMs = 60000;
 static constexpr uint32_t kClockIdleMs = 5 * 60000;
 static lv_obj_t *batteryLabel;
 static lv_obj_t *clockLabel;
+static lv_obj_t *titleLabel;
+static lv_obj_t *asleepLabel;
+static lv_obj_t *backIcon;
 static uint32_t batteryAt;
 
 lv_obj_t *box(lv_obj_t *parent) {
@@ -87,14 +90,16 @@ lv_obj_t *buildFrame(lv_obj_t *screen, const char *title, bool backButton) {
   lv_obj_set_style_border_side(bar, LV_BORDER_SIDE_BOTTOM, 0);
   lv_obj_set_style_border_color(bar, lv_color_black(), 0);
 
+  backIcon = nullptr;
   if (backButton) {
     lv_obj_t *back = box(bar);
     lv_obj_set_size(back, 90, kBarHeight);
     lv_obj_add_flag(back, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(back, [](lv_event_t *) { app_manager::goHome(); }, LV_EVENT_CLICKED, nullptr);
-    lv_obj_center(label(back, &font_ui_32, LV_SYMBOL_LEFT));
+    lv_obj_center(backIcon = label(back, &font_ui_32, LV_SYMBOL_LEFT));
   }
-  lv_obj_align(label(bar, &font_ui_32, title), LV_ALIGN_CENTER, 0, 0);
+  lv_obj_align(titleLabel = label(bar, &font_ui_32, title), LV_ALIGN_CENTER, 0, 0);
+  asleepLabel = nullptr;
   batteryLabel = label(bar, &font_ui_24, "");
   lv_obj_align(batteryLabel, LV_ALIGN_RIGHT_MID, -20, 0);
   refreshBattery();
@@ -109,7 +114,7 @@ lv_obj_t *buildFrame(lv_obj_t *screen, const char *title, bool backButton) {
 }
 
 lv_obj_t *buildFullScreen(lv_obj_t *screen) {
-  batteryLabel = clockLabel = nullptr;
+  batteryLabel = clockLabel = titleLabel = asleepLabel = nullptr;
   lv_obj_t *content = box(screen);
   lv_obj_set_size(content, lv_pct(100), lv_pct(100));
   return content;
@@ -118,6 +123,21 @@ lv_obj_t *buildFullScreen(lv_obj_t *screen) {
 void updateFrame() {
   if (batteryLabel && lv_tick_elaps(batteryAt) >= kBatteryPeriodMs) refreshBattery();
   if (clockLabel && idle()) setText(clockLabel, "");
+}
+
+void showAsleep(bool asleep) {
+  if (!titleLabel || asleep == (asleepLabel != nullptr)) return;
+  if (asleep) {
+    asleepLabel = label(lv_obj_get_parent(titleLabel), &font_ui_24, "Press the side button");
+    lv_obj_align(asleepLabel, LV_ALIGN_LEFT_MID, 20, 0);
+  } else {
+    lv_obj_del(asleepLabel);
+    asleepLabel = nullptr;
+  }
+  const auto hide = asleep ? lv_obj_add_flag : lv_obj_clear_flag;
+  hide(titleLabel, LV_OBJ_FLAG_HIDDEN);
+  hide(clockLabel, LV_OBJ_FLAG_HIDDEN);
+  if (backIcon) hide(backIcon, LV_OBJ_FLAG_HIDDEN);
 }
 
 }  // namespace ui

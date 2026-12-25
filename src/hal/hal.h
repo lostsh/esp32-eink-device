@@ -68,6 +68,10 @@ bool homePressed();
 // True once when the side button is held.
 bool homeHeld();
 
+// Touch screen asleep, to save battery: only the side button answers. False if the panel cannot do it.
+bool sleepTouch();
+void wakeTouch();
+
 uint32_t freeHeap();
 uint32_t freePsram();
 

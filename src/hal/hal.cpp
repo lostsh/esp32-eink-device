@@ -257,6 +257,16 @@ bool homeHeld() {
   return held;
 }
 
+bool sleepTouch() {
+  const bool asleep = touch::doze();
+  if (asleep) log_i("touch screen asleep, the side button wakes it");
+  return asleep;
+}
+void wakeTouch() {
+  touch::wake();
+  log_i("touch screen awake");
+}
+
 uint32_t freeHeap() { return ESP.getFreeHeap(); }
 uint32_t freePsram() { return ESP.getFreePsram(); }
 
