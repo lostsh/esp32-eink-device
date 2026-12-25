@@ -278,6 +278,11 @@ void testHike() {
   shot("22-interval-radio");
   tap(270, kChoice + 2 * 92);
   check(gpsSim.status.intervalMin == 5 && shows("mode: every 5 min") && shows("radio is on"), "gps: a point every 5 minutes, back to the track");
+  tap(270, kAbove);
+  tap(270, kChoice + 4 * 92);
+  check(gpsSim.status.intervalMin == 30 && shows("mode: every 30 min"), "gps: up to a point every 30 minutes");
+  tap(270, kAbove);
+  tap(270, kChoice + 2 * 92);
   gpsSim.shared = false;
   gpsSim.walk(180, 240);
   gpsSim.rest(272);

@@ -584,7 +584,7 @@ static void rest(Hike &h, int minutes, int coldS, const std::function<void(bool)
 }
 
 static void testInterval() {
-  for (const int minutes : {2, 5, 10}) {
+  for (const int minutes : {2, 5, 10, 30}) {
     Error distance, ascent, moving;
     int onS = 0, wakes = 0;
     bool valid = true;

@@ -63,8 +63,8 @@ Position and text size are kept per book in `/cache/reader.txt`. Images are not 
 
 ## MeshCore
 
-Transmission is blocked until accepted in the app: first check that an 868 MHz antenna is clipped onto the radio module (IPEX socket, behind the LORA hatch). "EU/UK (Narrow)" preset,
-10% airtime per hour at most. The identity is in the internal memory, hence also in `flash/backups/`:
+Transmission is blocked until accepted in the app. The 868 MHz antenna is inside the case: if you ever open it,
+check that it is still connected, transmitting without it can damage the radio. "EU/UK (Narrow)" preset, 10% airtime per hour at most. The identity is in the internal memory, hence also in `flash/backups/`:
 do not share those files.
 
 ## Hike with the GPS
@@ -73,7 +73,7 @@ GPS > Turn on the GPS, outside: a first position takes at least half a minute, a
 Then Track > Start recording. The recording goes on with the app closed; Stop asks for confirmation.
 Tracks are GPX files in the `tracks` folder of the SD card, named after the date and time of the start.
 
-Long hike: Track > Recording mode saves a point every 2, 5 or 10 minutes; the GPS and the board sleep in between.
+Long hike: Track > Recording mode saves a point every 2, 5, 10 or 30 minutes; the GPS and the board sleep in between.
 The track is made of straight lines, so its distance is shorter than the real one. Turn off the radio first
 (Settings > Radio): otherwise the GPS stays powered and little battery is saved.
 
@@ -85,6 +85,7 @@ Battery life, radio off and screen rarely used. These are estimates, computed an
 | every 2 min | about 2 days |
 | every 5 min | about 3 days |
 | every 10 min | about 4 days |
+| every 30 min | just under 5 days: sleep itself then uses most of the battery |
 
 GPS > Time compares the satellite time with the device time; only its button sets the clock. Not possible during a long hike.
 "Send my position" writes the coordinates to a MeshCore conversation, after showing the exact text: on a channel, everyone can read it.

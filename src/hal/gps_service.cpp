@@ -220,7 +220,7 @@ static void rest(uint32_t now, bool saved) {
   const uint32_t period = interval * kMinuteMs;
   nextAt = attemptAt + period;  // from one start to the next
   if (!saved || static_cast<int32_t>(nextAt - now) < static_cast<int32_t>(kMinRestMs)) nextAt = now + period;
-  if (missesInARow >= 2) nextAt += period;  // a building, a train: try less often
+  if (missesInARow >= 2 && interval < 30) nextAt += period;  // a building, a train: try less often
   close(now);
   resting = true;
 }

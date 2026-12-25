@@ -812,8 +812,8 @@ class Gps : public App {
       y += 92;
     }
     y += 12;
-    lv_obj_t *help = paragraph("Every few minutes: the GPS and the device sleep between two points, for long hikes. "
-                               "Straight lines join the points, so the distance comes out shorter.", y);
+    lv_obj_t *help = paragraph("For long hikes, everything sleeps between two points. Straight lines join them: "
+                               "the distance comes out shorter.", y);
     if (!gps::powerShared()) return;
     lv_obj_update_layout(help);
     y += lv_obj_get_height(help) + 24;
@@ -823,8 +823,8 @@ class Gps : public App {
     lv_obj_set_style_border_width(box, 3, 0);
     lv_obj_set_style_radius(box, 12, 0);
     lv_obj_set_style_pad_all(box, 14, 0);
-    lv_obj_t *l = ui::label(box, &font_ui_24, "The radio is on: the GPS stays powered between two points, and little battery "
-                                              "is saved. Turn the radio off in the settings before leaving.");
+    lv_obj_t *l = ui::label(box, &font_ui_24, "The radio is on, so the GPS stays powered: turn the radio off in Settings to "
+                                              "save battery.");
     lv_obj_set_width(l, lv_pct(100));
   }
 
@@ -885,7 +885,7 @@ class Gps : public App {
       const bool off = !hal::radioWanted();
       paragraph(off ? std::string("Sending needs the MeshCore radio. Turning it on restarts the device") +
                           (recording() ? ", which stops the recording: the track so far is kept." : ".")
-                    : hal::status().radio ? "MeshCore is in read-only mode. Allow transmission there, once the 868 MHz antenna is attached."
+                    : hal::status().radio ? "MeshCore is in read-only mode. Allow transmission there first."
                                           : "Restart the device. If nothing changes, see Settings.", kHeadHeight + 72);
       if (off) button("Radio settings…", [](lv_event_t *) { app_manager::open(radioPower); }, height - 92);
       else if (hal::status().radio) button("Open MeshCore", [](lv_event_t *) { app_manager::open(mesh); }, height - 92);

@@ -71,7 +71,7 @@ bool powerShared();
 // and the board sleeps. 0: continuous. Remembered across power-off; can change during a recording.
 // Without a recording the GPS stays on. No battery is saved if powerShared().
 void setInterval(int minutes);
-constexpr int kIntervals[] = {0, 2, 5, 10};
+constexpr int kIntervals[] = {0, 2, 5, 10, 30};
 
 uint32_t revision();  // changes at most once per second, whenever status() changes
 Status status();

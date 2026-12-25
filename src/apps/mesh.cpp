@@ -449,7 +449,7 @@ class Mesh : public App {
   void drawConsent() {
     line(&font_ui_32, "Enable transmission?", kMargin, 30, kInner);
     lv_obj_t *l = ui::label(root_, &font_ui_24,
-                            "First check that the 868 MHz antenna is connected. Transmitting without it can damage the radio.\n\n"
+                            "The 868 MHz antenna is inside the case: nothing to connect.\n\n"
                             "With transmission on, the board sends your messages, your announcements and acknowledgements. "
                             "It does not repeat other people's messages.\n\n"
                             "In read-only mode you receive messages but nothing is sent: nobody knows that you read them.\n\n"
@@ -457,7 +457,7 @@ class Mesh : public App {
     lv_obj_set_width(l, kInner);
     lv_obj_set_style_text_line_space(l, 6, 0);
     lv_obj_set_pos(l, kMargin, 100);
-    button("Antenna connected, enable", on<&Mesh::accept>, kMargin, height() - 2 * kFootHeight, kInner);
+    button("Enable transmission", on<&Mesh::accept>, kMargin, height() - 2 * kFootHeight, kInner);
     button("Read only", on<&Mesh::refuse>, kMargin, height() - kFootHeight, kInner);
   }
 
