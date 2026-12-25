@@ -4,6 +4,7 @@
 #include "feeds/service.h"
 #include "hal/hal.h"
 #include "hal/power.h"
+#include "mesh/service.h"
 
 // LVGL et le rendu e-ink s'exécutent dans loop() ; 8 Ko par défaut, c'est juste.
 SET_LOOP_TASK_STACK_SIZE(16 * 1024);
@@ -22,10 +23,12 @@ void setup() {
     for (;;) delay(1000);
   }
   feeds::begin();
+  messaging::begin();
   app_manager::begin();
 }
 
 void loop() {
   app_manager::update();
+  messaging::update();
   power::idle(app_manager::busy());
 }

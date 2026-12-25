@@ -137,7 +137,7 @@ void testPower() {
 
   tap(400, 700);
   tap(400, 810);
-  check(shows("Image d'arrêt") && shows("Affichée quand"), "l'écran de choix de l'image s'ouvre");
+  check(shows("Affichée quand"), "l'écran de choix de l'image s'ouvre");
   save("power-8-choix");
   before = refreshes;
   tap(400, 650);

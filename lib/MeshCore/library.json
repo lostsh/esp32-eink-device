@@ -1,0 +1,9 @@
+{
+  "name": "MeshCore",
+  "version": "0.0.0-0ec9083",
+  "description": "Subset of MeshCore, commit 0ec908371c9e3e6c9244edff323990cfcf794a88. Changes are marked \"esp32-eink-device\" in the sources.",
+  "repository": { "type": "git", "url": "https://github.com/meshcore-dev/MeshCore" },
+  "license": "MIT",
+  "dependencies": { "rweather/Crypto": "0.4.0" },
+  "build": { "flags": "-w" }
+}

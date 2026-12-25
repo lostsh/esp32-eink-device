@@ -85,6 +85,6 @@ class OffImage : public App {
 
 }  // namespace
 
-const AppInfo offImage = {"Image d'arrêt", nullptr, []() -> App * { return new OffImage; }};
+const AppInfo offImage = {"Image", nullptr, []() -> App * { return new OffImage; }};
 
 }  // namespace apps

@@ -62,7 +62,7 @@ void update() {
 }
 
 void open(const AppInfo &app) {
-  if (app.create) next = &app;
+  next = &app;
 }
 
 void goHome() { open(apps::launcher); }

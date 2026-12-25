@@ -1,12 +1,11 @@
+#include <stdio.h>
+
 #include "apps.h"
 #include "core/app_manager.h"
+#include "mesh/service.h"
 #include "ui/ui.h"
 
 namespace apps {
-
-// Glyphe FontAwesome : broadcast-tower.
-const AppInfo mesh = {"MeshCore", "\xEF\x94\x99", nullptr};
-
 namespace {
 
 class Launcher : public App {
@@ -18,35 +17,35 @@ class Launcher : public App {
     for (const AppInfo *app : kTiles) addTile(root, app);
   }
 
- private:
-  static void addTile(lv_obj_t *root, const AppInfo *app) {
-    const bool ready = app->create != nullptr;
-    const lv_color_t ink = ready ? lv_color_black() : lv_color_hex(0x666666);
+  // Un message reçu se voit depuis l'accueil.
+  void onUpdate() override {
+    const int unread = messaging::unread();
+    if (unread == shown_) return;
+    shown_ = unread;
+    char text[24] = "";
+    if (unread) snprintf(text, sizeof text, unread > 1 ? "%d non lus" : "%d non lu", unread);
+    ui::setText(unread_, text);
+  }
 
+ private:
+  void addTile(lv_obj_t *root, const AppInfo *app) {
     lv_obj_t *tile = ui::box(root);
     lv_obj_set_size(tile, 236, 340);
-    lv_obj_set_style_border_width(tile, ready ? 4 : 2, 0);
-    lv_obj_set_style_border_color(tile, ink, 0);
+    lv_obj_set_style_border_width(tile, 4, 0);
+    lv_obj_set_style_border_color(tile, lv_color_black(), 0);
     lv_obj_set_style_radius(tile, 20, 0);
+    lv_obj_add_flag(tile, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(
+        tile, [](lv_event_t *e) { app_manager::open(*static_cast<const AppInfo *>(lv_event_get_user_data(e))); },
+        LV_EVENT_CLICKED, const_cast<AppInfo *>(app));
 
-    lv_obj_t *icon = ui::label(tile, &font_icons_96, app->icon);
-    lv_obj_set_style_text_color(icon, ink, 0);
-    lv_obj_align(icon, LV_ALIGN_CENTER, 0, -40);
-    lv_obj_t *name = ui::label(tile, &font_ui_32, app->title);
-    lv_obj_set_style_text_color(name, ink, 0);
-    lv_obj_align(name, LV_ALIGN_CENTER, 0, 70);
-
-    if (ready) {
-      lv_obj_add_flag(tile, LV_OBJ_FLAG_CLICKABLE);
-      lv_obj_add_event_cb(
-          tile, [](lv_event_t *e) { app_manager::open(*static_cast<const AppInfo *>(lv_event_get_user_data(e))); },
-          LV_EVENT_CLICKED, const_cast<AppInfo *>(app));
-    } else {
-      lv_obj_t *soon = ui::label(tile, &font_ui_24, "à venir");
-      lv_obj_set_style_text_color(soon, ink, 0);
-      lv_obj_align(soon, LV_ALIGN_CENTER, 0, 115);
-    }
+    lv_obj_align(ui::label(tile, &font_icons_96, app->icon), LV_ALIGN_CENTER, 0, -40);
+    lv_obj_align(ui::label(tile, &font_ui_32, app->title), LV_ALIGN_CENTER, 0, 70);
+    if (app == &mesh) lv_obj_align(unread_ = ui::label(tile, &font_ui_24, ""), LV_ALIGN_CENTER, 0, 115);
   }
+
+  lv_obj_t *unread_ = nullptr;
+  int shown_ = 0;
 };
 
 }  // namespace

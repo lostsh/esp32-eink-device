@@ -176,8 +176,6 @@ int main() {
   check(shows("Liseuse") && shows("Dashboard"), "le launcher affiche ses tuiles");
   check(refreshes == 1, "un seul rafraîchissement à l'ouverture");
 
-  tap(400, 300);
-  check(shows("Liseuse"), "une tuile « à venir » ne s'ouvre pas");
   int before = refreshes;
   run(30000);
   check(refreshes == before, "aucun rafraîchissement au repos");

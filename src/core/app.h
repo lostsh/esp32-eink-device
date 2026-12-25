@@ -18,6 +18,6 @@ class App {
 struct AppInfo {
   const char *title;
   const char *icon;   // glyphe de font_icons_96
-  App *(*create)();   // nullptr : pas encore développée
+  App *(*create)();
   bool fullScreen = false;  // pas de barre de titre : `root` est tout l'écran, l'app gère le retour
 };
