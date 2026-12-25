@@ -36,7 +36,7 @@ bool autoSleep();
 void setAutoSleep(bool on);
 int autoOffHours();  // 0: never
 void setAutoOffHours(int hours);
-bool autoOffPaused();  // the mesh radio is listening: the device must stay reachable
+const char *autoOffPaused();  // what keeps the device on ("radio", "GPS"), otherwise nullptr
 
 // Non-null when the board must power itself off: text to show, possibly empty.
 const char *shouldTurnOff();

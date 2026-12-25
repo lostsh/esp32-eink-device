@@ -33,5 +33,8 @@ bool list(const std::string &directory, std::vector<Entry> &out);
 bool read(const std::string &path, std::string &out, size_t maxSize = 64 * 1024);
 bool write(const std::string &path, const std::string &data);
 bool remove(const std::string &path);
+// Overwrites the file from `offset` and extends it, without a temporary file: for logs that grow.
+// Creates the file and its parent folder if missing (`offset` must then be 0).
+bool writeAt(const std::string &path, uint32_t offset, const std::string &data);
 
 }  // namespace storage

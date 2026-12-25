@@ -300,7 +300,7 @@ const char *shouldTurnOff() {
   return holds > 0 || autoOffPaused() ? nullptr : "";
 }
 
-bool autoOffPaused() { return meshListening(); }
+const char *autoOffPaused() { return meshListening() ? "radio" : nullptr; }
 
 const uint8_t *offImage(int index) {
   static const uint8_t *const kImages[kOffImages] = {offImage0, offImage1, offImage2, offImage3};

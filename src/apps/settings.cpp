@@ -138,9 +138,10 @@ class Settings : public App {
     set(light_, "Light: %s", kLight[hal::backlight()]);
     set(autoSleep_, "Auto sleep: %s", power::autoSleep() ? "on" : "off");
     lv_obj_set_style_text_align(autoOff_, LV_TEXT_ALIGN_CENTER, 0);
-    if (power::autoOffHours())
-      set(autoOff_, "Auto off: %d h%s", power::autoOffHours(), power::autoOffPaused() ? "\npaused (radio)" : "");
-    else set(autoOff_, "Auto off: never");
+    const char *paused = power::autoOffPaused();
+    if (!power::autoOffHours()) set(autoOff_, "Auto off: never");
+    else if (paused) set(autoOff_, "Auto off: %d h\npaused (%s)", power::autoOffHours(), paused);
+    else set(autoOff_, "Auto off: %d h", power::autoOffHours());
   }
 
   static Settings *self(lv_event_t *e) { return static_cast<Settings *>(lv_event_get_user_data(e)); }

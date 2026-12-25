@@ -27,7 +27,7 @@ bool autoSleep() { return sleepOn; }
 void setAutoSleep(bool on) { sleepOn = on; }
 int autoOffHours() { return offHours; }
 void setAutoOffHours(int hours) { offHours = hours; }
-bool autoOffPaused() { return powerSim.meshListening; }
+const char *autoOffPaused() { return powerSim.meshListening ? "radio" : nullptr; }
 const char *shouldTurnOff() {
   const char *note = powerSim.mustTurnOff;
   powerSim.mustTurnOff = nullptr;

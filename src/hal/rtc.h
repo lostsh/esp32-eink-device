@@ -13,6 +13,8 @@ void begin();
 bool now(tm *local);
 // Manual setting, in local time. False if the date is rejected.
 bool set(tm local);
+// Same, from a UTC time (GPS).
+bool setUtc(time_t utc);
 // After an NTP sync: the system time is right, copy it to the chip.
 void save();
 // The internal oscillator drifts during sleep: call from time to time to realign on the crystal.

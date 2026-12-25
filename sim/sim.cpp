@@ -13,6 +13,7 @@
 #include "feeds/service.h"
 #include "feeds_test.h"
 #include "fixtures.h"
+#include "gps_test.h"
 #include "hal/hal.h"
 #include "sim.h"
 #include "sim_mem.h"
@@ -157,6 +158,7 @@ bool shows(const char *text) { return findText(lv_scr_act(), text); }
 int main() {
   mkdir("sim/out", 0755);
   testFeeds(check);
+  testGpsEngine();
   lv_init();
   static lv_color_t buf[kW * 120];
   static lv_disp_draw_buf_t db;
