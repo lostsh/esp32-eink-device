@@ -46,7 +46,7 @@ const Status &status();
 
 Battery battery();
 RadioStats radioStats();
-// Radio and GPS share their power supply. The change is saved, then the device restarts.
+// The change is saved, then the device restarts. The GPS (gps/service.h) shares the radio's power supply.
 bool radioWanted();
 void setRadio(bool on);
 

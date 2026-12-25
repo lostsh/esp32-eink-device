@@ -113,6 +113,36 @@ bool write(const std::string &path, const std::string &data) {
   return SD.rename(tmp.c_str(), path.c_str());
 }
 
+bool writeAt(const std::string &path, uint32_t offset, const std::string &data) {
+  if (!hal::status().sd) return false;
+  fs::File file;
+  {
+    spi_bus::Lock lock;
+    if (SD.exists(path.c_str())) {
+      file = SD.open(path.c_str(), "r+");
+    } else if (!offset) {
+      const size_t slash = path.rfind('/');
+      if (slash != std::string::npos && slash > 0) SD.mkdir(path.substr(0, slash).c_str());
+      file = SD.open(path.c_str(), FILE_WRITE);
+    }
+    // Beyond the end, FAT would fill the gap with whatever the card contained.
+    if (!file || file.isDirectory() || offset > file.size() || !file.seek(offset)) return false;
+  }
+  size_t done = 0;
+  while (done < data.size()) {
+    const size_t want = min(data.size() - done, kBlock);
+    spi_bus::Lock lock;
+    if (file.write(reinterpret_cast<const uint8_t *>(data.data()) + done, want) != want) break;
+    done += want;
+  }
+  spi_bus::Lock lock;
+  file.flush();
+  // Neither flush() nor close() reports a full or removed card: the size does.
+  const bool ok = done == data.size() && file.size() >= offset + data.size();
+  file.close();
+  return ok;
+}
+
 bool remove(const std::string &path) {
   if (!hal::status().sd) return false;
   spi_bus::Lock lock;

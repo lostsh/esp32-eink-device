@@ -2,6 +2,7 @@
 
 #include "core/app_manager.h"
 #include "feeds/service.h"
+#include "gps/service.h"
 #include "hal/hal.h"
 #include "hal/power.h"
 #include "mesh/service.h"
@@ -24,10 +25,12 @@ void setup() {
   }
   feeds::begin();
   messaging::begin();
+  gps::begin();
   app_manager::begin();
 }
 
 void loop() {
+  gps::update();  // first: right after a wake-up, before a screen refresh
   app_manager::update();
   messaging::update();
   power::idle(app_manager::busy());

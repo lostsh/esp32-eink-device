@@ -13,7 +13,7 @@
 #include <lvgl.h>
 #include <soc/gpio_struct.h>
 
-#include "gps.h"
+#include "gps/service.h"
 #include "hal.h"
 #include "pins.h"
 #include "rtc.h"
@@ -261,7 +261,9 @@ void idle(bool busy) {
   spi_bus::idle();
   if (lv_disp_get_inactive_time(nullptr) < kIdleMs) lastActivity = millis();
 
-  const uint32_t ms = sleepBudget(busy);
+  const uint32_t budget = sleepBudget(busy);
+  const uint32_t listen = gps::idleMs();
+  const uint32_t ms = listen < kMinSleepMs ? 0 : LV_MIN(budget, listen);
   // When plugged in, the board is only queried once per second.
   if (ms && sleepWanted && !sleepCrashed && !(usbSeen && millis() - usbCheckedAt < 1000)) {
     // SPI bus held for the duration of the sleep: no transaction can be cut in half.
@@ -279,7 +281,7 @@ void idle(bool busy) {
   }
   // Awake with nothing to do: APB stays at 80 MHz, so SPI, I2C and timers are unaffected.
   // Rendering raises the frequency by itself (see begin).
-  setCpuFrequencyMhz(ms ? 80 : 240);
+  setCpuFrequencyMhz(budget ? 80 : 240);  // listening to the GPS does not need a fast CPU
   delay(5);
 }
 
@@ -296,11 +298,14 @@ const char *shouldTurnOff() {
   if (low < 3 && !(offHours && millis() - lastActivity > offHours * kHourMs)) return nullptr;
   if (usbPresent()) return nullptr;
   if (low >= 3) return "Battery empty: plug in USB";
-  // While the mesh radio is listening, it must stay reachable.
+  // The mesh radio must stay reachable, and a track must not be cut short.
   return holds > 0 || autoOffPaused() ? nullptr : "";
 }
 
-const char *autoOffPaused() { return meshListening() ? "radio" : nullptr; }
+const char *autoOffPaused() {
+  if (meshListening()) return "radio";
+  return gps::status().track.state != gps::Recording::Idle ? "GPS" : nullptr;
+}
 
 const uint8_t *offImage(int index) {
   static const uint8_t *const kImages[kOffImages] = {offImage0, offImage1, offImage2, offImage3};
@@ -321,6 +326,7 @@ const uint8_t *offImage(int index) {
 
 // Waits for writes and the radio, then blocks any new access to the bus.
 static void settle() {
+  gps::flush();
   meshFlush();
   const uint32_t start = millis();
   while ((holds > 0 || meshIdleMs() == 0) && millis() - start < kOffWaitMs) delay(20);
@@ -419,7 +425,6 @@ void begin() {
   if (lv_disp_t *disp = lv_disp_get_default())
     disp->driver->render_start_cb = [](lv_disp_drv_t *) { setCpuFrequencyMhz(240); };
   limitInput();
-  if (hal::radioWanted()) gps::sleepAsync();
 }
 
 }  // namespace power

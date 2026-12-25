@@ -94,6 +94,13 @@ bool set(tm local) {
   return true;
 }
 
+bool setUtc(time_t utc) {
+  tm u;
+  if (!gmtime_r(&utc, &u) || u.tm_year < 125 || u.tm_year > 199 || !setSystem(utc)) return false;
+  save();
+  return true;
+}
+
 void resync() {
   time_t t;
   if (!reliable || !readChip(&t)) return;

@@ -18,7 +18,7 @@ static constexpr int kBusPins[] = {PIN_SPI_SCLK, PIN_SPI_MOSI};
 
 static SemaphoreHandle_t mutex;
 // Protected by `mutex`.
-static bool radioDisabled = false, railOn = true;
+static bool radioDisabled = false, gpsOn = false, railOn = true;
 static uint32_t usedAt = 0;
 static uint32_t routes[2];  // link between each pin and the SPI controller
 
@@ -39,6 +39,24 @@ static void restoreBus() {
   for (int i = 0; i < 2; i++) GPIO.func_out_sel_cfg[kBusPins[i]].val = routes[i];
 }
 
+// Radio powered for the GPS only. Held in reset its current is not specified, and after a reset it stays
+// in standby (0.6 mA): put it to sleep (under 1 µA). CS stays high, a falling edge would wake it.
+static void sleepRadio() {
+  digitalWrite(PIN_LORA_RST, LOW);
+  delay(1);
+  digitalWrite(PIN_LORA_RST, HIGH);
+  delay(1);  // BUSY takes a moment to rise
+  const uint32_t start = millis();
+  while (digitalRead(PIN_LORA_BUSY) && millis() - start < 50) delay(1);
+  if (digitalRead(PIN_LORA_BUSY)) log_e("SX1262: busy after reset");
+  SPI.beginTransaction(SPISettings(2000000, MSBFIRST, SPI_MODE0));
+  digitalWrite(PIN_LORA_CS, LOW);
+  SPI.transfer(0x84);  // SetSleep, nothing kept
+  SPI.transfer(0x00);
+  digitalWrite(PIN_LORA_CS, HIGH);
+  SPI.endTransaction();
+}
+
 void begin() {
   mutex = xSemaphoreCreateRecursiveMutex();
   // Both CS lines must be high before the first exchange, otherwise both chips answer.
@@ -55,11 +73,21 @@ void disableRadio() {
   pinMode(PIN_LORA_RST, OUTPUT);
   digitalWrite(PIN_LORA_RST, LOW);
   for (int pin : {PIN_LORA_IRQ, PIN_LORA_BUSY, PIN_GPS_TX, PIN_GPS_RX}) pinMode(pin, INPUT_PULLDOWN);
-  log_i("radio and GPS off, except during SD access");
+  log_i("radio off; its power supply is cut unless the GPS or the SD card is in use");
+}
+
+void powerGps(bool on) {
+  Lock lock;  // turns the supply on
+  gpsOn = on;
+  if (!radioDisabled) return;
+  if (on) sleepRadio();
+  else cutRail();
 }
 
 void cutRail() {
   if (!railOn) return;
+  // Before the supply: a serial line left high would power the GPS.
+  for (int pin : {PIN_GPS_TX, PIN_GPS_RX}) pinMode(pin, INPUT_PULLDOWN);
   digitalWrite(PIN_LORA_RST, LOW);
   digitalWrite(PIN_LORA_CS, LOW);
   for (int i = 0; i < 2; i++) {
@@ -76,7 +104,7 @@ void cutRail() {
 
 void idle() {
   const TryLock lock;
-  if (lock && radioDisabled && railOn && millis() - usedAt >= kRailIdleMs) cutRail();
+  if (lock && radioDisabled && !gpsOn && railOn && millis() - usedAt >= kRailIdleMs) cutRail();
 }
 
 Lock::Lock() {

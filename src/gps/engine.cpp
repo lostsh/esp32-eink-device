@@ -350,7 +350,7 @@ struct Engine::State {
     if (interval) {
       // Demanding at first, then less and less: every second costs ten seconds of sleep.
       const int64_t waited = now - warmSince;
-      const bool last = now - attemptAt >= std::min(kAttemptMs, interval * kAttemptPerMinuteMs) - kLastChanceMs;
+      const bool last = track.points && now - attemptAt >= std::min(kAttemptMs, interval * kAttemptPerMinuteMs) - kLastChanceMs;
       if (last || waited >= 60000) return hdop <= 10;
       if (waited < 20000) return !flat && hdop <= 1.5f && sats >= 6;
       if (waited < 40000) return !flat && hdop <= 3 && sats >= 5;
