@@ -1,0 +1,24 @@
+# Build
+.pio/
+sim/out/
+sim/sd/
+__pycache__/
+
+# Personal: passwords, keys, pictures. Never commit
+config.json
+poweroff.bmp
+/*.bin
+/platformio.local.ini
+/flash/backups/
+/data/private/
+.env
+.env.*
+
+# Session of flash/flash.sh
+/flash/.work/
+
+# Editors
+.vscode/
+.idea/
+.DS_Store
+.claude/
