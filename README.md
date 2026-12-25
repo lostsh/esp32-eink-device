@@ -38,6 +38,8 @@ Options:
 
 The time comes from Wi-Fi at every dashboard update, or from Settings > Set clock. A chip keeps it while the board is off.
 
+`sdcard/documentation.txt` is the user guide: copy it to the SD card to read it on the device, and keep it up to date.
+
 ## Power off and on
 
 Settings > Power off, or hold the side button (left, bottom). To turn it back on: hold PWR for two seconds

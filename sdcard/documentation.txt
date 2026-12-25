@@ -1,0 +1,184 @@
+USER GUIDE
+
+1. The essentials
+2. Buttons
+3. Sleep and power off
+4. Battery life
+5. SD card
+6. Reader
+7. GPS and hiking
+8. MeshCore messages
+9. Dashboard and Wi-Fi
+10. Settings
+11. If something goes wrong
+
+
+1. THE ESSENTIALS
+
+The home screen opens four apps: Reader, MeshCore, Dashboard and GPS. The bar at the bottom opens the settings.
+
+The arrow at the top left goes back to the home screen.
+
+The radio and the GPS use most of the battery. Turn them on when you need them, and off afterwards.
+
+
+2. BUTTONS
+
+Side button (left side, bottom), short press: in an app, back to the home screen. On the home screen, the device goes to sleep.
+
+Side button, held for a second and a half: opens the "Power off" page, which asks for confirmation.
+
+Side button, held for one second while the device sleeps: wakes it up.
+
+PWR, held for two seconds: turns the device on.
+
+RST: restarts the device. Only use it if the device no longer responds: it ends a track being recorded.
+
+
+3. SLEEP AND POWER OFF
+
+SLEEP is for the bag. The picture stays on the screen with a summary: time, battery, GPS, track, radio, unread messages, SD card. The touch screen and the light are off. The GPS recording and the radio go on if they were on.
+
+To sleep: press the side button on the home screen. It also happens by itself after 5 minutes without a touch, or 15 minutes in a book. It does not when USB is plugged in or when "Auto sleep" is off.
+
+To wake up: hold the side button for one second. You come back to where you were. Short presses are ignored, so nothing happens by accident in the bag.
+
+The summary is updated every hour, when a message arrives and when there is a problem.
+
+POWER OFF is for several days without using it. Nothing runs any more: no track, no messages. Go to Settings, "Power off", or hold the side button. To turn it back on, hold PWR for two seconds or plug in USB.
+
+If you turned it off with USB plugged in, press BOOT or RST to turn it back on.
+
+A picture on the screen uses no power: only changing it does.
+
+
+4. BATTERY LIFE
+
+These are estimates, not measurements.
+
+All off, sleeping: 8 days
+Track, every 30 min: almost 5 days
+Track, every 10 min: 4 days
+Track, every 5 min: 3 days
+Track, every 2 min: 2 days
+Continuous track: 17 to 25 hours
+MeshCore radio on: 30 hours
+
+The tracks are counted with the radio off. The radio and the GPS share the same power supply: with the radio on, the GPS stays powered too, and spacing out the points saves little.
+
+
+5. SD CARD
+
+The card must be formatted as FAT32. Cards above 32 GB are often sold as exFAT, which does not work: format them again.
+
+Insert the card, then restart the device.
+
+What goes on the card:
+
+books: your books, EPUB or TXT. The root of the card works too, but not other folders.
+tracks: your GPS tracks, created by the device.
+cache: reading positions and dashboard data, created by the device.
+config.json: Wi-Fi and city, see chapter 9.
+poweroff.bmp: your own picture for sleep and power off. Optional. 540 x 960 pixels, 24-bit BMP, not compressed.
+
+
+6. READER
+
+Tap the right side: next page. Tap the left side: previous page. Tap the center: menu.
+
+The menu changes the text size, opens the table of contents if the book has one, and goes back to the library or the home screen.
+
+The position is saved for each book. Protected books (DRM) do not open, and pictures are not shown.
+
+
+7. GPS AND HIKING
+
+The GPS only works outside, with a wide view of the sky. Finding the position takes at least half a minute, more under trees.
+
+To record a track:
+
+1. In Settings, turn off the radio if you do not need MeshCore.
+2. Open GPS and tap "Turn on the GPS". Wait for the position.
+3. Open the Track tab. Tap "Recording mode" to choose: continuous, or a point every 2, 5, 10 or 30 minutes.
+4. Tap "Start recording".
+5. Put the device to sleep, and place it at the top of the bag.
+6. At the end, tap "Stop". For a break, use "Pause": a stopped track cannot be continued.
+
+With a point every few minutes, the GPS turns off in between. The track is made of straight lines, so the distance is shorter than the real one.
+
+After a minute without a touch, the touch screen may sleep between two points. The top of the screen then says "Press the side button": a short press is enough.
+
+Tracks are GPX files, in the "tracks" folder of the card. Any map app can open them.
+
+The Time tab sets the clock from the satellites. Tap "Synchronize": it never happens by itself.
+
+"Send my position" sends your coordinates with MeshCore. The exact text is shown first. On a channel, everyone can read where you are.
+
+
+8. MESHCORE MESSAGES
+
+MeshCore sends short messages by radio, without a phone, Wi-Fi or a subscription. The other person needs a MeshCore device too, on the same radio settings. The range depends a lot on the terrain: high and open places are best.
+
+The first time, choose "Enable transmission" or "Read only". In read-only mode, you receive but send nothing. You can change it in the MeshCore settings. The antenna is inside the case, there is nothing to connect.
+
+Tap "Announce" so that others can see you. Contacts appear in the list when their device announces itself.
+
+Open a conversation, then tap "Write" to send a message. A private message is confirmed when it arrives. A channel gives no confirmation, and everyone can read it.
+
+"Unread" counts the messages you have not opened yet. Open the conversation and the count goes away.
+
+In the MeshCore settings: your name, the transmission, the power, and "Join a # channel".
+
+With the radio off, messages sent to you are not received.
+
+
+9. DASHBOARD AND WI-FI
+
+Today: the weather, the latest security alert and an article. Cyber: CERT-FR alerts and exploited vulnerabilities. Tech: Lobsters and LinuxFr.
+
+Tap a title to show a QR code, and scan it with your phone to read the article.
+
+Wi-Fi only turns on to update the dashboard, then turns off. This happens when you open the dashboard, if the last update is more than 3 hours old or if the device was restarted since. The icon at the bottom right updates it now. Each update also sets the clock.
+
+To set up Wi-Fi, create a file named config.json at the root of the card, with these lines:
+
+{
+"wifi_ssid": "NetworkName",
+"wifi_password": "Password",
+"city": "Paris"
+}
+
+Only 2.4 GHz networks work. The password is readable by anyone who has the card.
+
+Bluetooth is not used.
+
+
+10. SETTINGS
+
+The top of the page shows the state of the device. Next to the battery, a negative number in mA is what the device is using, and a positive one means that it is charging.
+
+Light: off, low, medium or high.
+Auto sleep: keep it on. Turned off, the battery empties much faster.
+Auto off: turns the device off after 2, 8 or 24 hours without use. Paused while the radio is on or a track is being recorded.
+Clean screen: removes the traces of previous screens.
+Radio: turns the MeshCore radio on or off. The device restarts, and a track being recorded is saved and stopped.
+Off image: the picture shown during sleep and power off.
+Set clock: sets the time by hand.
+Power off: turns the device off.
+
+
+11. IF SOMETHING GOES WRONG
+
+The screen flickers when it changes: this is normal. Electronic ink has to move to erase the previous picture.
+
+Traces of the previous screen remain: Settings, "Clean screen".
+
+The touch screen does not respond: look at the top or the bottom of the screen, it may be asleep. Use the side button. As a last resort, press RST.
+
+The GPS finds nothing: go outside, away from walls, and stay still for a few minutes.
+
+"No SD card": check that it is FAT32, insert it again, then restart.
+
+The dashboard does not update: check the name and the password in config.json, and that the network is 2.4 GHz.
+
+A track is not being saved: the card is missing, full or removed. Check it before you leave.
