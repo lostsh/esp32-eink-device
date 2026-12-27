@@ -14,6 +14,11 @@ poweroff.bmp
 .env
 .env.*
 
+# Maps and hikes: large files, and they say where you go
+*.mbtiles
+*.mbtiles.*
+*.gpx
+
 # Session of flash/flash.sh
 /flash/.work/
 
