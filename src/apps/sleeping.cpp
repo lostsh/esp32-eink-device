@@ -1,6 +1,5 @@
 // Copyright (C) 2026 Yohann Vernhes
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include <stdarg.h>
 #include <stdio.h>
 
 #include <memory>
@@ -12,6 +11,7 @@
 #include "hal/hal.h"
 #include "hal/rtc.h"
 #include "mesh/service.h"
+#include "page.h"
 #include "ui/ui.h"
 
 namespace apps {
@@ -19,15 +19,20 @@ namespace {
 
 constexpr uint32_t kCheckMs = 1000, kUpdateMs = 60 * 60000;
 constexpr uint32_t kNewsMs = 60000;  // a busy channel must not redraw at every message
-constexpr int kMargin = 24, kBodyY = 66, kLineHeight = 34, kHintHeight = 68;
+constexpr int kBodyY = 66, kLineHeight = 34, kHintHeight = 68;
+constexpr int kWidth = 540 - 2 * kMargin;
 
-std::string format(const char *pattern, ...) {
-  char text[64];
-  va_list args;
-  va_start(args, pattern);
-  vsnprintf(text, sizeof text, pattern, args);
-  va_end(args);
-  return text;
+// Names come from others, and may be longer than the line.
+std::string fit(std::string text) {
+  const auto fits = [](const std::string &s) {
+    return lv_txt_get_width(s.c_str(), s.size(), &font_ui_24, 0, LV_TEXT_FLAG_NONE) <= kWidth;
+  };
+  if (fits(text)) return text;
+  do {
+    while ((text.back() & 0xC0) == 0x80) text.pop_back();  // whole UTF-8 characters
+    text.pop_back();
+  } while (!fits(text + "…"));
+  return text + "…";
 }
 
 std::string gpsLine(const gps::Status &s) {
@@ -119,7 +124,7 @@ class Sleeping : public App {
     int lines = 3;
     if (g.track.state != gps::Recording::Idle) body += trackLine(g.track) + "\n", lines++;
     body += radioLine() + "\n";
-    if (unread) body += format("MeshCore: %d unread message%s\n", unread, unread > 1 ? "s" : ""), lines++;
+    if (unread) body += fit(format("MeshCore: %d unread, last: ", unread) + messaging::lastSender()) + "\n", lines++;
     ui::setText(body_, (body + card).c_str());
     lv_obj_set_height(banner_, kBodyY + lines * kLineHeight + kHintHeight);
   }

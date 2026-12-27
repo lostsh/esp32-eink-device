@@ -5,6 +5,7 @@
 #include "apps.h"
 #include "core/app_manager.h"
 #include "gps/service.h"
+#include "hike/service.h"
 #include "mesh/service.h"
 #include "ui/ui.h"
 
@@ -78,16 +79,21 @@ class Launcher : public App {
     checkedAt_ = lv_tick_get();
     const gps::Status s = gps::status();
     const bool trouble = s.track.error || s.power == gps::Power::Missing;
-    const char *state = s.track.state == gps::Recording::Active   ? trouble ? "Not saving" : "Recording"
-                        : s.track.state == gps::Recording::Paused ? "Paused"
-                        : s.power != gps::Power::Off              ? "On"
-                                                                  : "";
+    const hike::Guide g = hike::guide();
+    const bool lost = g.joined && g.off && s.power != gps::Power::Off;
+    const char *state = trouble && s.track.state == gps::Recording::Active ? "Not saving"
+                        : lost                                             ? "Off route"
+                        : s.track.notResumed()                             ? "Not recording"
+                        : s.track.state == gps::Recording::Active          ? "Recording"
+                        : s.track.state == gps::Recording::Paused          ? "Paused"
+                        : s.power != gps::Power::Off                       ? "On"
+                                                                           : "";
     const uint32_t pace = lv_disp_get_inactive_time(nullptr) < 5 * 60000 ? kDistanceMs : kIdleDistanceMs;
     if (state == state_ && lv_tick_elaps(trackAt_) < pace) return;
     state_ = state;
     trackAt_ = lv_tick_get();
     char text[32];
-    if (s.track.state == gps::Recording::Idle || trouble)
+    if (s.track.state == gps::Recording::Idle || trouble || lost)
       snprintf(text, sizeof text, "%s", state);
     else
       snprintf(text, sizeof text, s.track.distanceM < 99950 ? "%s %.1f km" : "%s %.0f km", state,

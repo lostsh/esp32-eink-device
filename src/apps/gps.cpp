@@ -3,20 +3,24 @@
 #include "gps/service.h"
 
 #include <math.h>
-#include <stdarg.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include <algorithm>
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "apps.h"
 #include "core/app_manager.h"
+#include "gps/geo.h"
 #include "hal/hal.h"
 #include "hal/rtc.h"
+#include "hike.h"
+#include "hike/service.h"
 #include "mesh/service.h"
+#include "page.h"
+#include "ui/scroll.h"
 #include "ui/ui.h"
 
 namespace apps {
@@ -28,63 +32,21 @@ using messaging::Message;
 using State = messaging::State;
 using Mode = gps::Recording;
 
-constexpr int kMargin = 24, kInner = 540 - 2 * kMargin, kColumn = 300;
-constexpr int kTabHeight = 84, kHeadHeight = 92;
-constexpr int kRowHeight = 108, kRows = 6;
+constexpr int kColumn = 300;
+constexpr int kRowHeight = 108;
 constexpr int kMapTop = 284, kMapHeight = 196, kLegendHeight = 34;
 
-// A refresh costs energy and blocks loop(). Values follow at kLookedMs while someone is using the
-// device, at kLeftMs afterwards; a touch brings everything up to date.
-constexpr uint32_t kCheckMs = 1000;
-constexpr uint32_t kLookedMs = 10000, kLeftMs = 60000;
-constexpr uint32_t kLeftAfterMs = 60000;
-constexpr uint32_t kReleaseMs = 60;          // the finger is up, its click has been handled
 constexpr uint32_t kHideTimeMs = 5 * 60000;  // no time beats a wrong time, as in the title bar
 constexpr uint32_t kOldS = 5 * 60;           // an older position says its age when it is sent
 
 constexpr char kNothing[] = "–";
 
-std::string format(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
-std::string format(const char *fmt, ...) {
-  char text[200];
-  va_list args;
-  va_start(args, fmt);
-  vsnprintf(text, sizeof text, fmt, args);
-  va_end(args);
-  return text;
-}
-
 unsigned u(uint32_t value) { return value; }
-
-struct Quantity {
-  std::string value, unit;
-  std::string text() const { return value + " " + unit; }
-};
-
-Quantity distance(float metres) {
-  if (metres < 995) return {format("%d", static_cast<int>(metres / 10 + 0.5f) * 10), "m"};
-  return {format(metres < 9995 ? "%.2f" : "%.1f", metres / 1000), "km"};
-}
-
-// To be read next to a direction, on half a line.
-std::string roughly(float metres) {
-  if (metres < 995) return distance(metres).text();
-  return format(metres < 99950 ? "%.1f km" : "%.0f km", metres / 1000);
-}
-
-// Without the "-0" of printf, at sea level.
-std::string metres(float altitude) { return format("%ld", lroundf(altitude)); }
 
 Quantity duration(uint32_t seconds) {
   const unsigned minutes = seconds / 60;
   if (minutes >= 100 * 60) return {format("%u", minutes / 60), "h"};
   return {format("%u:%02u", minutes / 60, minutes % 60), ""};
-}
-
-const char *cardinal(float degrees) {
-  static const char *const kNames[] = {"north", "north-east", "east", "south-east",
-                                       "south", "south-west", "west", "north-west"};
-  return kNames[(static_cast<int>(lroundf(degrees / 45)) % 8 + 8) % 8];
 }
 
 // Usual ranging error of a single-frequency receiver times the geometry: an order of magnitude, hence the few steps.
@@ -97,15 +59,6 @@ std::string accuracy(float hdop) {
 
 const char *signalName(int db) { return db >= 35 ? "good" : db >= 25 ? "fair" : db > 0 ? "weak" : "none"; }
 
-// Coarser and coarser, to redraw less and less.
-std::string elapsed(uint32_t seconds) {
-  const unsigned minutes = seconds / 60;
-  if (!minutes) return "less than a minute";
-  if (minutes < 5) return format("%u min", minutes);
-  if (minutes < 60) return format("over %u min", minutes / 5 * 5);
-  return format("over %u h", minutes / 60);
-}
-
 std::string gap(long seconds) {
   const long s = labs(seconds);
   if (s < 60) return format("%ld s", s);
@@ -114,39 +67,33 @@ std::string gap(long seconds) {
   return format("%ld day%s", s / 86400, s < 2 * 86400 ? "" : "s");
 }
 
-std::string local(time_t t, const char *pattern) {
-  tm parts;
-  char text[24] = "";
-  if (localtime_r(&t, &parts)) strftime(text, sizeof text, pattern, &parts);
-  return text;
-}
-
-bool deviceTime(time_t *out) {
-  tm now;
-  if (!rtc::now(&now)) return false;
-  *out = mktime(&now);
-  return true;
-}
-
-class Gps : public App {
+class Gps : public Page {
  public:
   void onInit(lv_obj_t *root) override {
     root_ = root;
     lv_obj_update_layout(root);  // its height is used to place the elements
     status_ = gps::status();
-    if (status_.track.state != Mode::Idle) view_ = View::Track;
+    if (hike::guide().route != hike::State::None || !hike::mapFile().empty())
+      view_ = View::Hike;
+    else if (recording())
+      view_ = View::Track;
     build();
   }
 
   // Gestures only change the state: the page is rebuilt here, once.
   void onUpdate() override {
-    const uint32_t untouched = lv_disp_get_inactive_time(nullptr);
-    if (untouched < untouched_) touched_ = true;
-    untouched_ = untouched;
+    if (view_ == View::Hike && !stale_) {
+      hike_->onUpdate();
+      if (hike_->next() == Tab::Hike) return;
+      hal::requestQualityRefresh();  // from a map in grays to a white page
+      go(static_cast<View>(hike_->next()));
+      return;
+    }
     if (stale_) return build();
-    const bool force = touched_ && untouched >= kReleaseMs;
+    // Unless the gesture has already redrawn the page.
+    const bool force = released() && lv_tick_elaps(drawnAt_) >= untouched_;
+    const uint32_t untouched = untouched_;
     if (!force && lv_tick_elaps(checkedAt_) < kCheckMs) return;
-    if (force) touched_ = false;
     checkedAt_ = lv_tick_get();
     status_ = gps::status();
     // Long hike with nobody looking: one refresh per point, once it is saved.
@@ -159,10 +106,10 @@ class Gps : public App {
     apply(force);
   }
 
-  bool busy() const override { return stale_ || touched_; }
+  bool busy() const override { return stale_ || touched_ || (view_ == View::Hike && hike_->busy()); }
 
  private:
-  enum class View { Position, Track, Time, Interval, Stop, Recipients, Message };
+  enum class View { Hike, Track, Position, Time, Interval, Stop, Recipients, Message };  // the tabs first
   enum class Layout { Off, Search, Missing, Fix };
 
   // --- Update ---
@@ -184,6 +131,8 @@ class Gps : public App {
   std::string signature() const {
     const gps::Track &t = status_.track;
     switch (view_) {
+      case View::Hike:
+        break;
       case View::Position:
         return format("P%d %d", static_cast<int>(layout()), resting());
       case View::Track:
@@ -218,6 +167,9 @@ class Gps : public App {
     distance_ = duration_ = ascent_ = extra_ = {};
     detail_ = note_ = map_ = legend_ = back_ = heading_ = nullptr;
     switch (view_) {
+      case View::Hike:
+        if (!hike_) hike_.reset(new Hike);
+        return hike_->onInit(root_);
       case View::Position:
         buildPosition();
         break;
@@ -251,20 +203,14 @@ class Gps : public App {
     if (view_ == View::Time) fillTime();
   }
 
-  // Texts are prepared first: a minor change does not deserve a refresh of its own, it waits for another one.
-  void put(lv_obj_t *label, const std::string &text, bool minor = false) {
-    if (label && text != lv_label_get_text(label)) pending_.push_back({label, text, minor});
-  }
-
   void apply(bool force) {
-    for (const Change &c : pending_) force |= !c.minor;
-    if (force && !pending_.empty()) {
-      for (const Change &c : pending_) lv_label_set_text(c.label, c.text.c_str());
+    force |= worthARefresh();
+    if (!force) return pending_.clear();
+    if (Page::apply()) {
       shownPower_ = status_.power;
       drawnAt_ = lv_tick_get();
     }
-    pending_.clear();
-    if (force && map_) loadMap();
+    if (map_) loadMap();
   }
 
   void go(View view) {
@@ -310,84 +256,8 @@ class Gps : public App {
     go(Target);
   }
 
-  int bodyHeight() const { return lv_obj_get_height(root_) - kTabHeight; }
-
-  lv_obj_t *text(const lv_font_t *font, const std::string &content, int x, int y, int width = 0) {
-    lv_obj_t *l = ui::label(root_, font, content.c_str());
-    if (width) lv_obj_set_width(l, width);
-    lv_obj_set_pos(l, x, y);
-    return l;
-  }
-  lv_obj_t *paragraph(const std::string &content, int y) {
-    lv_obj_t *l = text(&font_ui_24, content, kMargin, y, kInner);
-    lv_obj_set_style_text_line_space(l, 6, 0);
-    return l;
-  }
-  // Single line, never wider than the page.
-  lv_obj_t *line(const lv_font_t *font, const std::string &content, int x, int y, int width) {
-    lv_obj_t *l = text(font, content, x, y, width);
-    lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
-    lv_obj_set_height(l, lv_font_get_line_height(font));
-    return l;
-  }
-  lv_obj_t *caption(const char *content, int x, int y) {
-    lv_obj_t *l = text(&font_ui_22, content, x, y);
-    lv_obj_set_style_text_color(l, lv_color_hex(0x444444), 0);
-    return l;
-  }
-
-  void rule(int y, int height = 1) {
-    lv_obj_t *r = ui::box(root_);
-    lv_obj_set_size(r, kInner, height);
-    lv_obj_set_pos(r, kMargin, y);
-    lv_obj_set_style_bg_color(r, height > 1 ? lv_color_black() : lv_color_hex(0x888888), 0);
-    lv_obj_set_style_bg_opa(r, LV_OPA_COVER, 0);
-  }
-
-  lv_obj_t *button(const char *label, lv_event_cb_t action, int y, bool primary = false, int x = kMargin,
-                   int width = kInner) {
-    lv_obj_t *b = ui::button(root_, label, action, this);
-    lv_obj_set_width(b, width);
-    lv_obj_set_pos(b, x, y);
-    if (primary) {
-      lv_obj_set_style_bg_color(b, lv_color_black(), 0);
-      lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
-      lv_obj_set_style_text_color(lv_obj_get_child(b, 0), lv_color_white(), 0);
-    }
-    return b;
-  }
   // Last button of a page with tabs, and the one above.
   int bottom(int row = 0) const { return bodyHeight() - 16 - 76 - row * 92; }
-
-  // A caption, a big value and its unit on the same baseline.
-  struct Field {
-    lv_obj_t *caption = nullptr, *value = nullptr, *unit = nullptr;
-  };
-  Field field(const char *name, int x, int y, const lv_font_t *font) {
-    lv_obj_t *title = caption(name, x, y);
-    lv_obj_t *row = ui::box(root_);
-    const int height = lv_font_get_line_height(font) + 10;
-    // The fonts leave more or less space above their digits.
-    lv_obj_set_pos(row, x, y + (font == &font_digits_72 ? 38 : 24));
-    lv_obj_set_size(row, 540 - x, height);
-    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_END);
-    lv_obj_set_style_pad_column(row, 8, 0);
-    const auto part = [&](const lv_font_t *f) {
-      lv_obj_t *l = ui::label(row, f, "");
-      lv_obj_set_style_translate_y(l, f->base_line - 10, 0);
-      return l;
-    };
-    Field f;
-    f.caption = title;
-    f.value = part(font);
-    f.unit = part(font == &font_digits_72 ? &font_ui_32 : &font_ui_24);
-    return f;
-  }
-  void put(const Field &f, const Quantity &q, bool minor = false) {
-    put(f.value, q.value, minor);
-    put(f.unit, q.unit, minor);
-  }
 
   // Title of a page with, on the right, a detail that changes.
   void headline(const char *title, bool filled) {
@@ -420,37 +290,8 @@ class Gps : public App {
   }
 
   void tabs() {
-    static const char *const kNames[] = {"Position", "Track", "Time"};
-    static constexpr lv_event_cb_t kActions[] = {on<&Gps::open<View::Position>>, on<&Gps::open<View::Track>>,
-                                                 on<&Gps::open<View::Time>>};
-    for (int i = 0; i < 3; i++) {
-      const bool active = i == static_cast<int>(view_);
-      lv_obj_t *tab = ui::box(root_);
-      lv_obj_set_size(tab, 180, kTabHeight);
-      lv_obj_set_pos(tab, i * 180, bodyHeight());
-      lv_obj_set_style_border_width(tab, 3, 0);
-      lv_obj_set_style_border_side(tab, LV_BORDER_SIDE_TOP, 0);
-      lv_obj_set_style_border_color(tab, lv_color_black(), 0);
-      lv_obj_set_style_bg_color(tab, lv_color_black(), 0);
-      lv_obj_set_style_bg_opa(tab, active ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
-      if (!active) {
-        lv_obj_add_flag(tab, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_add_event_cb(tab, kActions[i], LV_EVENT_CLICKED, this);
-      }
-      lv_obj_t *name = ui::label(tab, &font_ui_24, kNames[i]);
-      if (active) lv_obj_set_style_text_color(name, lv_color_white(), 0);
-      lv_obj_center(name);
-    }
-  }
-
-  // Page opened from another one, without tabs.
-  void head(const std::string &title, lv_event_cb_t back) {
-    lv_obj_t *b = ui::box(root_);
-    lv_obj_set_size(b, 90, kHeadHeight);
-    lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_event_cb(b, back, LV_EVENT_CLICKED, this);
-    lv_obj_center(ui::label(b, &font_ui_32, LV_SYMBOL_LEFT));
-    line(&font_ui_32, title, 90, (kHeadHeight - lv_font_get_line_height(&font_ui_32)) / 2, 540 - 90 - kMargin);
+    Page::tabs(static_cast<Tab>(view_),
+               [](lv_event_t *e) { static_cast<Gps *>(lv_event_get_user_data(e))->go(static_cast<View>(tabOf(e))); });
   }
 
   // --- Position ---
@@ -538,9 +379,8 @@ class Gps : public App {
 
   // Noise moves a still position by a few metres: the digits only follow real moves.
   void settle(const gps::Fix &fix) {
-    const float north = (fix.latitude - shown_.latitude) * 111320;
-    const float east =
-        (fix.longitude - shown_.longitude) * 111320 * cosf(fix.latitude * static_cast<float>(M_PI) / 180);
+    float east, north;
+    geo::offset(shown_.latitude, shown_.longitude, fix.latitude, fix.longitude, east, north);
     const float climbed = fabsf(fix.altitudeM - shown_.altitudeM);
     const float altitude = !shown_.hasAltitude || climbed >= 3 ? fix.altitudeM : shown_.altitudeM;
     if (!shown_.valid || fix.speedKmh > 0 || hypotf(north, east) > 15) shown_ = fix;
@@ -576,9 +416,11 @@ class Gps : public App {
 
   void turnOn() {
     gps::turnOn();
+    acted();
     stale_ = true;
   }
   void turnOff() {
+    if (pressedTwice()) return;
     if (recording()) return go(View::Stop);
     gps::turnOff();
     stale_ = true;
@@ -600,7 +442,11 @@ class Gps : public App {
     else
       headline(t.file.empty() ? "Record a track" : "Track saved", false);
 
-    if (!recording() && t.file.empty()) {
+    if (notResumed()) {
+      paragraph("What was recorded before is on the SD card:\n" + t.file +
+                    "\n\nTouch New recording to record the rest of the way, in another file.",
+                96);
+    } else if (!recording() && t.file.empty()) {
       paragraph(
           "Your path is saved on the SD card as a GPX file, which any map app on a phone or a computer can open.\n\n"
           "The recording goes on when you leave this app.\n\n"
@@ -634,11 +480,13 @@ class Gps : public App {
       return void(button(t.file.empty() ? "Start recording" : "New recording", on<&Gps::start>, bottom(), true));
     const bool active = t.state == Mode::Active;
     button(active ? "Pause" : "Resume", active ? on<&Gps::pause> : on<&Gps::resume>, bottom(), !active, kMargin, 238);
-    button("Stop…", on<&Gps::open<View::Stop>>, bottom(), false, kMargin + 254, 238);
+    button("Stop…", on<&Gps::askToStop>, bottom(), false, kMargin + 254, 238);
   }
 
+  bool notResumed() const { return status_.track.notResumed() && !status_.track.file.empty(); }
   std::string loss() const {
     const gps::Track &t = status_.track;
+    if (notResumed()) return std::string(t.error) + ": the recording has stopped";
     return std::string(t.error) +
            (t.file.empty() ? ": the track is not saved" : ": the end of the track may be missing");
   }
@@ -656,7 +504,7 @@ class Gps : public App {
 
   void fillTrack() {
     const gps::Track &t = status_.track;
-    if (!recording() && t.file.empty()) return;
+    if (notResumed() || (!recording() && t.file.empty())) return;
     put(distance_, distance(t.distanceM));
     put(duration_, duration(t.durationS), resting());
     put(ascent_, {std::to_string(t.ascentM), "m"});
@@ -677,16 +525,25 @@ class Gps : public App {
 
   void start() {
     const gps::Result result = gps::start();
+    acted();
     notice_ = result == gps::Result::Ok ? "" : gps::describe(result);
     stale_ = true;
   }
   void pause() {
+    if (pressedTwice()) return;
     gps::pause();
+    acted();
     stale_ = true;
   }
   void resume() {
+    if (pressedTwice()) return;
     gps::resume();
+    acted();
     stale_ = true;
+  }
+
+  void askToStop() {
+    if (!pressedTwice()) go(View::Stop);
   }
 
   // --- Shape of the track, north up ---
@@ -743,40 +600,9 @@ class Gps : public App {
     const gps::Point &here = shape.back();
     const float away = hypotf(here.eastM, here.northM);
     ui::setText(back_, away < 30 ? "you are there"
-                                 : (roughly(away) + " " +
+                                 : (roughly(away).text() + " " +
                                     cardinal(atan2f(-here.eastM, -here.northM) * 180 / static_cast<float>(M_PI)))
                                        .c_str());
-  }
-
-  static void spot(lv_draw_ctx_t *context, int x, int y, bool filled) {
-    lv_draw_rect_dsc_t dsc;
-    lv_draw_rect_dsc_init(&dsc);
-    dsc.radius = LV_RADIUS_CIRCLE;
-    dsc.bg_color = filled ? lv_color_black() : lv_color_white();
-    dsc.border_width = 4;
-    dsc.border_color = lv_color_black();
-    const lv_area_t area = {static_cast<lv_coord_t>(x - 10), static_cast<lv_coord_t>(y - 10),
-                            static_cast<lv_coord_t>(x + 10), static_cast<lv_coord_t>(y + 10)};
-    lv_draw_rect(context, &dsc, &area);
-  }
-  static void stroke(lv_draw_ctx_t *context, int x1, int y1, int x2, int y2, int width) {
-    lv_draw_line_dsc_t dsc;
-    lv_draw_line_dsc_init(&dsc);
-    dsc.width = width;
-    dsc.color = lv_color_black();
-    dsc.round_start = dsc.round_end = width > 3;
-    const lv_point_t a = {static_cast<lv_coord_t>(x1), static_cast<lv_coord_t>(y1)},
-                     b = {static_cast<lv_coord_t>(x2), static_cast<lv_coord_t>(y2)};
-    lv_draw_line(context, &dsc, &a, &b);
-  }
-  static void write(lv_draw_ctx_t *context, const std::string &content, int x, int y, int width = 200) {
-    lv_draw_label_dsc_t dsc;
-    lv_draw_label_dsc_init(&dsc);
-    dsc.font = &font_ui_22;
-    dsc.color = lv_color_black();
-    const lv_area_t area = {static_cast<lv_coord_t>(x), static_cast<lv_coord_t>(y), static_cast<lv_coord_t>(x + width),
-                            static_cast<lv_coord_t>(y + 28)};
-    lv_draw_label(context, &dsc, &area, content.c_str(), nullptr);
   }
 
   void drawMap(lv_event_t *e) const {
@@ -923,11 +749,12 @@ class Gps : public App {
                   " Once stopped, it cannot be continued: for a break, use Pause instead.",
               kHeadHeight + 8);
     const int y = lv_obj_get_height(root_) - 16 - 76;
+    // Nothing where the button that opens this page was: a double tap must not stop the recording.
     if (resting()) {  // the GPS is already off, and stays off
-      button("Stop", on<&Gps::stopAll>, y - 92, true);
+      button("Stop", on<&Gps::stopAll>, y - 2 * 92, true);
     } else {
-      button("Stop and turn off the GPS", on<&Gps::stopAll>, y - 2 * 92, true);
-      button("Stop, keep the GPS on", on<&Gps::stop>, y - 92);
+      button("Stop and turn off the GPS", on<&Gps::stopAll>, y - 3 * 92, true);
+      button("Stop, keep the GPS on", on<&Gps::stop>, y - 2 * 92);
     }
     button("Keep recording", on<&Gps::open<View::Track>>, y);
   }
@@ -957,7 +784,7 @@ class Gps : public App {
   }
 
   void openRecipients() {
-    page_ = 0;
+    firstRow_ = 0;
     go(View::Recipients);
   }
 
@@ -968,7 +795,7 @@ class Gps : public App {
       text(&font_ui_32, reason, kMargin, kHeadHeight + 12, kInner);
       const bool off = !hal::radioWanted();
       paragraph(off ? std::string("Sending needs the MeshCore radio. Turning it on restarts the device") +
-                          (recording() ? ", which stops the recording: the track so far is kept." : ".")
+                          (recording() ? ". The recording then goes on by itself." : ".")
                 : hal::status().radio ? "MeshCore is in read-only mode. Allow transmission there first."
                                       : "Restart the device. If nothing changes, see Settings.",
                 kHeadHeight + 72);
@@ -980,30 +807,36 @@ class Gps : public App {
     }
     conversations_ = messaging::conversations();
     int y = kHeadHeight;
-    const int count = conversations_.size();
-    for (int i = page_ * kRows; i < count && i < (page_ + 1) * kRows; i++, y += kRowHeight) {
+    const int count = conversations_.size(), shown = rowsShown();
+    const bool longer = count > shown;
+    const int width = 540 - (longer ? ui::kScrollWidth + 2 * 16 : 0), inner = width - kMargin - (longer ? 0 : kMargin);
+    for (int i = firstRow_; i < count && i < firstRow_ + shown; i++, y += kRowHeight) {
       const Conversation &c = conversations_[i];
       lv_obj_t *row = ui::box(root_);
-      lv_obj_set_size(row, 540, kRowHeight);
+      lv_obj_set_size(row, width, kRowHeight);
       lv_obj_set_pos(row, 0, y);
       lv_obj_add_flag(row, LV_OBJ_FLAG_CLICKABLE);
       lv_obj_set_user_data(row, const_cast<Conversation *>(&c));  // conversations_ only changes with the page
       lv_obj_add_event_cb(row, onRecipient, LV_EVENT_CLICKED, this);
-      line(&font_ui_32, c.name, kMargin, y + 14, kInner);
+      lv_point_t size;
+      lv_txt_get_size(&size, c.name, &font_ui_32, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+      const bool wide = size.x > inner;
+      line(wide ? &font_ui_24 : &font_ui_32, c.name, kMargin, y + (wide ? 21 : 14), inner);
       caption(c.channel ? "Channel: read by everyone" : format("Contact %s: private", c.key).c_str(), kMargin, y + 62);
-      rule(y + kRowHeight - 1);
+      lv_obj_set_width((rule(y + kRowHeight - 1), lv_obj_get_child(root_, -1)), inner);
     }
-    y = height - 92;
-    if (page_ > 0) button("Previous", on<&Gps::previousRows>, y, false, kMargin, 238);
-    if (count > (page_ + 1) * kRows) button("Next", on<&Gps::nextRows>, y, false, kMargin + 254, 238);
+    ui::scroll(root_, 540 - 16 - ui::kScrollWidth, kHeadHeight, height - kHeadHeight - 16, firstRow_, shown, count,
+               on<&Gps::previousRows>, on<&Gps::nextRows>, this);
   }
 
+  int rowsShown() const { return (lv_obj_get_height(root_) - kHeadHeight) / kRowHeight; }
+
   void previousRows() {
-    page_--;
+    firstRow_ -= std::min(firstRow_, rowsShown());
     stale_ = true;
   }
   void nextRows() {
-    page_++;
+    firstRow_ += rowsShown();
     stale_ = true;
   }
 
@@ -1110,25 +943,18 @@ class Gps : public App {
     stale_ = true;
   }
 
-  struct Change {
-    lv_obj_t *label;
-    std::string text;
-    bool minor;
-  };
   struct Spot {
     lv_coord_t x, y;
     bool gap;
     bool operator==(const Spot &o) const { return x == o.x && y == o.y && gap == o.gap; }
   };
 
-  lv_obj_t *root_ = nullptr;
   View view_ = View::Position;
   gps::Status status_;
   std::string drawn_, notice_;
-  bool stale_ = false;    // page to rebuild
-  bool touched_ = false;  // values to update once the finger is up
-  uint32_t untouched_ = 0, checkedAt_ = 0, drawnAt_ = 0;
-  std::vector<Change> pending_;
+  bool stale_ = false;  // page to rebuild
+  uint32_t checkedAt_ = 0, drawnAt_ = 0;
+  std::unique_ptr<Hike> hike_;  // kept with its map while the app is open
 
   // Labels of the current page.
   lv_obj_t *title_ = nullptr, *detail_ = nullptr, *dot_ = nullptr, *note_ = nullptr;
@@ -1149,7 +975,7 @@ class Gps : public App {
   float scale_ = 0;  // pixels per metre
 
   std::vector<Conversation> conversations_;
-  int page_ = 0;
+  int firstRow_ = 0;
   Conversation peer_ = {};
   std::string text_;
   uint32_t sent_ = 0;  // message sent from this page, 0 if none
