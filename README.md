@@ -3,21 +3,25 @@
 Firmware for the **LilyGo T5 E-Paper S3 Pro** (H752-01): a pocket e-paper device to read, hike, and send messages
 without a phone or a network.
 
-| Home | GPS track | Sleep |
-|---|---|---|
-| ![Home screen, with a track being recorded](docs/screenshots/home.png) | ![GPS track with its map](docs/screenshots/gps.png) | ![Sleep screen](docs/screenshots/sleep.png) |
+| Home | Hike | Track | Sleep |
+|---|---|---|---|
+| ![Home screen, with a track being recorded](docs/screenshots/home.png) | ![Offline map with a route, the distance left and the sunset](docs/screenshots/hike.png) | ![Track being recorded](docs/screenshots/gps.png) | ![Sleep screen](docs/screenshots/sleep.png) |
 
-| Reader | Messages | Dashboard |
-|---|---|---|
-| ![A page of a book](docs/screenshots/reader.png) | ![A MeshCore conversation](docs/screenshots/mesh.png) | ![Weather and news](docs/screenshots/dashboard.png) |
+| Reader | Messages | Dashboard | Article |
+|---|---|---|---|
+| ![A page of a book](docs/screenshots/reader.png) | ![A MeshCore conversation](docs/screenshots/mesh.png) | ![Weather and news](docs/screenshots/dashboard.png) | ![An article read offline](docs/screenshots/article.png) |
 
-- **GPS**: position, GPX recording, long hikes with a point every 2 to 30 minutes, return to the start.
+These pictures come from the simulator. Map: © IGN, © OpenStreetMap contributors.
+
+- **GPS**: offline maps, routes to follow, GPX recording, long hikes with a point every 2 to 30 minutes.
 - **Messages**: [MeshCore](https://github.com/meshcore-dev/MeshCore) over LoRa, private and in channels.
 - **Reader**: EPUB and TXT, with French hyphenation.
-- **Dashboard**: weather and security news, over Wi-Fi.
+- **Dashboard**: weather and security news, over Wi-Fi. The articles stay on the SD card, to read without a network.
 - **Sleep and power off**: a picture and the state of the device, touch screen off.
 
-The [user guide](sdcard/documentation.txt) explains every screen. Copy it to the SD card to read it on the device.
+The [user guide](sdcard/documentation.txt) explains every screen. Two longer texts explain what is behind it: the
+[radio](sdcard/lora.txt) (LoRa, range, the law in France, MeshCore) and the [GPS](sdcard/gps.txt). Copy them to the `books`
+folder of the SD card to read them on the device.
 
 > [!WARNING]
 > A personal project, tested on one device. It is not an emergency beacon: do not rely on it for your safety.
@@ -41,6 +45,8 @@ pio run                          # firmware
 python3 sim/make_books.py        # once: test books for the simulator
 pio run -e sim -t exec           # interface on a PC: checks, and one picture per screen in sim/out/
 ```
+
+The first build downloads the compilers and the libraries, about 550 MB (2 GB once installed). The next ones need no network.
 
 ## Flash
 
@@ -102,7 +108,7 @@ the repository:
 On the home screen, a short press of the side button shows the sleep screen; it also comes by itself after 5 minutes
 without a touch (15 while reading), except with USB plugged in, or with Settings > Auto sleep off. The touch screen and
 the light are off; the GPS recording and the radio go on. The status is updated every hour and when something happens.
-Hold the side button for one second to come back to the app you left. A message being typed is lost.
+Hold the side button for one second to come back to the app you left. A MeshCore message being typed is kept as a draft.
 
 ## Battery life
 
@@ -122,11 +128,21 @@ Transmission is blocked until accepted in the app. The 868 MHz antenna is inside
 check that it is still connected, transmitting without it can damage the radio. "EU/UK (Narrow)" preset, 10% airtime per hour at most. The identity is in the internal memory, hence also in `flash/backups/`:
 do not share those files.
 
+Three tabs: Messages, Nodes (every device heard, with a link test) and Status (reception, airtime, settings). MeshCore
+has no "online" status: the app only shows when a device was last heard. "Repeated by 2" means that two repeaters were
+heard passing your message on. In France, Status > Settings > Region adds the "#fr" region, which the repeaters must know.
+
 ## Hike with the GPS
 
 GPS > Turn on the GPS, outside: a first position takes at least half a minute, and more under trees. It does not work indoors.
 Then Track > Start recording. The recording goes on with the app closed; Stop asks for confirmation.
 Tracks are GPX files in the `tracks` folder of the SD card, named after the date and time of the start.
+After a restart or a crash, the recording goes on by itself in the same file.
+
+Hike tab: an offline map with your position, the route and the track. Copy maps (`.mbtiles`, made with
+[tools/make_map.py](tools/README.md)) into `/maps` and routes (`.gpx`, from any site) into `/routes`, then choose them on the Hike tab, or later in
+Menu. It shows the distance and ascent left, the arrival time at your own pace, the sunset, and the latest time to turn
+back. Sunset is computed for a flat horizon: in a valley, the light goes earlier. Without a map, the route is drawn on white.
 
 Long hike: Track > Recording mode saves a point every 2, 5, 10 or 30 minutes; the GPS and the board sleep in between.
 After a minute without a touch, the touch screen sleeps too: the side button wakes it.
@@ -146,12 +162,23 @@ Battery life, radio off and screen rarely used. These are estimates, computed an
 GPS > Time compares the satellite time with the device time; only its button sets the clock. Not possible during a long hike.
 "Send my position" writes the coordinates to a MeshCore conversation, after showing the exact text: on a channel, everyone can read it.
 
+## Privacy
+
+- The device has no account and sends no statistics. Over Wi-Fi, it only contacts Open-Meteo (with the name of your city),
+  CERT-FR, CIRCL, Lobsters, LinuxFr and a time server.
+- The GPS transmits nothing. Your position only leaves with "Send my position".
+- MeshCore encrypts private messages, but without forward secrecy and with a short authentication code of 2 bytes. Channels
+  are public, and so are the name and the key in your announcements. See chapters 14 and 19 of the [guide](sdcard/lora.txt).
+- Nothing is encrypted on the device: messages, keys, tracks and the Wi-Fi password can be read by whoever has it.
+- On the computer, `tools/make_map.py` asks public servers for the map: they see the area you choose.
+
 ## Layout
 
 - `src/hal/`: hardware. `hal.h`, `power.h`, `rtc.h` and `storage.h` are the interfaces seen by the apps.
 - `src/core/`: app lifecycle. `src/apps/`: one app per file. `src/ui/`: shared components.
 - `src/feeds/`: dashboard sources. `src/mesh/`: MeshCore messaging, without hardware.
 - `src/gps/`: NMEA decoding and GPX recording, without hardware. `service.h` is what the apps see.
+- `src/map/`: offline maps. `src/hike/`: route, progress and times. Both without hardware.
 - `src/reader/`: reader engine, without Arduino or LVGL. Fonts and hyphenation are generated by `scripts/`.
 - `sim/`: fake hardware to run the interface on PC. `make_books.py` builds the test books. `gps_board.cpp` runs the real
   `src/hal/gps_service.cpp` with a simulated GPS module.
