@@ -7,27 +7,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "reader/text.h"
+
 namespace feeds {
 
 static constexpr char kMonths[] = "JanFebMarAprMayJunJulAugSepOctNovDec";
-
-static void appendUtf8(std::string &out, uint32_t cp) {
-  if (cp < 0x80) {
-    out += static_cast<char>(cp);
-  } else if (cp < 0x800) {
-    out += static_cast<char>(0xC0 | cp >> 6);
-    out += static_cast<char>(0x80 | (cp & 0x3F));
-  } else if (cp < 0x10000) {
-    out += static_cast<char>(0xE0 | cp >> 12);
-    out += static_cast<char>(0x80 | (cp >> 6 & 0x3F));
-    out += static_cast<char>(0x80 | (cp & 0x3F));
-  } else if (cp < 0x110000) {
-    out += static_cast<char>(0xF0 | cp >> 18);
-    out += static_cast<char>(0x80 | (cp >> 12 & 0x3F));
-    out += static_cast<char>(0x80 | (cp >> 6 & 0x3F));
-    out += static_cast<char>(0x80 | (cp & 0x3F));
-  }
-}
 
 std::string decodeEntities(const std::string &in) {
   static const struct {
@@ -36,8 +20,11 @@ std::string decodeEntities(const std::string &in) {
   } kNamed[] = {{"amp", '&'}, {"lt", '<'}, {"gt", '>'}, {"quot", '"'}, {"apos", '\''}};
   std::string out;
   for (size_t i = 0; i < in.size(); i++) {
-    const size_t end = in[i] == '&' ? in.find(';', i) : std::string::npos;
-    if (end == std::string::npos || end - i > 10) {
+    // The search is short: a flood of "&" must not cost a pass over the whole text each.
+    size_t end = i;
+    if (in[i] == '&')
+      while (end < in.size() && end - i <= 10 && in[end] != ';') end++;
+    if (end == i || end == in.size() || in[end] != ';') {
       out += in[i];
       continue;
     }
@@ -46,8 +33,8 @@ std::string decodeEntities(const std::string &in) {
     if (name.size() > 1 && name[0] == '#') {
       const bool hex = name[1] == 'x' || name[1] == 'X';
       const unsigned long cp = strtoul(name.c_str() + (hex ? 2 : 1), nullptr, hex ? 16 : 10);
-      if (cp > 0) {
-        appendUtf8(out, cp);
+      if (cp > 0 && cp < 0x110000) {
+        reader::appendUtf8(out, cp);
         known = true;
       }
     }
@@ -86,13 +73,14 @@ std::string displayable(const std::string &utf8) {
     uint32_t cp = nextCodepoint(utf8, i);
     if (cp == 0x202F || cp == 0x2009) cp = 0xA0;  // thin spaces
     if (cp == 0x2010 || cp == 0x2011 || cp == 0x2212) cp = '-';
+    if (cp == 0x1D52) cp = 0xBA;  // "nᵒ"
     if (cp <= ' ') cp = ' ';
     const bool inFont = (cp >= 0x20 && cp < 0x7F) || (cp >= 0xA0 && cp < 0x180 && cp != 0xAD) || cp == 0x2013 ||
                         cp == 0x2014 || cp == 0x2018 || cp == 0x2019 || cp == 0x201C || cp == 0x201D || cp == 0x2022 ||
                         cp == 0x2026 || cp == 0x20AC;
     if (!inFont || (cp == ' ' && space)) continue;
     space = cp == ' ';
-    appendUtf8(out, cp);
+    reader::appendUtf8(out, cp);
   }
   while (!out.empty() && out.back() == ' ') out.pop_back();
   return out;
@@ -132,6 +120,19 @@ std::string longDate(int date) {
   if (m < 3) y--;
   const int weekday = (y + y / 4 - y / 100 + y / 400 + kShift[m - 1] + d) % 7;
   return std::string(kDays[weekday]) + " " + std::to_string(d) + " " + kNames[m - 1];
+}
+
+std::string escapeHtml(const std::string &in) {
+  std::string out;
+  for (const char c : in) {
+    if (c == '<')
+      out += "&lt;";
+    else if (c == '&')
+      out += "&amp;";
+    else
+      out += c;
+  }
+  return out;
 }
 
 }  // namespace feeds

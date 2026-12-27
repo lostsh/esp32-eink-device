@@ -8,6 +8,8 @@
 
 #include <algorithm>
 
+#include "articles.h"
+#include "markdown.h"
 #include "text.h"
 
 namespace feeds {
@@ -25,21 +27,26 @@ static bool publish(std::vector<Item> &&items, Section &out) {
 
 namespace {
 
-// Extracts title, date, link and first category (into `meta`) from each <item> (RSS) or <entry> (Atom).
+// Extracts title, date, link and categories (into `meta`) from each <item> (RSS) or <entry> (Atom).
 class FeedReader {
  public:
-  explicit FeedReader(ByteSource &in) : in_(in) {}
+  explicit FeedReader(ByteSource &in, bool wantsContent = false) : in_(in), wantsContent_(wantsContent) {}
+
+  // About the last item read.
+  std::string id, author, rights, description, content;
+  bool cut = false;  // the content was too long
 
   bool next(Item &item) {
     item = Item();
+    clear();
     bool inside = false;
-    std::string text, *target = nullptr, date;
+    std::string text, *target = nullptr, date, category;
     for (int c; (c = in_.read()) >= 0;) {
       if (c != '<') {
-        if (target && text.size() < kMaxText) text += static_cast<char>(c);
+        if (target && text.size() < limit(target)) text += static_cast<char>(c);
         continue;
       }
-      const std::string tag = readTag(target ? &text : nullptr);
+      const std::string tag = readTag(target ? &text : nullptr, limit(target));
       const std::string name = tag.substr(0, tag.find_first_of(" \t\r\n/", 1));
       if (name == "item" || name == "entry") {
         inside = true;
@@ -48,14 +55,25 @@ class FeedReader {
         item.title = displayable(item.title);
         if (!item.title.empty()) return true;
         item = Item();
+        clear();
         date.clear();
         inside = false;
       } else if (inside && name == "title" && item.title.empty()) {
         begin(target, text, &item.title);
       } else if (inside && (name == "pubDate" || name == "published") && date.empty()) {
         begin(target, text, &date);
-      } else if (inside && name == "category" && item.meta.empty()) {
-        begin(target, text, &item.meta);
+      } else if (inside && name == "category" && tag.back() != '/') {
+        begin(target, text, &category);
+      } else if (inside && (name == "guid" || name == "id") && id.empty()) {
+        begin(target, text, &id);
+      } else if (inside && name == "name" && author.empty()) {
+        begin(target, text, &author);
+      } else if (inside && name == "rights" && rights.empty()) {
+        begin(target, text, &rights);
+      } else if (inside && name == "description" && description.empty()) {
+        begin(target, text, &description);
+      } else if (inside && wantsContent_ && name == "content" && content.empty() && tag.back() != '/') {
+        begin(target, text, &content);
       } else if (inside && name == "link" && item.url.empty()) {
         const std::string href = attribute(tag, "href");
         if (!href.empty())
@@ -63,7 +81,10 @@ class FeedReader {
         else if (tag.back() != '/')
           begin(target, text, &item.url);
       } else if (target && name[0] == '/') {
+        if (target == &content) cut = text.size() >= kMaxContent;
         *target = decodeEntities(text);
+        if (target == &category && !category.empty() && item.meta.size() < kMaxText)
+          item.meta += (item.meta.empty() ? "" : ", ") + category;
         target = nullptr;
       }
     }
@@ -72,6 +93,14 @@ class FeedReader {
 
  private:
   static constexpr size_t kMaxText = 600;
+  static constexpr size_t kMaxContent = 2 * kMaxArticle;  // "<" is written "&lt;"
+
+  size_t limit(const std::string *target) const { return target == &content ? kMaxContent : kMaxText; }
+
+  void clear() {
+    for (std::string *s : {&id, &author, &rights, &description, &content}) s->clear();
+    cut = false;
+  }
 
   static void begin(std::string *&target, std::string &text, std::string *field) {
     target = field;
@@ -79,7 +108,7 @@ class FeedReader {
   }
 
   // Reads up to '>'. The contents of a CDATA go into `text`.
-  std::string readTag(std::string *text) {
+  std::string readTag(std::string *text, size_t limit) {
     std::string tag;
     for (int c; (c = in_.read()) >= 0 && c != '>';) {
       if (tag.size() < kMaxText) tag += static_cast<char>(c);
@@ -88,13 +117,13 @@ class FeedReader {
         size_t brackets = 0;
         while ((c = in_.read()) >= 0 && !(c == '>' && brackets >= 2)) {
           brackets = c == ']' ? brackets + 1 : 0;
-          if (body.size() < kMaxText) body += static_cast<char>(c);
+          if (body.size() < limit) body += static_cast<char>(c);
         }
-        if (body.size() >= 2 && body.size() < kMaxText) body.resize(body.size() - 2);
+        if (body.size() >= 2 && body.size() < limit) body.resize(body.size() - 2);
         if (text) {
           // A CDATA is raw text: protect it from the entity decoding that follows.
           for (char b : body) {
-            if (text->size() >= kMaxText) break;
+            if (text->size() >= limit) break;
             *text += b == '&' ? std::string("&amp;") : std::string(1, b);
           }
         }
@@ -114,6 +143,7 @@ class FeedReader {
   }
 
   ByteSource &in_;
+  const bool wantsContent_;
 };
 
 }  // namespace
@@ -126,6 +156,7 @@ bool parseCertFr(ByteSource &in, Section &out) {
     const size_t paren = item.title.rfind(" (");
     if (paren != std::string::npos && item.title.back() == ')' && item.title.size() - paren < 24)
       item.title.resize(paren);
+    item.text = textVersion(item.title + reader.description);
     // The feed is not sorted: keep the most recent ones along the way.
     const auto newer = [](const Item &a, const Item &b) { return a.date > b.date; };
     items.insert(std::upper_bound(items.begin(), items.end(), item, newer), item);
@@ -139,19 +170,31 @@ bool parseLobsters(ByteSource &in, Section &out) {
   std::vector<Item> items;
   Item item;
   for (FeedReader reader(in); items.size() < kMaxItems && reader.next(item);) {
-    // `meta` holds the category read from the feed.
+    // `meta` holds the categories read from the feed.
     item.meta = displayable(item.meta) + (item.meta.empty() ? "" : " · ") + shortDate(item.date);
+    if (reader.id.compare(0, 8, "https://") == 0) item.comments = displayable(reader.id.substr(8));
     items.push_back(item);
   }
   return publish(std::move(items), out);
 }
 
-bool parseLinuxFr(ByteSource &in, Section &out) {
+bool parseLinuxFr(ByteSource &in, Section &out, const OnText &onText) {
   std::vector<Item> items;
   Item item;
   // The feed contains the full articles (200 KB): stop as soon as there is enough to show.
-  for (FeedReader reader(in); items.size() < 3 && reader.next(item);) {
+  for (FeedReader reader(in, onText != nullptr); items.size() < kMaxItems && reader.next(item);) {
     item.meta = shortDate(item.date);
+    if (onText && !reader.content.empty()) {
+      std::string &html = reader.content;
+      // Links added by the site under each article: EPUB version, comments.
+      const size_t epub = reader.cut ? std::string::npos : html.rfind(".epub\"");
+      const size_t links = epub == std::string::npos ? epub : html.rfind("<div>", epub);
+      if (links != std::string::npos) html.resize(links);
+      if (reader.cut || html.size() > kMaxArticle) shorten(html);
+      html += "<hr><p><em>LinuxFr.org" + (reader.author.empty() ? "" : ", " + escapeHtml(reader.author)) + ". " +
+              escapeHtml(reader.rights) + "</em></p>";
+      onText(item, html);
+    }
     items.push_back(item);
   }
   return publish(std::move(items), out);
@@ -202,19 +245,62 @@ bool parseWeather(ByteSource &in, Weather &out) {
   return true;
 }
 
-bool parseExploited(ByteSource &in, Section &out) {
-  JsonDocument doc;
-  if (!readJson(in, doc, R"({"data":[{"vulnerability":{"vulnId":true},"timestamps":{"asserted_at":true},
-      "evidence":[{"details":{"vendorProject":true,"product":true,"knownRansomwareCampaignUse":true}}]}]})"))
-    return false;
+static int nextVisible(ByteSource &in) {
+  int c;
+  while ((c = in.read()) == ' ' || c == '\t' || c == '\r' || c == '\n') {
+  }
+  return c;
+}
+
+// Moves to the first element of the array `key`.
+static bool enterArray(ByteSource &in, const char *key) {
+  const std::string quoted = std::string("\"") + key + '"';
+  size_t matched = 0;
+  for (int c; (c = in.read()) >= 0;) {
+    matched = c == quoted[matched] ? matched + 1 : c == '"';
+    if (matched == quoted.size()) return nextVisible(in) == ':' && nextVisible(in) == '[';
+  }
+  return false;
+}
+
+// "Name | Affected: … | Description: … | Required action: … | Due date: …"
+static std::string exploitedText(const std::string &cve, const std::string &notes) {
+  static constexpr char kSeparator[] = " | ";
+  std::string html = "<h3>" + escapeHtml(cve) + "</h3>";
+  for (size_t at = 0; at < notes.size();) {
+    const size_t end = std::min(notes.find(kSeparator, at), notes.size());
+    const std::string part = notes.substr(at, end - at);
+    at = end + strlen(kSeparator);
+    if (part.compare(0, 5, "Notes") == 0) continue;  // only links
+    const size_t colon = part.find(": ");
+    html += "<p>";
+    if (colon < 40)
+      html += "<b>" + escapeHtml(part.substr(0, colon + 1)) + "</b>" + escapeHtml(part.substr(colon + 1));
+    else
+      html += escapeHtml(part);
+    html += "</p>";
+  }
+  return html;
+}
+
+bool parseExploited(ByteSource &in, Section &out, const OnText &onText) {
+  JsonDocument filter;
+  deserializeJson(filter, R"({"vulnerability":{"vulnId":true},"timestamps":{"asserted_at":true},"scope":{"notes":true},
+      "evidence":[{"details":{"vendorProject":true,"product":true,"knownRansomwareCampaignUse":true}}]})");
+  if (!enterArray(in, "data")) return false;
 
   std::vector<Item> items;
   std::vector<int> extra;  // other vulnerabilities of the same product, grouped on its line
-  std::vector<std::string> suffixes;
-  for (const JsonObjectConst entry : doc["data"].as<JsonArrayConst>()) {
+  std::vector<std::string> suffixes, texts;
+  // One entry in memory at a time.
+  for (int after = ','; after != ']'; after = nextVisible(in)) {
+    JsonDocument entry;
+    if (after != ',' || deserializeJson(entry, in, DeserializationOption::Filter(filter)) != DeserializationError::Ok)
+      return false;
     const JsonObjectConst details = entry["evidence"][0]["details"];
     const std::string cve = str(entry["vulnerability"]["vulnId"]);
     if (cve.empty()) continue;
+    const std::string text = exploitedText(cve, str(entry["scope"]["notes"]).substr(0, 8000));
     const std::string vendor = displayable(str(details["vendorProject"]));
     const std::string product = displayable(str(details["product"]));
     Item item;
@@ -228,6 +314,7 @@ bool parseExploited(ByteSource &in, Section &out) {
                                    [&](const Item &i) { return i.title == item.title && i.date == item.date; });
     if (same != items.end()) {
       extra[same - items.begin()]++;
+      if (texts[same - items.begin()].size() < kMaxArticle / 2) texts[same - items.begin()] += text;
       continue;
     }
     if (items.size() == kMaxItems) break;
@@ -236,12 +323,59 @@ bool parseExploited(ByteSource &in, Section &out) {
     suffixes.push_back(str(details["knownRansomwareCampaignUse"]) == "Known" ? " · ransomware" : "");
     items.push_back(item);
     extra.push_back(0);
+    texts.push_back(text);
   }
   for (size_t i = 0; i < items.size(); i++) {
     if (extra[i]) items[i].meta += " +" + std::to_string(extra[i]);
     items[i].meta += " · " + shortDate(items[i].date) + suffixes[i];
+    if (onText)
+      onText(items[i], texts[i] +
+                           "<hr><p><em>Source: CISA, Known Exploited Vulnerabilities catalog, public domain. Served by "
+                           "vulnerability.circl.lu (CIRCL).</em></p>");
   }
   return publish(std::move(items), out);
+}
+
+std::string alertUrl(const Item &alert) {
+  static constexpr char kStart[] = "https://www.cert.cyber.gouv.fr/alerte/CERTFR-";
+  const size_t start = strlen(kStart);
+  if (alert.url.compare(0, start, kStart) != 0 || alert.url.back() != '/' || alert.url.size() > start + 20) return "";
+  for (size_t i = start; i + 1 < alert.url.size(); i++)
+    if (!isalnum(static_cast<unsigned char>(alert.url[i])) && alert.url[i] != '-') return "";
+  return alert.url + "json/";
+}
+
+bool parseAlert(ByteSource &in, const Item &alert, std::string &html) {
+  JsonDocument doc;
+  if (!readJson(in, doc, R"({"summary":true,"content":true,"affected_systems":[{"description":true}],
+      "affected_systems_content":true,"risks":[{"description":true}],"cves":[{"name":true}],
+      "vendor_advisories":[{"title":true}],"links":[{"title":true}]})"))
+    return false;
+  const std::string summary = str(doc["summary"]), content = str(doc["content"]);
+  if (summary.empty() && content.empty()) return false;
+
+  std::string out;
+  const auto list = [&](const char *array, const char *key) {
+    std::string items;
+    for (const JsonObjectConst o : doc[array].as<JsonArrayConst>()) {
+      if (items.size() > kMaxArticle) break;
+      items += "<li>" + escapeHtml(str(o[key])) + "</li>";
+    }
+    return items.empty() ? items : "<ul>" + items + "</ul>";
+  };
+  const auto part = [&](const char *title, const std::string &body) {
+    if (!body.empty()) out += "<h2>" + std::string(title) + "</h2>" + body;
+  };
+  // Same titles as on the site, in French like the rest.
+  part("Résumé", markdownToHtml(summary));
+  part("Risques", list("risks", "description"));
+  part("Systèmes affectés",
+       list("affected_systems", "description") + markdownToHtml(str(doc["affected_systems_content"])));
+  out += markdownToHtml(content);
+  part("Documentation", list("vendor_advisories", "title") + list("links", "title") + list("cves", "name"));
+  if (out.size() > kMaxArticle) shorten(out);
+  html = out + "<hr><p><em>Source : CERT-FR (ANSSI), Licence Ouverte 2.0. " + escapeHtml(alert.url) + "</em></p>";
+  return true;
 }
 
 // --- Cache ----------------------------------------------------------------
@@ -253,12 +387,15 @@ static void put(JsonObject to, const Section &s) {
     o["meta"] = i.meta;
     o["url"] = i.url;
     o["date"] = i.date;
+    if (i.text) o["text"] = i.text;
+    if (!i.comments.empty()) o["comments"] = i.comments;
   }
 }
 
 static void get(JsonObjectConst from, Section &s) {
   for (const JsonObjectConst o : from["items"].as<JsonArrayConst>())
-    s.items.push_back({str(o["title"]), str(o["meta"]), str(o["url"]), o["date"] | 0});
+    s.items.push_back(
+        {str(o["title"]), str(o["meta"]), str(o["url"]), o["date"] | 0, o["text"] | 0u, str(o["comments"])});
 }
 
 std::string serialize(const Dashboard &d) {

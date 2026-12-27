@@ -7,6 +7,7 @@ namespace feeds {
 
 // Replaces XML entities (&amp; &#233; &#xe9; …).
 std::string decodeEntities(const std::string &in);
+std::string escapeHtml(const std::string &text);
 // Keeps only the characters present in the fonts and normalizes spaces.
 std::string displayable(const std::string &utf8);
 // "Fri, 24 Jul 2015 …" or "2015-07-24T…" to 20150724; 0 if unreadable.
