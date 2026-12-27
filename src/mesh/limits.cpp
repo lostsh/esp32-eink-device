@@ -84,10 +84,10 @@ void PacketPool::free(mesh::Packet *packet) {
 
 void PacketPool::queueOutbound(mesh::Packet *packet, uint8_t priority, uint32_t due) {
   const uint8_t type = packet->getPayloadType();
-  const bool written = type == PAYLOAD_TYPE_TXT_MSG || type == PAYLOAD_TYPE_GRP_TXT || type == PAYLOAD_TYPE_ADVERT;
+  const bool automatic = type == PAYLOAD_TYPE_ACK || type == PAYLOAD_TYPE_MULTIPART || type == PAYLOAD_TYPE_PATH;
   // Acknowledgements and paths are sent on request from others: they must not be able to
   // use up the user's airtime.
-  if (!gate_.allowed || (!written && gate_.used() > kAirtimeLimitMs / 2)) return free(packet);
+  if (!gate_.allowed || (automatic && gate_.used() > kAirtimeLimitMs / 2)) return free(packet);
   Slot *slot = slotOf(packet);
   slot->use = Out;
   slot->priority = priority;
