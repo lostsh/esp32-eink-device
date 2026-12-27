@@ -1,0 +1,736 @@
+GPS, FROM THE SATELLITES TO THE TRAIL
+
+A guide to satellite navigation, written for this device. You need to know nothing about GPS; if you know computers, some comparisons will be familiar. It explains how the thing works, what the numbers on the screen are worth, and how to use them on a mountain.
+
+Every technical word is explained the first time it appears, and the main ones again in the glossary at the end. Figures come from the documents listed under "Sources", or were recomputed for this guide. Those that come from a simulation say so. Services, satellites and laws are described as they were in December 2026.
+
+
+CONTENTS
+
+The number is the reading progress shown at the bottom of the page: turn the pages until you reach it.
+
+1. The idea – 3 %
+
+2. A short history – 8 %
+
+3. The constellations, and the ones this device hears – 12 %
+
+4. The signal – 17 %
+
+5. Why the first position takes time – 23 %
+
+6. Clocks, Einstein and leap seconds – 30 %
+
+7. Where the errors come from – 36 %
+
+8. Altitude – 44 %
+
+9. Coordinates – 47 %
+
+10. How this device records a track – 55 %
+
+11. What the module says: NMEA – 66 %
+
+12. Battery, jamming, spoofing, privacy – 72 %
+
+13. On the trail with this device – 79 %
+
+14. The sunset – 86 %
+
+15. Exercises – 91 %
+
+16. Questions – 93 %
+
+17. Glossary – 96 %
+
+18. Sources – 98 %
+
+
+In a hurry before a hike? Read chapter 13 only. For the principle, read chapters 1 to 5 in order. For the numbers on the screen, chapters 6 to 10.
+
+
+1. THE IDEA
+
+You are lost in fog, in a valley with three villages. Each village has a church, and all the bells strike noon at the same instant. You hear the first bell three seconds late. Sound travels about 340 metres per second, so you are about one kilometre from that church. The second bell gives a second distance, the third one a third. Draw three circles on the map: you are where they cross.
+
+GPS is that, with radio instead of sound, and satellites instead of churches. Each satellite keeps repeating two things: where it is, and what time it is. Your receiver compares the time of departure with the time of arrival. The difference, multiplied by the speed of light, is a distance.
+
+Three consequences follow at once.
+
+First, the receiver only listens. The satellites do not know that you exist. It is a broadcast, like a radio station: no network, no subscription, and any number of listeners.
+
+Second, the times are tiny. Light covers 299,792,458 metres per second. The signal needs about 67 milliseconds from a satellite right above you, and about 86 from one near the horizon. An error of one microsecond, a millionth of a second, is an error of 300 metres. An error of one nanosecond is 30 centimetres. GPS is, before anything else, a story of clocks.
+
+Third, geometry matters. One distance places you on a sphere around the satellite. Two spheres cross along a circle, three at two points, and one of these is usually far out in space. Three satellites should therefore be enough.
+
+In practice it takes four, and the reason is beautiful. The satellites carry atomic clocks. Your receiver has a quartz worth a few cents. If it is late by a thousandth of a second, every distance is wrong by 300 kilometres. But it is wrong by the same amount for every satellite, since it is the same bad clock. So the receiver treats its own clock error as a fourth unknown, next to latitude, longitude and altitude. Four unknowns need four equations: four satellites.
+
+The bonus is that the receiver now knows the exact time as well. This is why a GPS receiver is also one of the best clocks money can buy, and why telephone networks, power grids and banks use GPS without caring where they are.
+
+The distances measured this way are called pseudoranges: "pseudo" because they all contain that unknown clock error until it is solved.
+
+With more than four satellites, there are more equations than unknowns. They never agree perfectly, because every measurement is a little wrong. The receiver looks for the position that disagrees the least with all of them. It can also notice that one satellite contradicts all the others, and ignore it. More satellites therefore mean a better position and a safer one.
+
+
+2. A SHORT HISTORY
+
+In October 1957 the Soviet Union launched Sputnik, the first satellite. Listening to its beeps, American scientists noticed that the pitch slid down as it flew over, like the siren of a passing ambulance. This is the Doppler effect. From that slide alone they could work out the orbit. Then somebody turned the question around: if we know the orbit, can we work out where the listener is?
+
+The answer was Transit, tested from 1960 and in service in 1964, made for submarines of the US Navy. It worked, but slowly: you waited for a satellite to pass, then listened for minutes.
+
+In 1973 the US Department of Defense started a single programme for everybody, NAVSTAR GPS. The first satellite flew in February 1978. In 1983 a Korean airliner, flight KAL 007, strayed into Soviet airspace and was shot down. The United States then promised that civil aircraft would be able to use GPS free of charge once it was ready. Initial operation was declared in December 1993, and full operation in 1995.
+
+For years, the civil signal was degraded on purpose. This was called Selective Availability, and it could cost as much as 100 metres. It was turned off at the beginning of May 2000. Hiking units improved overnight, without anyone changing a part in them.
+
+Since then, others have built their own systems, mostly so as not to depend on somebody else's switch. The generic name is GNSS, Global Navigation Satellite System. "GPS" is, strictly speaking, only the American one. This guide says GPS for all of them, as everybody does, except where the difference matters.
+
+
+3. THE CONSTELLATIONS, AND THE ONES THIS DEVICE HEARS
+
+A constellation is a set of satellites working together. There are four worldwide ones.
+
+GPS (United States). 32 satellites in service in 2026; 24 are guaranteed 95 % of the time. They fly at 20,180 km, on six orbital planes tilted by 55 degrees, and go round the Earth in 11 hours 58 minutes: exactly half a turn of the Earth relative to the stars. So the same satellites come back above you every day, about four minutes earlier.
+
+GLONASS (Russia). 24 satellites planned, on three planes, at about 19,100 km, one turn in 11 hours 15 minutes. The orbits are tilted more, at nearly 65 degrees, which helps in the far north. First launch in 1982.
+
+Galileo (Europe). It flies higher, at 23,222 km, one turn in about 14 hours. It has been open since 15 December 2016 and is run by civilians, unlike the others. The official list showed 27 usable satellites at the end of 2026.
+
+BeiDou (China). It mixes orbits: most satellites fly at about 21,500 km, and others stay 35,800 km high, above Asia. The worldwide system was completed in July 2020.
+
+There are also regional systems, such as QZSS in Japan, and correction systems called SBAS. The European SBAS is EGNOS: ground stations measure the errors of GPS, and geostationary satellites broadcast the corrections. It was designed for aircraft landing in bad weather, and has been open to all since October 2009.
+
+
+WHAT THIS DEVICE HEARS
+
+The GPS module in this device is a Quectel L76K, a small and inexpensive part. It can receive GPS and QZSS, GLONASS, and the older civil signal of BeiDou. By default it only uses GPS and BeiDou. The firmware of this device asks for GPS, BeiDou and GLONASS together at each start.
+
+It does not receive Galileo. It does not use EGNOS. It listens to a single frequency band per constellation. None of this can be changed by software: another module would be needed.
+
+Is it a problem? In the open, hardly. What the extra constellations bring is choice when part of the sky is hidden. I computed it for 26 December 2026 in the French Alps, from the real orbits, every ten minutes for a whole day.
+
+With a clear view, counting only satellites more than 10 degrees above the horizon, there were typically 9 GPS satellites, or 26 with the three systems of this device.
+
+At the bottom of a very narrow valley, with slopes of 50 degrees on both sides, there were typically 4 GPS satellites, and for about a third of the day GPS alone could not give a position at all. With the three systems there were typically 11, and a position was possible at practically any time.
+
+That is the whole point of asking for GLONASS too. This is geometry only. Trees and reflections are not counted.
+
+
+4. THE SIGNAL
+
+A WHISPER
+
+The main civil GPS signal is broadcast on 1575.42 MHz, a frequency called L1. The wave is 19 centimetres long. GLONASS uses slightly different frequencies around 1602 MHz, one per satellite or nearly, and BeiDou 1561.098 MHz for the signal we hear.
+
+When it arrives, the guaranteed power is about -128.5 dBm. In plain numbers, that is 0.00000000000000014 watt. The radio noise that any warm object makes in the same band is about 60 times stronger. How can a receiver hear a signal that is 60 times weaker than the noise?
+
+
+THE TRICK
+
+Each GPS satellite repeats a sequence of 1023 pluses and minuses, a thousand times per second. The sequence looks random but is public and known in advance. It is called a pseudo-random code, or C/A code ("coarse acquisition"), and each satellite has its own.
+
+The receiver makes a copy of the code, and multiplies it with whatever the antenna picks up. If the copy is not aligned with the signal, the products are random and cancel out. If it is aligned to the right instant, every product pushes the same way, and the sum rises above the noise. This comparison is called correlation. Adding up one millisecond multiplies the signal by a thousand compared with the noise; adding up twenty milliseconds, by twenty thousand.
+
+Three things come out of it at the same time.
+
+1. The satellites can all share one frequency. Their codes are chosen so that they do not look like each other. This is called CDMA, and mobile phones used it too.
+
+2. The position of the copy, when it matches, is the arrival time. This is the distance measurement. One element of the code, called a chip, is 293 metres long; the receiver measures a small fraction of it.
+
+3. The frequency at which it matches tells the speed. A satellite moves at almost 4 km per second, so its signal is shifted by up to about 5 kHz by the Doppler effect. What is left, once the known motion of the satellite is removed, is your own speed. This is very precise: the datasheet says 0.1 metre per second. Keep it in mind. The speed on the screen does not come from comparing two positions, and is much better than that.
+
+THE SEARCH
+
+At switch-on, the receiver knows neither the time shift nor the frequency shift. It has to try them: about 2,000 shifts in time, and about twenty in frequency, for each satellite. That is around 43,000 combinations. Modern chips try many in parallel.
+
+
+THE MESSAGE
+
+On top of the code, each satellite sends data, at 50 bits per second. Not kilobits: bits. The whole message takes twelve and a half minutes. It contains two very different kinds of information.
+
+The ephemeris is the precise orbit and clock of the satellite that is speaking. It is repeated every 30 seconds, and is good for about four hours. Without it, a distance is useless, since you do not know from where it is measured.
+
+The almanac is a rough description of the orbits of all the satellites, with errors of a kilometre or two. It says which ones should be above the horizon, so the receiver knows which ones to look for. It takes the full twelve and a half minutes, but stays useful for a long time.
+
+
+5. WHY THE FIRST POSITION TAKES TIME
+
+Now the wait has an explanation. The receiver must find the satellites, then read an ephemeris from at least four of them. The useful part lasts 18 seconds and comes back every 30. No processor, however fast, can receive it sooner than it is sent. If a tree or your body hides the satellite in the middle, that piece is lost, and you wait for the next round.
+
+There are three classic cases.
+
+Cold start: the receiver knows nothing. The datasheet of the L76K gives 30 seconds, with a clear sky and good signals.
+
+Warm start: it knows the approximate time and place and has an almanac, but the ephemerides are too old. It knows where to look but must still listen to the orbits. This saves little.
+
+Hot start: it was off for a short time and still has valid ephemerides. The datasheet gives 2 seconds.
+
+There is a subtlety that explains a lot of frustration in the woods. To follow a satellite already found, this module can work with signals down to -162 dBm. To find one and start from nothing, it needs -148 dBm: a signal 25 times stronger. So a position obtained in a clearing often survives under the trees, where a GPS turned on may never find anything. Start in the open, then walk into the forest.
+
+
+HOW YOUR PHONE CHEATS
+
+A phone seems to know at once. It downloads the ephemerides through the mobile network in a fraction of a second, and already knows roughly where it is from the cell towers and Wi-Fi networks around. This is called assisted GPS. The satellites are the same, only the message comes by another road. Without a network and after a few hours off, a phone waits like everybody else.
+
+This device does not use assistance. It gets everything from the sky.
+
+
+WHAT THIS DEVICE DOES
+
+The L76K has no sleep mode: the only way to stop it is to cut its power. This is what happens when you tap "Turn off the GPS", and between two points in the long hike modes.
+
+Does it forget everything then? The module can keep its memory if a separate pin, meant for a small backup supply, stays powered. The public drawings of the board do not say whether this pin is connected here, so this guide cannot tell you. The firmware finds out by itself, and writes it in its log on the USB port:
+
+"GPS L76K: keeps its settings with the power cut" means that the backup works.
+
+"GPS: position after 31 s" at each start means a cold start each time. A few seconds means that the orbits were kept.
+
+You can also simply count the seconds, as in exercise 3. If it is always about half a minute, everything was lost, and it is normal.
+
+After a start, the device waits a little more before trusting the position. The first few seconds are dropped, and it wants three positions that agree before it believes them. A receiver that has just woken up may first give a position that is hundreds of metres away.
+
+
+6. CLOCKS, EINSTEIN AND LEAP SECONDS
+
+RELATIVITY IN YOUR POCKET
+
+Einstein said two strange things about time. A moving clock runs slow. A clock in weaker gravity runs fast. A GPS satellite does both: it moves at 3.87 km per second, and is 20,000 km up, where the pull of the Earth is weaker.
+
+The speed makes its clock lose 7.2 microseconds per day. The altitude makes it gain 45.8. In total the clock gains 38.6 microseconds per day compared with one on the ground.
+
+It sounds like nothing. Multiply by the speed of light: 11.6 kilometres per day. A GPS designed without Einstein would build up that error in its distances every single day.
+
+The cure is elegant. The clocks are set slightly slow on the ground, at 10.2299999954326 MHz instead of 10.23, so that they run right once in orbit. Your receiver handles a second, smaller effect: orbits are not perfect circles, and the clock speeds up and slows down along the way. Ignoring that would cost up to 13 metres.
+
+And one more: the Earth turns while the signal is on its way. At the latitude of Paris, the ground moves by about 20 metres in that time. The receiver corrects that too.
+
+
+THE TIME
+
+GPS time started on 6 January 1980, at midnight, and has never been adjusted since. Civil time, called UTC, has been: the Earth turns a little irregularly, and now and then a leap second was added so that noon stays noon. The last one was added on 31 December 2016. As a result GPS time is now 18 seconds ahead of UTC. The satellites broadcast that difference, and the receiver subtracts it.
+
+If a receiver has just started and has not yet received this information, its time may be wrong by some seconds. This is one reason why the device waits before it believes the satellite time.
+
+Leap seconds are a gift for bugs, as anyone who runs servers knows. They are going away. In 2026 the world's weights and measures conference decided that UTC would run without them from 20 May 2027, with a tolerance so large that nobody alive will have to care. The gap of 18 seconds is therefore frozen, short of a surprise before that date.
+
+
+THE WEEK THAT GOES BACK TO ZERO
+
+The original GPS message counts the weeks with 10 bits, so from 0 to 1023. Every 1024 weeks, 19.6 years, the counter goes back to zero. It is a small, recurring Year 2000 bug. It happened in August 1999 and in April 2019. The next one is on 21 November 2038 (GPS time).
+
+A receiver has to guess in which period of 19.6 years it lives. Some old ones guess wrong and show a correct time with a date almost twenty years off. This device refuses dates before 2026 and after the beginning of 2045, and wants several seconds in a row that agree. A module suffering from this would be ignored, not believed.
+
+
+WHAT IT CHANGES FOR YOU
+
+The quartz clock of this device is enough for everyday life. If it is off by 20 parts per million, a common order of magnitude, it drifts by 1.7 seconds per day. To set it from the satellites, open the "Time" tab of the GPS app and tap "Synchronize". This never happens by itself. No Wi-Fi is needed, which is handy in a hut.
+
+Set it before a long hike: the time of sunset, the arrival time and the name of the track all lean on this clock.
+
+
+7. WHERE THE ERRORS COME FROM
+
+In good conditions, this module announces 2 metres. Read the small print: it is a CEP, "circular error probable". It means that half of the positions fall within 2 metres, standing still under an open sky with good signals. The other half are further away. If the errors are spread evenly in all directions, 95 % of them are within about 4 metres. The US government quotes about 5 metres for a phone under an open sky. On a trail, count 5 to 10, and more in the forest.
+
+The errors come from several places. From space down to your jacket:
+
+
+THE SATELLITES
+
+Their announced orbit and clock are slightly wrong. The United States guarantees an error of at most 2 metres, 95 % of the time, averaged over all its satellites. In practice it does better than what it guarantees.
+
+
+THE UPPER ATMOSPHERE
+
+From about 60 kilometres up, and over more than a thousand kilometres, the Sun tears electrons off the air. This is the ionosphere. It delays the signal, by a few metres usually, and up to several tens of metres when the Sun is agitated or the satellite is low. The satellites broadcast a simple model that removes about half of it. This is the main error of a single-frequency receiver like this one.
+
+The delay depends on the frequency. A receiver that listens to two frequencies can compare them and compute the delay itself, almost perfectly: more than 99.9 % of it disappears. This is what "dual frequency" means on recent phones and watches. This device does not have it.
+
+
+THE LOWER ATMOSPHERE
+
+The air we breathe slows the signal too: by about 2.4 metres for a satellite right overhead, and over 13 metres for one that is 10 degrees above the horizon, because the path through the air is longer. It is predictable, and receivers correct most of it. What is left comes mainly from humidity.
+
+
+REFLECTIONS
+
+A signal may reach you after bouncing off a cliff, a building or a wet surface. Its path is longer, so the distance is too. This is called multipath. The error is usually below 2 or 3 metres in the open, rarely more than 15, but in bad places it can be much worse. The worst case is when the direct path is blocked and only the echo arrives: at the foot of a rock wall, or in a narrow street.
+
+This is why a track recorded in a town jumps from one side of the street to the other.
+
+
+LEAVES, AND YOU
+
+Leaves, and above all wet leaves and trunks, weaken the signal. So does the human body, which is mostly water. The receiver follows fewer satellites, less well, and through more echoes. Keep the device at the top of the bag, not against your back at the bottom.
+
+
+THE RECEIVER
+
+Its own electronic noise costs about half a metre once smoothed.
+
+
+GEOMETRY, OR DOP
+
+All these errors are then multiplied by the geometry. Imagine two lighthouses. If they are at right angles, the two directions cross sharply. If they are almost in the same direction, the slightest error moves the crossing point far away. It is the same with satellites. Spread all over the sky, they give a sharp position; gathered in one corner, a vague one.
+
+The factor is called DOP, dilution of precision. The one for the horizontal position is HDOP. About 1 is excellent, 2 is good, 5 is poor. The device computes "Accuracy" from it: HDOP multiplied by 4 metres, then rounded up to 5, 10, 20, 50 or 100 metres. It is an order of magnitude and not a promise. Nobody can know the error itself, otherwise it would be corrected. In particular, HDOP knows nothing about echoes: at the foot of a cliff, "about 5 m" may be wrong by 30.
+
+In my computation for the Alps, HDOP was typically 0.6 with a clear sky and the three systems. In the narrow valley it was 1.7, and 3.3 for the GPS satellites alone when they gave a position at all.
+
+
+WHAT IS GUARANTEED
+
+The official GPS commitment is within 8 metres horizontally and 13 vertically, 95 % of the time, as a world average, with a clear sky. This is for the system itself: air, echoes and receiver come on top.
+
+
+8. ALTITUDE
+
+Altitude is always less good than position. The reason is geometry again. Satellites surround you on all sides, so errors to the north are balanced by errors to the south. But they are all above. None is under your feet, since the Earth is in the way. Nothing balances a vertical error, and it also gets mixed up with the clock error. Count one and a half to two times the horizontal error, and more in a valley.
+
+
+ZERO, BUT WHICH ZERO?
+
+GPS computes a height above a smooth mathematical shape, the ellipsoid: a sphere slightly flattened at the poles, by 21 kilometres. This is the "natural" altitude for a satellite, and it is useless for a hiker.
+
+The altitude on maps starts at the mean level of the sea. The sea is not smooth. Gravity varies from place to place, since mountains and dense rocks attract water. The surface that a calm sea would follow, extended under the land, is called the geoid. It waves by several tens of metres around the ellipsoid.
+
+In Paris, the geoid is about 45 metres above the ellipsoid. In Chamonix, about 53. A receiver that forgot this would be wrong by the height of a fifteen-storey building.
+
+The module has a coarse table of the geoid in memory and makes the correction. The altitude on the screen, and in the track files, is above mean sea level. It can be compared with the map, give or take the coarseness of that table.
+
+
+AND BAROMETERS?
+
+Many hiking watches measure altitude with air pressure. Near sea level, one hectopascal is about 8 metres. It is very fine for small changes, a flight of stairs for example, but it drifts with the weather and must be set regularly. GPS altitude is the opposite: noisy from one minute to the next, but never drifting away. This device only has GPS.
+
+
+9. COORDINATES
+
+DEGREES
+
+Latitude says how far you are from the equator: 0 at the equator, 90 at the poles. Longitude says how far east or west of the Greenwich meridian you are, up to 180.
+
+One degree of latitude is about 111 kilometres everywhere. One degree of longitude depends on the latitude, since meridians meet at the poles: 73 kilometres in Paris, 78 near Chamonix.
+
+
+HOW MANY DIGITS?
+
+Each decimal divides by ten. In latitude:
+
+3 decimals: 111 metres. Enough for a village.
+
+4 decimals: 11 metres. Enough to be found by rescuers.
+
+5 decimals: 1.1 metre. This is what the device displays, and already better than what it knows.
+
+7 decimals: 1.1 centimetre. This is what the track files contain, so that nothing is lost to rounding. It does not mean that the position is good to a centimetre.
+
+
+THREE WAYS TO WRITE THE SAME PLACE
+
+Notre-Dame de Paris, three times.
+
+Decimal degrees: 48.8530, 2.3499. Latitude first, then longitude. Simple, and accepted by every web map. A minus sign means south or west.
+
+Degrees, minutes, seconds: 48°51'10.8" N, 2°20'59.6" E. A degree has 60 minutes, a minute 60 seconds. One second of latitude is 31 metres. There is a hybrid with decimal minutes, 48°51.180' N. This is what sailors use, and GPS modules inside.
+
+UTM: 31U 452310 5411318. The world is cut into 60 zones, each 6 degrees wide, and flattened zone by zone. The position is then given in metres: 452,310 metres to the east (the middle of the zone counts as 500,000), and 5,411,318 metres north of the equator. Many paper hiking maps carry this grid, with a line every kilometre. Distances become simple subtractions. France spreads over zones 30, 31 and 32: Paris is in 31, Chamonix in 32. The letter after the number is a band of latitude.
+
+The classic accident is mixing up notations. 48.51 is not 48°51': there are 38 kilometres between the two. When you read coordinates to somebody, say which notation it is, and have them read back.
+
+
+DATUM
+
+Coordinates only make sense with a model of the Earth, called a datum. GPS uses WGS84. The European systems on modern maps agree with it to about a metre. Old paper maps may use another one. In Paris, the same figures read with the old European datum ED50 are about 140 metres away. If a position is always shifted by the same amount in the same direction, think of the datum.
+
+
+FLATTENING THE EARTH
+
+A sphere cannot be flattened without tearing or stretching it, as anyone who has peeled an orange knows. Every map chooses its lie. That choice is called a projection.
+
+Web maps, and the offline maps of this device, use Web Mercator. It keeps shapes and angles, so north is always up and a crossroads looks like a crossroads. In exchange it enlarges as you move away from the equator: 1.5 times in Paris, twice at 60 degrees, without limit at the poles. This is why maps on the web stop at 85 degrees, and why Greenland looks enormous.
+
+
+TILES AND ZOOMS
+
+The map is cut into square pictures of 256 pixels, called tiles. At zoom 0, the whole world fits on one tile. Each further zoom doubles the size, and needs four times as many tiles. The device uses zooms 13 to 16. Near Chamonix, across the full width of the screen (540 pixels), this gives:
+
+Zoom 13: 13 metres per pixel, 7.2 km across. To see the valley.
+
+Zoom 14: 6.6 metres per pixel, 3.6 km across.
+
+Zoom 15: 3.3 metres per pixel, 1.8 km across. Good for walking.
+
+Zoom 16: 1.7 metre per pixel, 900 metres across. For a crossroads.
+
+An area of 20 by 20 kilometres takes roughly 35, 140, 550 and 2,200 tiles for these four zooms. The last zoom alone is three quarters of the file: when a map is too big, give this one up.
+
+Notice that at zoom 16, an error of 5 metres is 3 pixels. If the point is 15 pixels away from the path, the path may be right and the GPS wrong, or the other way round.
+
+
+10. HOW THIS DEVICE RECORDS A TRACK
+
+The module gives a position every second. The simplest recorder would write them all and add up the distances. It would also be badly wrong. This chapter tells why, and what this device does instead.
+
+
+THE LIE OF A STILL RECEIVER
+
+Put the device on a table outside. The position never stops moving. Add up all these little steps and you have "walked". In the simulator of this project, with made-up but plausible noise, one hour without moving gives 2.4 km under an open sky and 5 km in a forest. With the rules below, the same hour gives 0 metre.
+
+The same happens while you walk. The noise turns your line into a zigzag, and a zigzag is always longer than a line. In the same simulator, a walk of 5.56 km adds up to 6.2 km in the open, and to about 8.7 km in the forest. The device finds 5.55 to 5.57 km in the open, and 5.6 to 5.7 km in the forest. Real forests may be kinder or worse than my simulation.
+
+
+THE RULES IN CONTINUOUS MODE
+
+Are you moving? This is decided from the speed measured by Doppler, not from the positions, because it is much cleaner. It is averaged over 10 seconds, with its direction, so that random little speeds cancel out. Above 1.5 km/h, you are walking. Below 0.8 km/h, you have stopped. Between the two, nothing changes. Two thresholds instead of one prevent flickering: this is called hysteresis, and your fridge does the same.
+
+A point every 10 metres. Further apart when the signal is poor, up to 25 metres, since the noise is larger. Sharp turns get their own point, so hairpin bends are not cut.
+
+Only decent positions: at least 4 satellites, a position in three dimensions, HDOP of 5 at most. If nothing good comes for a minute, the device accepts a little worse.
+
+No teleporting. A position that would need an impossible speed is thrown away, or starts a new segment if it lasts.
+
+
+THE ASCENT
+
+The ascent is even more sensitive. Altitude wanders by several metres, up and down, all the time. Adding up every small rise would invent a climb on perfectly flat ground.
+
+So altitude is first smoothed over 20 seconds. Then a climb only counts once it exceeds 10 metres, more if the signal is poor; the same goes for a descent. This is hysteresis again. The price is that a path rolling gently by 5 metres counts as flat. This is a choice, and every manufacturer makes a different one.
+
+
+WHY TWO DEVICES NEVER AGREE
+
+Take two watches, a phone and this device on the same walk. You will get four distances and four ascents. They have different antennas and different noise, but above all different rules: spacing of the points, smoothing, thresholds. The distances differ a little, and the ascents much more.
+
+There is a deeper reason. The length of a path depends on the size of the ruler. The coast of Brittany is longer if you go around every rock. The path is longer if you count every step to the side. There is no true value, only a convention. Compare your hikes with each other, measured by the same device in the same mode.
+
+This device measures the distance on the map, flat, as nearly all of them do. On a slope of 20 %, the real path under your feet is only 2 % longer.
+
+
+LONG HIKE MODES
+
+In "Recording mode", you can choose a point every 2, 5, 10 or 30 minutes. The GPS is really off between two points. At each point, it starts, waits for a good position, saves it, and goes off again. It is demanding for the first 20 seconds, then a little less, then accepts what there is. It gives up after 45 seconds per minute of interval, and after 150 seconds at most, except for the first point of the track, which gets 5 minutes. If it hears no satellite at all for 45 seconds, it does not insist. After two failures in a row, it waits twice as long.
+
+Straight lines join the points, so every bend is cut. The distance comes out shorter, and the more the path winds, the more is missing. The ascent also loses the bumps between two points. For the statistics, use continuous. To know where you went, and to keep the battery for five days, use long hike.
+
+Do not change the mode in the middle of a track if the figures matter to you: continuous and long hike do not count in the same way.
+
+
+IF THE DEVICE RESTARTS
+
+The track is written on the SD card every 45 seconds at most in continuous mode, and at each point in long hike. After a crash or a restart, the recording goes on by itself in the same file. You lose 45 seconds at most. The first good position is joined to the last one if the distance makes sense, otherwise a new segment starts.
+
+If the last recorded point is more than two hours old, the device considers it another walk: a recording in progress continues in a new file, and a paused one ends there. "Power off" ends the track for good. So does "Stop". For a break, use "Pause".
+
+
+THE FILE
+
+Tracks are in the folder /tracks, as GPX: a text format that nearly every map program reads. The name is the local date and time of the start. Inside, a point looks like this:
+
+<trkpt lat="45.9815000" lon="6.8908000">
+
+<ele>2352.4</ele>
+
+<time>2026-08-15T12:27:18Z</time>
+
+<sat>17</sat> <hdop>0.8</hdop>
+
+</trkpt>
+
+The time is in UTC (the Z says so), two hours behind the summer time of France. A new <trkseg> begins after each pause or gap, so that programs do not draw a line across. The file is complete and readable at any moment, even if the battery dies in the middle.
+
+
+11. WHAT THE MODULE SAYS: NMEA
+
+The module speaks to the processor through a serial port, in plain text, in a format from the world of boats called NMEA 0183. Each line, called a sentence, starts with a dollar sign and ends with a checksum. Here are four sentences for a walker near Lac Blanc, above Chamonix. They were made up for this guide, but in the format of the L76K, and the checksums are right. I added a space after each comma so that the lines can be cut; the real ones have none.
+
+$GNGGA, 122718.000, 4558.89000, N, 00653.44800, E, 1, 17, 0.8, 2352.4, M, 51.0, M, , *70
+
+This is the position. 12:27:18 UTC. Latitude 4558.89000 N reads 45 degrees and 58.89000 minutes: divide the minutes by 60, and you get 45.98150. This is the trap of the format, and it has cost hours to generations of programmers. Longitude 00653.44800 E is 6 degrees and 53.448 minutes, so 6.89080. Then 1: valid position. 17 satellites. HDOP 0.8. Altitude 2352.4 metres above the sea. Geoid 51.0 metres above the ellipsoid at this place.
+
+$GNRMC, 122718.000, A, 4558.89000, N, 00653.44800, E, 2.16, 305.00, 150826, , , A, V*0B
+
+The minimum a navigator needs. A means valid (V would mean "do not use"). Same position, then the speed in knots: 2.16 knots, or 4 km/h. The direction, 305 degrees, so north-west. The date, 15 August 2026, day first.
+
+$GNGSA, A, 3, 05, 12, 15, 18, 24, 25, 29, , , , , , 1.4, 0.8, 1.1, 1*3D
+
+Satellites used in the computation. The first 3 means a position in three dimensions. Then the numbers of the satellites, and three DOP values: overall, horizontal, vertical. The last 1 says that this line is about GPS; the other constellations have their own.
+
+$GPGSV, 3, 1, 11, 05, 43, 190, 41, 12, 28, 240, 38, 15, 51, 300, 42, 18, 63, 050, 44, 0*60
+
+Satellites in view: first line of three, 11 satellites. Then four per line, each with its number, its height above the horizon in degrees, its direction, and the strength of its signal. The first is number 05, 43 degrees up, almost due south, strength 41.
+
+This strength is in dB-Hz. The device calls it "good" from 35, "fair" from 25, and "weak" below. In the open, 40 to 45 is common. If all your satellites are below 25, move.
+
+The two letters after the dollar sign tell the system: GP for GPS, GL for GLONASS, GB for BeiDou, GN when several are combined.
+
+The checksum after the star is the XOR of all the characters between $ and *, written in hexadecimal. It protects against a bad wire, not against a bad person: there is no authentication at all.
+
+The firmware keeps only these four kinds of sentences and turns the others off. It also raises the speed of the port from 9,600 to 38,400 bauds. With three constellations, at 9,600, the sentences of one second could take nearly the whole second to be sent.
+
+
+12. BATTERY, JAMMING, SPOOFING, PRIVACY
+
+BATTERY
+
+The L76K uses 29 milliamperes at 3.3 volts, about a tenth of a watt, and never less while it is on. In a day, this is 700 mAh, close to half of the 1500 mAh battery. The processor and the screen come on top.
+
+Estimates for a full battery, radio off:
+
+Continuous track: 17 to 25 hours.
+
+Every 2 minutes: 2 days.
+
+Every 5 minutes: 3 days.
+
+Every 10 minutes: 4 days.
+
+Every 30 minutes: almost 5 days.
+
+The radio and the GPS share the same power switch. As long as the MeshCore radio is on, the GPS stays powered too, and spacing out the points saves very little. For a long hike, turn the radio off in the Settings.
+
+
+JAMMING
+
+A signal that weak is easy to drown. A transmitter of one milliwatt, a hundredth of an ordinary Wi-Fi access point, seen from one kilometre in a straight line, arrives 1,600 times stronger than a satellite. This is why "GPS jammers" sold on the internet to escape tracking disturb everything around them, planes and ambulances included. In France, having or using one may cost up to six months in prison and 30,000 euros.
+
+For you it looks like a sudden and total loss under an open sky. You are unlikely to meet it on a trail.
+
+
+SPOOFING
+
+Jamming prevents you from knowing. Spoofing lies to you. The civil signal is public, documented to the last bit, and unauthenticated. It is an unsigned broadcast that everybody trusts, so you can guess the rest. With a software radio and free programs, one can produce the signals of a whole constellation and convince a receiver that it is elsewhere, or in another year.
+
+The military signals are encrypted. For civilians, Galileo came first: since 24 July 2025, its OSNMA service lets a receiver verify that the navigation message really comes from Galileo. It makes an attack much harder, without making it impossible: an attacker can still record authentic signals and replay them. The L76K does not receive Galileo, so it has none of this.
+
+What this device does is common sense: it rejects impossible jumps, wants positions that agree, and does not set its clock by itself. That is protection against glitches. It is not protection against an attacker. If you ever build something where time or place opens a door, do not trust GPS alone.
+
+
+PRIVACY
+
+The GPS module transmits nothing. Nobody can find you because it is on. Your position leaves the device in two cases only: when you send it yourself with "Send my position", or when somebody gets hold of your GPX files.
+
+A GPX file says a lot. Where you live, since most tracks start at the door. When you are away. How fast you walk, whom you walk with if they publish the same one, and at what time you usually leave. In January 2018 the sports application Strava published a world map of all the activities of its users, without names. In the desert, the running laps of soldiers drew the outline of military bases.
+
+Before publishing a track, cut the first and last few hundred metres, and remove the times. The files on the SD card are not encrypted: anyone who finds the device can read them. Delete the tracks that you no longer need.
+
+
+BETTER THAN METRES
+
+Surveyors and robot tractors reach a few centimetres with a technique called RTK. The idea is to measure not only the code, whose element is 293 metres long, but the wave itself, which is 19 centimetres long. A fixed station nearby, within 10 to 20 km, sees the same errors of the atmosphere and sends corrections by radio or internet. In France the collaborative network Centipede offers such stations for free. It takes a receiver that gives raw measurements, a good antenna and a clear sky. The L76K cannot do it, and a hiker does not need it: the path itself is wider than that.
+
+
+13. ON THE TRAIL WITH THIS DEVICE
+
+THE EVENING BEFORE
+
+Charge the battery to 100 %.
+
+Copy the map of the area into /maps and the route into /routes, and open both once in the "Hike" tab of the GPS app. An error found at home is a detail.
+
+Check the clock.
+
+Prepare a second way to find your path: a paper map in the bag, or an app with offline maps on the phone. The device is a tool made by hobbyists. It must never be your only one.
+
+
+AT THE START
+
+Turn on the GPS as soon as you are out of the car or the train, in the open, away from walls and not under the trees. Put it down with the screen towards the sky, tie your shoes, and wait for "Position found". Half a minute is normal, several minutes may happen.
+
+Then wait one more minute. The first position is rarely the best, and the receiver goes on collecting satellites.
+
+Start the recording. In a train or a car, the metallized windows of recent models often stop the signals: do not wait for it inside.
+
+
+WHILE WALKING
+
+Carry it at the top of the bag, screen up, or in a shoulder pocket. Not in a trouser pocket, and not under a metal bottle or a survival blanket.
+
+Use the sleep screen: it does not stop the recording.
+
+At the picnic, you may leave the recording on: standing still counts for nothing. For a longer break indoors, use "Pause", and do not forget "Resume".
+
+The heading on the screen is the direction in which you are moving. When you stop, there is none: this device has no compass. To orient yourself, walk twenty metres in a straight line, or look at the landscape and the sun.
+
+If the position leaves the path on the map, do not run after it. Look around first: a path, a mark, a stream. Wait half a minute in the clearest place around. The device only says "Off route" beyond 50 metres, because below that it would mostly be complaining about its own noise.
+
+
+WHERE NOT TO TRUST IT
+
+At the foot of a cliff or in a gorge, because of echoes.
+
+In a dense and wet forest.
+
+In the first minute after switching on.
+
+On a ridge in fog or near a cornice, whatever the screen says. Five metres of error is nothing on a path and everything at the edge of a drop. The map does not know where the snow ends either.
+
+
+THE HOUR
+
+A hike often goes wrong without anybody getting lost: it is simply late. The next chapter is about sunset, and the device can tell you at what time to turn back at the latest. Read that number at lunch, and not at five in the afternoon.
+
+
+CALLING FOR HELP
+
+In Europe, dial 112. It uses any available network, not only that of your operator. Read out your position from the "Position" tab in decimal degrees, latitude first: "forty-five point nine eight one five north, six point eight nine zero eight east, decimal degrees". Add the altitude, the name of a place, and the time of the position if it is not fresh. Then stay where you are, and keep some battery.
+
+A MeshCore message can also carry your position. It depends on other people having their radio on within reach. It is a bonus, never a rescue service.
+
+
+SEVERAL DAYS
+
+In the evening, use "Pause" rather than leaving the recording on in the hut: the GPS would search in vain for satellites through the roof. Simpler still: stop, and have one file per day. Take a power bank.
+
+
+BACK HOME
+
+Stop the recording: it does not know that you have arrived. Turn off the GPS. Copy the GPX files to a computer from time to time: memory cards die without warning.
+
+
+14. THE SUNSET
+
+The device computes the time of sunset by itself, from the date and your position. No network is needed: it is pure astronomy.
+
+
+THE PRINCIPLE
+
+The axis of the Earth is tilted. During the year, the sun passes above different latitudes, from 23.4 degrees south in December to 23.4 degrees north in June. This angle is called declination. From the declination and your latitude, a little trigonometry says how long the sun stays above the horizon. From your longitude, it says at what time it is highest: one degree further west is four minutes later.
+
+Two corrections matter. The orbit of the Earth is not a circle, and the axis is tilted, so the sun is sometimes early on clocks and sometimes late, by up to a quarter of an hour. This is the equation of time. Then, sunset is not when the centre of the sun crosses the horizon, but when its upper edge disappears. Since the air bends light, the sun seems higher than it is. When you see it touch the horizon, it is, geometrically speaking, already below. The convention is a total of 0.833 degree.
+
+The formulas come from the American agency NOAA, which took them from the astronomer Jean Meeus. I compared the result of the device with a precise planetary ephemeris: the difference was 2 seconds at most on the days I tried. The air itself is less predictable than that.
+
+SOME VALUES FOR 2026, IN LOCAL TIME
+
+Paris: 19:03 on 20 March, 21:58 on 21 June, 21:06 on 15 August, 16:56 on 21 December.
+
+Chamonix: 18:45, 21:27, 20:41 and 16:50 on the same days.
+
+
+WHAT IS IGNORED: THE MOUNTAINS
+
+All of this is for a flat horizon, as at sea. In the mountains it is almost never true.
+
+If a ridge rises 10 degrees above the horizon where the sun goes down, the sun disappears between one hour and one hour and a half earlier. For 20 degrees, it is two to three and a half hours. A deep valley may be in the shade in the middle of the afternoon while the "official" sunset is still far away.
+
+In the other direction, on a summit with nothing in front, you see the sun some ten minutes longer. Do not count on it: you still have to walk down.
+
+
+AND AFTER?
+
+It does not become dark at once. Civil twilight, during which one can walk without a lamp in the open, lasts half an hour to forty minutes in France. Under the trees it is much shorter. Clouds shorten it again.
+
+The device keeps a margin, one hour before sunset by default, to compute "Turn back by". In the menu of the "Hike" tab you can choose from none to two hours. In a steep valley, in autumn or with children, take two. And always carry a headlamp, even for "two small hours".
+
+"Turn back by" assumes that you go back by the same way, at the speed at which you came. It does not know about your tired knees, the storm, or the last bus.
+
+
+15. EXERCISES
+
+Most can be done from a garden or a park.
+
+1. The dance of the still point. Put the device down outside and wait five minutes. Write down latitude and longitude every minute, ten times. Multiply the differences in latitude by 111,000 and those in longitude by 73,000 (near Paris): you have metres. How far apart are the two extremes?
+
+2. Zero kilometre. Start a recording, continuous mode, and leave the device on the ground for ten minutes. The distance should stay at zero or nearly. Now try with a phone app.
+
+3. Cold or hot? Turn the GPS on, wait for the position, and time it. Turn it off for one minute, turn it on again, and time again. If the second time takes a few seconds, the module keeps its memory without power. If it takes half a minute, it does not. You will have settled a question that this guide could not.
+
+4. Same path, twice. Record a loop, then the same loop in the other direction. Compare distance and ascent. The difference is the measure of your trust.
+
+5. Check a height. Stand at a place whose altitude is on the map, and compare, on several days.
+
+6. Conversion. The summit cross reads 45°58'53.4" N. What is it in decimal degrees? (45 + 58/60 + 53.4/3600 = 45.9815.)
+
+7. For the programmer. Take the RMC sentence of chapter 11, remove the spaces, and compute the XOR of the characters between $ and *. You should find 0B.
+
+8. The real sunset. In a valley you know, note the time when the sun goes behind the ridge, and compare it with the screen. The difference is the true margin of that place.
+
+
+16. QUESTIONS
+
+Why not indoors?
+A roof or a concrete wall weakens a signal that was already hardly there. Near a window, only a part of the sky is visible, and echoes dominate.
+
+Do clouds or rain matter?
+Hardly. The wavelength goes through them. Wet leaves are another story.
+
+The position is wrong but accuracy says 5 metres.
+Accuracy only looks at the geometry. Echoes are invisible to it. Move away from the wall.
+
+Can GPS tell me which way I am facing?
+No, only which way I am moving. Facing needs a compass, which this device does not have.
+
+Can the government turn it off?
+The United States could degrade its civil signal in a region, and Russia or China theirs. Selective Availability has been off since 2000, and the new satellites are built without it. With three systems from three rival countries, this device has some insurance.
+
+Why is my track offset from the map by some metres everywhere?
+Both have errors: the map was drawn from aerial pictures, and paths move. If the offset is over 50 metres and constant, think of the datum.
+
+
+17. GLOSSARY
+
+Accuracy: how close to the truth. Not to be confused with precision, the number of digits.
+
+Almanac: rough orbits of all the satellites of a system.
+
+C/A code: the public code of the civil GPS signal.
+
+CEP: radius that contains half of the positions.
+
+Datum: the model of the Earth that gives meaning to coordinates.
+
+dBm: a power on a logarithmic scale; 0 is one milliwatt, and each 10 less is ten times weaker.
+
+DOP, HDOP: factor by which geometry multiplies the errors. Small is good.
+
+Ellipsoid: a flattened sphere, the mathematical shape of the Earth.
+
+Ephemeris: precise orbit of one satellite, valid for about four hours.
+
+Geoid: the mean level of the sea, extended under the land.
+
+GNSS: the generic name of all these systems.
+
+Multipath: signals that arrive after bouncing off something.
+
+TTFF: time to first fix, from switch-on to the first position.
+
+UTC: the reference civil time. France is one hour ahead in winter, two in summer.
+
+WGS84: the datum of GPS.
+
+
+18. SOURCES
+
+All were consulted in December 2026.
+
+Quectel: L76K Hardware Design V1.0, and L76K GNSS Protocol Specification V1.1.
+
+IS-GPS-200N, the public specification of the GPS signal, on gps.gov.
+
+GPS Standard Positioning Service Performance Standard, 5th edition, April 2020.
+
+Navipedia (gssc.esa.int), the encyclopedia of the European Space Agency.
+
+US Coast Guard Navigation Center and European GNSS Service Centre: state of the satellites.
+
+FAA: history of satellite navigation.
+
+BIPM, resolution 5 of the 2026 General Conference on Weights and Measures, and IERS Bulletin C 72: leap seconds.
+
+EUSPA and European Commission: EGNOS, and Galileo OSNMA.
+
+ANFR: French rules on jammers.
+
+GeographicLib, model EGM2008: height of the geoid.
+
+NOAA Global Monitoring Laboratory: solar equations. JPL ephemeris DE421: verification of the sunsets.
+
+CelesTrak, orbits of 26 December 2026: number of satellites and DOP in the Alps.
+
+NPR and TechCrunch, 28 and 29 January 2018: the Strava map.
+
+Source code of this device: src/gps/engine.cpp, src/hal/gps_service.cpp, src/hike/sun.cpp.
+
+
+Good walk, and look up from the screen: the view is better there.

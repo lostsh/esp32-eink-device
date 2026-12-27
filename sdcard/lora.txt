@@ -1,0 +1,708 @@
+UNDERSTANDING LORA
+
+A guide for the owner of this device: how a few milliwatts carry a message over kilometres, what MeshCore does with it, and what to expect on a hike.
+
+You need no knowledge of radio. If you have written software, you already know half of the ideas: framing, checksums, collisions, keys. Every radio word is explained when it first appears, and again in the glossary.
+
+Written in December 2026. The figures were computed from the settings of this firmware, or taken from the sources listed at the end. When something is an estimate, the text says so.
+
+
+CONTENTS
+
+1. LoRa in a few minutes
+2. Radio basics
+3. The link budget of this device
+4. How a chirp carries data
+5. Anatomy of a packet
+6. Time on air
+7. Sharing the channel
+8. Range: what stops the signal
+9. Getting more range
+10. Our settings, one by one
+11. The law in France
+12. MeshCore: who is who
+13. MeshCore: a message travels
+14. MeshCore: packets and encryption
+15. This firmware and its app
+16. Meshtastic
+17. "MEDIUM_FAST on our 869.3 MHz"
+18. LoRaWAN and other uses
+19. Security and privacy
+20. Exercises
+21. Questions and answers
+22. Glossary
+23. Sources
+
+
+1. LORA IN A FEW MINUTES
+
+LoRa, for "long range", is a way of turning bits into radio waves. It gives up speed to gain distance: the settings of this device carry about one kilobit per second, thousands of times less than Wi-Fi, but the receiver still understands a signal weaker than the noise around it.
+
+Three layers are often confused.
+
+LoRa itself is the modulation: the shape given to the wave. It is the equivalent of the electrical signal in an Ethernet cable. It knows how to carry a packet of up to 255 bytes from one antenna to every antenna within range, and nothing else. No addresses, no encryption, no acknowledgement.
+
+LoRaWAN is one network built on top. Sensors talk to gateways, which are connected to the Internet. This device does not.
+
+MeshCore and Meshtastic are two other kinds of network, made for messages between people, without gateways or Internet. Devices in good places pass on the packets of others: this is a mesh. This device speaks MeshCore. Two devices that both have LoRa do not necessarily understand each other.
+
+Where it comes from. In 2009, in France, Nicolas Sornin and Olivier Seller started to work on a long-range, low-power modulation. With François Sforza they founded the company Cycleo in 2010, to read gas, water and electricity meters by radio. They did not invent the chirp, which radars already used, but they built a practical way to carry data with it. The American chip maker Semtech bought Cycleo in 2012. The LoRa Alliance, an association of companies, was created in 2015 to look after LoRaWAN.
+
+Who owns what. The modulation and the name LoRa belong to Semtech. The chips are made by Semtech or under licence; yours is a Semtech SX1262. The LoRaWAN specification is maintained by the LoRa Alliance. MeshCore and Meshtastic are open source projects: anyone can read, change and build them. The radio layer is therefore the only closed part, and researchers have described it well enough to write receivers in software.
+
+
+2. RADIO BASICS
+
+A radio wave is an electric and magnetic field that oscillates and travels at the speed of light. An antenna is a piece of metal that turns a current into such a wave, and the reverse.
+
+FREQUENCY is the number of oscillations per second, in hertz. Ours is 869.618 MHz: almost 870 million per second.
+
+WAVELENGTH is the distance travelled during one oscillation. Ours is 34.5 cm. A good simple antenna measures a quarter of a wavelength, 8.6 cm. Objects much smaller than the wavelength are hardly seen by the wave; objects larger than it cast a shadow. Leaves, raindrops and window panes matter little one by one. A hill, a car or a building matters a lot.
+
+CARRIER: a pure wave at one frequency. It says nothing. To send information, you must change something in it: its strength, its frequency or its phase. That change is the modulation.
+
+BANDWIDTH is the width of the slice of frequencies that the signal occupies. Ours is 62.5 kHz, centred on 869.618 MHz, so it goes from 869.587 to 869.649 MHz. A wider slice carries more bits per second, but it also lets more noise in.
+
+DECIBELS. Radio powers go from watts at the transmitter to a millionth of a billionth of a watt at the receiver. The decibel (dB) expresses a ratio:
+
++3 dB: twice the power
++10 dB: ten times
++20 dB: a hundred times
+-3 dB: half
+-30 dB: a thousandth
+
+The dBm is an absolute power, compared with one milliwatt:
+
+0 dBm: 1 mW
+14 dBm: 25 mW
+22 dBm: 158 mW, the maximum of this device
+27 dBm: 500 mW
+-130 dBm: about what this device can just receive
+
+Between the last value and the 22 dBm of the transmitter there are 152 dB: a ratio of more than a million billion.
+
+NOISE. Anything warmer than absolute zero emits a little radio noise. At room temperature, it amounts to -174 dBm in each hertz of bandwidth. In 62.5 kHz, that makes -126 dBm. The receiver adds its own noise, about 6.5 dB according to the datasheet figures of the SX1262. The result, roughly -119.5 dBm, is the NOISE FLOOR: the level that is there when nobody transmits. In a town it is often higher, because of chargers, screens, motors and other transmitters.
+
+SNR, the signal-to-noise ratio, is the distance in dB between the signal and that noise. For most modulations, it must be well above zero. LoRa works with a negative SNR: with our settings, down to about -10 dB, a signal ten times weaker than the noise.
+
+RSSI is the strength measured by the receiver, in dBm. When a signal is under the noise, the RSSI mostly measures the noise, and the SNR tells you more.
+
+
+3. THE LINK BUDGET OF THIS DEVICE
+
+A link budget is bookkeeping. You start with the transmitted power, add the gains, subtract the losses, and compare what is left with what the receiver needs.
+
+What the receiver needs is its SENSITIVITY: the noise floor, minus the 10 dB that LoRa can go below it at our settings. That gives about -129.5 dBm. Semtech does not publish this exact case, but the same calculation finds the published figures at other settings to within about 1.5 dB.
+
+What the transmitter gives: the chip can send 10 to 22 dBm. This firmware starts at 14 dBm, and you can choose the rest in the MeshCore settings.
+
+What the antennas do. An antenna creates no energy, it only directs it. Its gain is given in dBi, compared with an imaginary antenna that radiates equally in all directions. The drawings of this board show a small spring antenna: a wire wound to fit in the case. LilyGo gives no figure. Small coiled antennas are worse than a full quarter wave; the calculations below assume -3 dBi, that is, half of the power lost. This is a guess, not a measurement.
+
+Between two devices like yours, at 22 dBm:
+
+Transmitter: 22 dBm
+Sending antenna: -3 dB
+Receiving antenna: -3 dB
+Receiver needs: -129.5 dBm
+Allowed loss: 145.5 dB
+
+And at 14 dBm, 8 dB less: 137.5 dB.
+
+What the distance costs. In empty space, the power spreads over a sphere that grows, and the loss at our frequency is:
+
+10 m: 51 dB
+100 m: 71 dB
+1 km: 91 dB
+10 km: 111 dB
+50 km: 125 dB
+
+Each time the distance doubles, 6 dB are lost. Each time it is multiplied by ten, 20 dB.
+
+With 145.5 dB to spend, empty space would allow 520 km. You will never see that on foot, and this is the most important lesson of this guide: distance alone is not what stops LoRa. The ground, the hills, the trees and the walls use up the budget. Between two peaks that see each other, 100 km is possible. In a street full of buildings, all of it can be gone after a few hundred metres.
+
+Keep a MARGIN. The signal varies by 10 dB or more when you move by a few steps, because reflected waves add up or cancel out. A link that has just enough works one time in two. Count on 10 to 20 dB of margin for one you want to rely on.
+
+
+4. HOW A CHIRP CARRIES DATA
+
+A CHIRP is a tone whose frequency slides steadily, like a siren or the call of some birds. An up-chirp rises, a down-chirp falls.
+
+In LoRa, each symbol is one chirp that crosses the whole bandwidth. A SYMBOL is the smallest unit sent: one "letter" of the radio alphabet. With our settings, the frequency climbs through 62.5 kHz in 4.096 ms, and then the next symbol begins. There are 244 symbols per second.
+
+Where is the information? In the starting point. The chirp does not have to start at the bottom of the band. It can start anywhere, climb to the top, jump to the bottom and carry on until it has covered the whole band. Our setting allows 256 different starting points. 256 possibilities is 8 bits: one byte per symbol, before error correction.
+
+The number of bits per symbol is the SPREADING FACTOR, SF. Ours is SF8: 2 to the power 8, or 256 positions. SF7 has 128 positions and SF12 has 4096.
+
+How the receiver reads it. It multiplies what arrives by a chirp that goes the other way. The slope disappears, and each chirp becomes a steady tone, whose pitch gives the starting point. A Fourier transform, the same operation as the spectrum display of a music player, then shows one peak among 256 boxes. The number of the box is the byte.
+
+This is why it works below the noise. The energy of the signal, spread over 4 ms and 62.5 kHz, is gathered into a single box. The noise is random and stays spread over all 256. The advantage is a factor of 256, or 24 dB. A signal 10 dB below the noise comes out some 14 dB above it.
+
+The price is time. Each step of SF doubles the length of the symbol and adds only one bit. It gains 2.5 dB and costs almost twice the airtime:
+
+SF7: works down to -7.5 dB of SNR
+SF8: -10 dB, our setting
+SF9: -12.5 dB
+SF10: -15 dB
+SF11: -17.5 dB
+SF12: -20 dB
+
+Bandwidth is the other knob. Halving it lets in half of the noise, which gains 3 dB, and doubles the duration.
+
+So the settings all trade the same thing: time against sensitivity. Long range is not magic, it is patience.
+
+Chirps have two more qualities. They tolerate a small error of frequency, which happens because no two crystals are identical and because they drift with temperature: the error looks like a shift in time, and the receiver corrects it. And an interference at a single frequency only spoils a small part of each chirp.
+
+
+5. ANATOMY OF A PACKET
+
+Here is what goes on the air, in order, with our settings.
+
+PREAMBLE: 32 identical up-chirps, 131 ms. They carry no data. They say "someone is about to speak", and give the receiver time to notice, to adjust its gain and to align its clock.
+
+SYNC WORD: 2 symbols that identify the family of network. MeshCore uses the value 0x12, the usual one for private networks. LoRaWAN uses 0x34 and Meshtastic 0x2B. A receiver ignores packets that have another value. It is a filter, not a protection: anyone can choose any value.
+
+START MARK: two and a quarter down-chirps. After all those rising tones, a falling one is easy to spot. It says "the data starts exactly here".
+
+HEADER: 8 symbols. It gives the length of the packet, the coding rate, and whether there is a checksum. It is sent with the strongest error correction and has its own small checksum.
+
+PAYLOAD: the bytes of MeshCore, 255 at most.
+
+CRC: 16 bits, a checksum computed over the payload. If it does not match, the packet was damaged and the firmware throws it away. It protects against accidents, not against an attacker.
+
+CODING RATE. To survive damage, LoRa adds extra bits. It is written as a fraction. With 4/5, five bits are sent for each four useful ones. With 4/8, our setting, eight are sent for four. In the usual description of LoRa, 4/5 and 4/6 can only detect an error, while 4/7 and 4/8 can also repair one wrong bit in each group. The frequency, the bandwidth, the spreading factor and the sync word must be the same on both sides. Otherwise there is not a bad reception: there is none at all.
+
+All of this, from the first preamble symbol to the end of the header, takes 181 ms before the first byte of the message.
+
+
+6. TIME ON AIR
+
+Time on air, or airtime, is how long a packet occupies the channel. It is the currency of LoRa: the law limits it, the network shares it, and it uses the battery.
+
+The raw speed is easy to compute: 8 bits per symbol, times 244 symbols per second, times 4/8 for the error correction. That makes 977 bits per second, or 122 bytes per second. Add the preamble and the header, and you get, with the packets of MeshCore:
+
+An acknowledgement, 8 bytes: 0.28 s
+A private message of 40 characters, 54 bytes: 0.64 s
+The same on a channel, with a short name in front, 69 bytes: 0.77 s
+An announcement with a short name, 110 bytes: 1.1 s
+A private message of 160 characters, 182 bytes: 1.7 s
+The largest possible packet, 255 bytes: 2.3 s
+
+These are for a packet that has not passed through a repeater yet. Each repeater adds a byte or more, and sends the whole thing again.
+
+Now compare the same packet of 50 bytes with other settings. The second figure is the weakest signal that can be received, by the same calculation as in chapter 3:
+
+MeshCore in France, SF8, 62.5 kHz: 0.61 s, -129.5 dBm
+MeshCore in the Netherlands, SF7, 62.5 kHz: 0.24 s, -127 dBm
+Meshtastic MediumFast, SF9, 250 kHz: 0.18 s, -126 dBm
+Meshtastic LongFast, SF11, 250 kHz: 0.64 s, -131 dBm
+Meshtastic LongModerate, SF11, 125 kHz: 2.0 s, -134 dBm
+LoRaWAN, SF7, 125 kHz: 0.10 s, -124 dBm
+LoRaWAN, SF12, 125 kHz: 2.3 s, -136.5 dBm
+
+There is no best setting. Ours takes about the time of LongFast and is 1.5 dB less sensitive, but it occupies a quarter of the bandwidth. MediumFast is more than three times faster than ours and 3.5 dB less sensitive.
+
+Airtime grows with length, so short messages are not only polite: they are more likely to arrive, because a collision has less time to happen.
+
+
+7. SHARING THE CHANNEL
+
+All the MeshCore devices of the region use the same frequency. The radio cannot listen while it transmits.
+
+A COLLISION happens when two packets overlap at a receiver. With the same settings, both may be lost. But if one arrives stronger by a few dB, the receiver often follows it and ignores the other: this is the CAPTURE EFFECT. A near device therefore wins against a far one, which saves many packets.
+
+The HIDDEN NODE is the classic trap. Alice and Hugo both hear the repeater on the hill, but not each other. Each one finds the channel free, both transmit, and the repeater receives a mixture. Listening first does not help them.
+
+Packets with other spreading factors or bandwidths have chirps of another slope. To our receiver they look almost like noise. We say that they are nearly orthogonal. Nearly: a strong and close one still hides a weak one.
+
+LISTENING FIRST. Before it transmits, this device checks whether a packet is arriving. If so, it waits a random time, between a tenth and a third of a second or so, and tries again. After 4 seconds of a busy channel it transmits anyway, like the original MeshCore firmware.
+
+CAD, for channel activity detection, is a special function of the chip: it looks for chirps for a few symbols and says whether there are any, even below the noise. An ordinary measure of strength cannot do that, since the signal may be weaker than the noise. MeshCore can use CAD before it transmits; it is an option, off by default, and this firmware does not use it. It stays in reception all the time and looks for preambles instead.
+
+DUTY CYCLE is the share of time spent transmitting. The law sets a limit of 10%, see chapter 11. The network cannot live with everyone at 10%: ten such devices would fill the channel by themselves. In a mesh, one flooded message is repeated by every repeater that hears it, so a single message can occupy the channel for many times its own duration.
+
+
+8. RANGE: WHAT STOPS THE SIGNAL
+
+THE HORIZON. At this frequency, waves go almost straight. The Earth is round, and even on a perfect plain or at sea it ends up in the way. The air bends the waves down a little, which helps. A simple formula gives the distance in kilometres: 4.12 times the square root of the height in metres, for each end, then add the two.
+
+Two people standing, device at 1.5 m: 10 km
+One person and a repeater at 30 m: 28 km
+One person and an antenna 300 m above the surroundings: 76 km
+One person and a summit 1000 m above: 135 km
+
+THE FRESNEL ZONE. A radio wave is not a laser beam. It needs room around the straight line: a long cigar shape, widest in the middle. If the ground, trees or roofs enter it, part of the energy arrives out of step and is lost, even if you can see the other end with your eyes. Radius in the middle, at our frequency:
+
+Over 100 m: 3 m
+Over 1 km: 9 m
+Over 5 km: 21 m
+Over 10 km: 29 m
+Over 20 km: 42 m
+
+The usual rule is to keep at least 60% of this radius clear. For 5 km between two people, that would be 12 m, which is why flat ground is so bad. Close to the ground, doubling the distance costs about 12 dB instead of 6.
+
+BUILDINGS. Each wall takes its share; concrete with steel bars, metal and coated windows are the worst. Go near an ordinary window, or outside. In a street, the signal mostly arrives by bouncing off facades or over the roofs.
+
+TREES. A wet, leafy wood absorbs a lot. A classic formula, Weissberger's, gives at our frequency, on top of the loss due to distance:
+
+10 m of trees: 4 dB
+50 m: 13 dB
+100 m: 19 dB
+200 m: 29 dB
+400 m: 43 dB
+
+So a hundred metres of dense wood between you and the other person costs as much as multiplying the distance by nine in open space. A clearing, or the edge of the wood, changes everything.
+
+VALLEYS AND RIDGES. A mountain stops the wave. A little passes over a sharp ridge, because waves bend slightly around edges, but the loss is heavy as soon as you are deep in the shadow. In a closed valley you may reach nobody, and hear a distant repeater from the pass.
+
+YOUR BODY is mostly salted water: it absorbs. A device in a backpack, against your back, radiates well behind you and badly in front. A metal bottle next to it is worse.
+
+POLARISATION is the direction in which the wave vibrates. It follows the antenna: vertical wire, vertical wave. Two antennas held at right angles lose a lot. Repeater antennas are nearly always vertical. The coil in this device is too small to have a perfect direction, but turning the device can still make a difference. See exercise 5.
+
+WEATHER. Rain and fog hardly matter at this frequency; wet leaves do. On some days, layers of warm and cold air guide the waves far beyond the horizon, mostly over the sea.
+
+HONEST ORDERS OF MAGNITUDE. These come from standard models (Okumura-Hata for towns and countryside, reflection on flat ground for two people), with 22 dBm and our guess for the antennas. They are averages: half of the places are worse.
+
+To a repeater with its antenna at 30 m, in a city: 2 to 4 km
+The same in a suburb: 3 to 7 km
+The same in open country: 10 to 20 km
+Two people on open, flat ground: 2 km comfortably, 6 km with luck
+Two people in a town or a forest: hundreds of metres
+From a summit to a repeater in sight: tens of kilometres
+
+At 14 dBm, divide by about 1.6 near the ground.
+
+RECORDS, for dreaming. In 2020, a LoRaWAN tracker under a balloon at 38 km of altitude was received at 832 km, with 25 mW. In 2023, a tracker on a fishing boat off Portugal was received in the Canary Islands, 1336 km away, at sea level. The longest ground link listed by the Meshtastic project is 354 km, in Argentina, with good antennas on high places. They say what the modulation allows, not what a coiled antenna in a bag does.
+
+
+9. GETTING MORE RANGE
+
+The case is closed, the antenna is small, and the settings are common to the whole network. There is still a lot to do, in this order.
+
+Climb. A bump, a pass, a balcony, the upper floor.
+
+Get out into the open: away from the wall, the car, the trees. A few steps are often enough, because the signal has holes and peaks every few tens of centimetres. If it fails, move by one metre and try again.
+
+Take the device out of the bag. Hold it upright, away from your body, at arm's length or above your head, with your hand at the bottom. Turn towards the other person.
+
+Raise the power to 22 dBm in the MeshCore settings. Going from 14 to 22 dBm gains 8 dB: the distance is multiplied by 2.5 in open space and by 1.6 near the ground. The chip then draws about 118 mA instead of 45 during the transmission, but only during it. Remember that it only helps in one direction: people hear you better, you do not hear them better.
+
+Send short messages.
+
+Agree on times: "I listen at 12:00 and at 18:00, from a high place."
+
+What does not help: changing the spreading factor alone. You might gain 2.5 dB per step and would lose everyone, since nobody else would be on your settings.
+
+Do not open the case to add an antenna without knowing what you are doing. If the antenna wire comes off, the power returns to the amplifier, and it can be damaged.
+
+And a safety note. This device is not a rescue beacon. In the mountains, the emergency number is 112, by phone, and a LoRa message proves nothing until someone has answered it.
+
+
+10. OUR SETTINGS, ONE BY ONE
+
+They are the MeshCore preset called "EU/UK (Narrow)". It is the one that the French community recommends: a European list of settings, which refers to MeshCore France and was checked in November 2026, gives exactly these values.
+
+Frequency: 869.618 MHz. In the most generous part of the European band, near its upper edge, away from the middle, which is used by LoRaWAN gateways.
+
+Bandwidth: 62.5 kHz. Narrow. Little noise gets in, and little room is taken.
+
+Spreading factor: 8. 256 positions, one byte per symbol, received down to -10 dB of SNR.
+
+Coding rate: 4/8. Half of the bits are there for repairs. It is robust but doubles the length of the data.
+
+Preamble: 32 symbols, which is what MeshCore uses at SF8. Longer than the minimum, to be noticed more reliably.
+
+Sync word: 0x12.
+
+CRC: on. A packet without one is refused.
+
+Power: 14 dBm by default, 10 to 22 on request.
+
+Reception gain: "boosted". The chip draws a little more (5.3 mA instead of 4.6, at the setting for which the datasheet gives a figure) and hears a little better.
+
+A word about the edges. The signal goes from 869.587 to 869.649 MHz, and the band stops at 869.650. Less than 1 kHz is left. It fits, thanks to the temperature-controlled oscillator of the board, but nobody should move this frequency up "a little".
+
+Not all of Europe does the same. The Netherlands moved to SF7 with a coding rate of 4/5 on 9 May 2026, on the same frequency, because their network was saturated; other countries and some regions made similar choices. If you travel and hear nothing, this is the first thing to suspect. This firmware has no page to change these settings: they are fixed when it is built.
+
+
+11. THE LAW IN FRANCE
+
+This is a summary to help you understand, not legal advice.
+
+The frequencies belong to the State, and some of them are open to all without a licence, on conditions. The conditions come from Arcep, the French regulator, which applies European decisions. ANFR, another agency, checks the use of the spectrum and handles interference. The text is decision 2014-1263, amended several times; the table used here is the one of decision 2021-1589. For the band from 869.4 to 869.65 MHz it says:
+
+Use: "non-specific short-range devices", so any use.
+Power: 500 mW ERP at most.
+Occupation: 10% at most, or an equivalent technique for sharing the spectrum.
+
+ERP, effective radiated power, compares the antenna with a simple dipole. 500 mW is 27 dBm. This device sends 22 dBm into a small antenna: it is far below, about 17 dBm ERP with our guess. There is no way to exceed the limit with it.
+
+The 10% is counted over any period of one hour: 360 seconds in total. The firmware does it for you. It adds up the airtime of the last sixty minutes, minute by minute, refuses to transmit beyond the limit, and remembers the count after a restart. Within this limit you could send more than 500 private messages of 40 characters in an hour. You will annoy the network long before you break the law.
+
+No licence and no fee. In return, no protection: if a neighbour's equipment interferes with you within the rules, you have to accept it, and you must not disturb the authorised services.
+
+ENCRYPTION is allowed here. In France the use of cryptography has been free since the law of 21 June 2004. The ban on secret messages that you may have read about concerns radio amateurs, who have other frequencies, other powers and an exam.
+
+THE NEIGHBOURS. The band is narrow, and around it the rules change quickly:
+
+868.0 to 868.6 MHz: 25 mW, 1%. The usual LoRaWAN sensors.
+868.7 to 869.2 MHz: 25 mW, 0.1%.
+869.2 to 869.4 MHz: 10 mW, channels of 25 kHz, only for alarms, including the ones that elderly people wear.
+869.4 to 869.65 MHz: 500 mW, 10%. MeshCore, Meshtastic, LoRaWAN gateways and various remote controls.
+869.65 to 869.7 MHz: 25 mW, 10%, only for alarms.
+869.7 to 870 MHz: 5 mW.
+
+This explains why everyone crowds into these 250 kHz: twenty times the power and ten times the airtime of the usual LoRaWAN channels. It also shows why you must not overflow: next door, somebody's alarm is listening. New rules were in public consultation in September 2026; the draft keeps this band unchanged.
+
+ABROAD. The same band exists in the European Union, because the rules are harmonised. In America, 869 MHz is not a free band at all: do not transmit there with this device.
+
+
+12. MESHCORE: WHO IS WHO
+
+MeshCore is a free protocol and firmware. Scott Powell wrote its first version during the winter holidays of 2024 to 2025, and the first test messages went on the air in January 2025. Its central idea: only a few well-placed devices repeat, and once a path is known, a private message follows it instead of being shouted everywhere.
+
+There are several kinds of NODES. A node is any device of the network.
+
+COMPANION, also called chat node: a person. It sends and receives, it does not repeat. This is what your device is: leaving it on does not help the network.
+
+REPEATER: a box on a roof or a hill that passes on the packets of others.
+
+ROOM SERVER: a small message board. It keeps the messages, and people who were absent can fetch them later.
+
+SENSOR: sends measurements.
+
+IDENTITY. The first time it starts, your device draws a random private key and computes a public key from it. The public key, 32 bytes, is your real address. Your name is only a label: two people can both be called Alice, which is why the app shows the first characters of the key.
+
+ANNOUNCEMENTS. Nobody can write to you privately without your public key. An announcement, or "advert", publishes it: key, date, name, type of device, and a signature that proves that the sender owns the key. It can contain a position. Yours does not.
+
+An announcement is repeated by the network, takes about a second of airtime each time, and is useful once. Send one when you arrive somewhere or when a friend has to add you, not every hour. Your device never sends one by itself.
+
+CONTACTS. When an announcement from a person arrives, your device adds the contact. It keeps 100. When the list is full, the one that has been silent for the longest time leaves, except the people you have written to.
+
+CHANNELS. A channel is a shared key. Whoever has the key reads and writes. There are three kinds:
+
+Public: its key is printed in the documentation of MeshCore.
+Channels with a #: the key is computed from the name, with SHA-256. If you know the name "#hikes", you have the key. It is a meeting place, not a secret.
+Private channels, with a random key exchanged by other means, a QR code for example. The app of this device does not offer them.
+
+On a channel there is no proof of who is speaking: the name is just text at the start of the message.
+
+
+13. MESHCORE: A MESSAGE TRAVELS
+
+Alice writes to Hugo for the first time. Two repeaters are between them.
+
+FLOOD. Alice's device does not know the way. It sends the message in "flood" mode. Each repeater that hears it for the first time adds its own mark to the packet, the first byte or bytes of its key, waits a short random time and repeats it. Every device remembers a fingerprint of the recent packets, so that each repeater repeats once only.
+
+Hugo's device receives it, perhaps several times by several ways. The first to arrive wins. The list of marks says by which way it came.
+
+THE PATH COMES BACK. Hugo's device answers with a packet that contains two things: the acknowledgement, and the path that worked. When Alice's device receives it, it writes "delivered" and remembers the path. It then sends the opposite path to Hugo in the same way.
+
+DIRECT, in MeshCore, means "by a known path", not "without a repeater". The next message is not flooded. It carries the list of repeaters to use, and only those pass it on, one after the other. Everyone else stays quiet. This is what makes MeshCore economical: in a network of a hundred repeaters, a private message uses two or three of them.
+
+ACKNOWLEDGEMENT. It is a short fingerprint computed from the date, the text and the key of the sender. Only somebody who has decrypted the message can compute it. "Delivered" therefore means that Hugo's device has received and decrypted the message. It does not mean that Hugo has read it.
+
+WHEN IT FAILS. Your device waits for the acknowledgement for a time that depends on the length: about 11 seconds for a flooded message of 40 characters, and 27 for one of 160. It tries three times in all. If it had a path, the third attempt forgets it and floods again, because the network may have changed: you have moved, a repeater is off. After that, the message is marked "not confirmed". It may still have been received: perhaps only the acknowledgement was lost.
+
+CHANNELS are always flooded, and there is no acknowledgement: who would send it? "Sent" means that your radio has transmitted, and nothing more. "Repeated by 2" means that your device then heard two repeaters pass the message on: a good sign, and a minimum, since you do not hear them all.
+
+LIMITS. A path can hold 64 bytes, so about sixty repeaters with marks of one byte, or 32 with two. In practice, the owners of repeaters set lower limits. The settings recommended in France stop messages without a region after 5 repeaters.
+
+REGIONS. A flooded message can carry the name of a region, in a coded form. The app offers two choices, in Status, Settings:
+
+Region: None, the default. No region, one byte per repeater. All repeaters understand it, but where the French recommendations are followed, they stop it after 5 repeaters.
+Region: France (#fr). What you flood carries the code of "#fr", and two bytes per repeater, which confuses them less often. It can go further. But a repeater that does not know this region, or whose firmware is older than 1.14, drops it.
+
+You receive the same things with both. Messages that follow a known path carry no region. If nothing gets through with France, go back to None; abroad, use None.
+
+
+14. MESHCORE: PACKETS AND ENCRYPTION
+
+THE PACKET. MeshCore puts very little around the message:
+
+1 byte: the type of packet, the way it is routed, the version
+4 bytes, only if a region is used
+1 byte: the number of marks in the path, and their size
+0 to 64 bytes: the path
+up to 184 bytes: the content
+
+The content of a private message is:
+
+1 byte: the first byte of the key of the recipient
+1 byte: the first byte of the key of the sender
+2 bytes: the authentication code
+the rest: encrypted date, attempt number and text
+
+One byte to say who it is for! With 256 possible values, two people often share the same one. It does not matter: the device tries the key of each contact that matches, and only the right one gives a correct authentication code. The gain is 62 bytes per message, half a second of airtime.
+
+THE KEYS. Your key pair is of the Ed25519 type. From your private key and Hugo's public key, your device computes a secret number. From his private key and your public key, his device computes the same one. Nobody else can. This is the Diffie-Hellman exchange. The secret then encrypts the messages with AES-128, and a code based on SHA-256 (HMAC) proves that they were not changed.
+
+The limits, as read in the source code:
+
+The secret between two people never changes. There is no forward secrecy: whoever records the traffic today and steals one of the private keys in five years reads everything.
+
+AES is used block by block (ECB mode), without a random number. The date at the start makes the first block, which holds the first 11 bytes of the text, different each time. But if the same 16 bytes fall in the same position in a later block, the encrypted result is the same. An observer cannot read them, but can notice the repetition.
+
+The authentication code has 2 bytes: one chance in 65,536 for a random forgery to pass. It is weak by the standards of the Internet, but every byte costs airtime.
+
+A channel has only one key for all. Any member can write under any name.
+
+WHAT IS VISIBLE TO WHOM
+
+To anyone with a receiver: that a packet exists, its strength, its length, its type, one byte of the sender and of the recipient, the repeaters used. Announcements are completely in clear: name, full key, date, and position if there is one.
+
+To those who have the channel key: the text and the name. For Public and the # channels, consider that this is everyone.
+
+To repeaters: the same as anyone. They pass on private messages without being able to read them.
+
+To the recipient of a private message: everything.
+
+This is good protection against a curious neighbour. It is not made for people whose life depends on secrecy.
+
+
+15. THIS FIRMWARE AND ITS APP
+
+This firmware contains the core of MeshCore itself. For others you are an ordinary companion.
+
+WHAT IT DOES
+Private messages with acknowledgement, retries and learned paths.
+The Public channel and # channels, 8 in all.
+Announcements, on request.
+The region France, if you choose it.
+The list of the devices heard, and link tests.
+Reception while the device sleeps.
+The legal airtime, counted over a sliding hour.
+
+WHAT IT DOES NOT DO
+Repeat the packets of others.
+Send your position by itself. "Send my position", in the GPS app, writes an ordinary message, after showing you the text.
+Private channels with a random key, rooms, telemetry, remote administration of repeaters.
+Connect to a phone: there is no Bluetooth link with the MeshCore phone app.
+Other regions, and other radio settings.
+
+READ ONLY. As long as you have not accepted transmission, nothing leaves the device, not even acknowledgements. You receive the channels normally. Someone who writes to you privately will see a failure, even though you have read the message.
+
+THE STATES OF YOUR MESSAGES
+Waiting to be sent: the channel is busy, or another message is going out.
+Sent: transmitted. For a channel, this is the end, with "repeated by" if repeaters were heard. For a contact, the acknowledgement is still expected.
+Delivered: the device of your contact has confirmed.
+Not confirmed: three attempts, no acknowledgement. Tap the message to send it again.
+Not sent: the radio could not transmit, for example because the channel stayed busy for a minute. Tap it too.
+
+THE NODES TAB lists the people, repeaters, room servers and sensors heard, 100 at most, by age. MeshCore has no "online" status: the only truth is "last heard at such a time". When a packet has come through a repeater, the signal shown is that of the last repeater, not of the person.
+"Good" is an SNR of 0 dB or more, "fair" goes down to -6, and "weak" is below. Reception stops at about -10.
+"Search nearby" sends one short packet, every 30 seconds at most; the repeaters and sensors within direct range may answer.
+"Test the link", for a repeater, a room server or a sensor, sends a packet there and back and gives the signal both ways. Many room servers never answer. For a person, it is a flooded request that most devices, yours included, refuse: send a message instead.
+
+THE STATUS TAB
+"Received since the start" counts the packets that arrived intact, even those that are not for you, and the damaged ones. If the first number grows, your reception works.
+"Last one: -95 dBm" is the RSSI of the last packet. Near -50, the transmitter is in the room. Around -90, comfortable. Below -115, at the limit.
+"Background noise" is the noise floor of chapter 2. In 62.5 kHz it cannot be much below -120 dBm; much higher, something near you is making noise.
+"Airtime used in the last hour" is out of the 360 seconds allowed. When half of it is used, acknowledgements stop, so that other people cannot use up your share by writing to you. Near the end, new messages are refused until time passes.
+
+BATTERY. Listening costs more than speaking, because it never stops: the radio and the processor wait for packets all day. See "Battery life" in the user guide. If nobody is expected to write, turn the radio off in Settings.
+
+
+16. MESHTASTIC
+
+Meshtastic is the older and better known of the two, started by Kevin Hester in 2020.
+
+EVERYBODY REPEATS. By default, each device passes on what it hears. To avoid chaos, a device first waits a moment, and stays quiet if another one repeats before it. Distant devices, which hear the message weakly, go first, because they carry it further. The number of jumps is limited: 3 by default, 7 at most.
+
+Since version 2.6, private messages also learn: after a first exchange, only the chosen relay for the next jump passes them on.
+
+LOTS OF AUTOMATIC TRAFFIC. Position, battery, information about the device: devices send them regularly by themselves. It fills the channel in large towns.
+
+PRESETS. Instead of asking for SF and bandwidth, Meshtastic gives names. In Europe:
+
+ShortFast: SF7, 250 kHz, 10.9 kbit/s
+MediumFast: SF9, 250 kHz, 3.5 kbit/s
+MediumSlow: SF10, 250 kHz, 1.95 kbit/s
+LongFast: SF11, 250 kHz, 1.07 kbit/s, the default
+LongModerate: SF11, 125 kHz, 0.34 kbit/s
+NarrowSlow: SF8, 62.5 kHz, 1.3 kbit/s, more recent
+
+In France the Gaulix community recommends LongModerate, centred on 869.4625 MHz, for most of the country.
+
+ENCRYPTION. Channels use AES with a shared key. The default key is public, like that of our Public channel. Private messages use a stronger scheme than MeshCore: X25519 and AES-256-CCM. The header stays in clear, with the full numbers of the sender and the recipient, 4 bytes each: an observer can see who writes to whom more precisely than with MeshCore.
+
+WHY THEY DO NOT UNDERSTAND EACH OTHER. There are four barriers, one behind the other:
+
+1. The radio settings differ. The receiver does not even see that there is a packet.
+2. The sync word differs, 0x12 against 0x2B. The packet is ignored.
+3. The format of the packets differs. The bytes would make no sense.
+4. The keys and the cryptography differ.
+
+
+17. "MEDIUM_FAST ON OUR 869.3 MHZ"
+
+A sentence seen on a Parisian forum: "Maintenant c'est MEDIUM_FAST sur notre 869.3MHz Parisien". That is: now it is MEDIUM_FAST on our Parisian 869.3 MHz.
+
+WHAT IT MEANS. MEDIUM_FAST is the technical name of the Meshtastic preset MediumFast: SF9, 250 kHz, coding rate 4/5. The sentence therefore concerns Meshtastic, not MeshCore. The group in Paris has left a slower preset for this one.
+
+WHY THEY DID IT. There are many devices in Paris, and with everyone repeating, the channel was full. The same packet of 50 bytes takes 0.64 s with LongFast and 0.18 s with MediumFast: three and a half times less. They pay 5 dB of sensitivity, which matters little when the next device is three streets away. The Meshtastic project itself has advised, since April 2025, leaving LongFast in dense networks of more than about 60 devices.
+
+IS IT TRUE TODAY? Yes, according to two sources: a comment on LinuxFr in May 2026, and the site ism868.fr, which describes how the band is used in France. It says that Paris uses Medium Fast locally, over the whole band, while the Gaulix community recommends LongModerate elsewhere.
+
+AND THE 869.3? This part is a puzzle. I found no published source for it. Let us do the sum. MediumFast is 250 kHz wide, and the permitted band is exactly 250 kHz wide, from 869.4 to 869.65. There is only one place where it fits: centred on 869.525 MHz, which is what Meshtastic uses by default in Europe. Centred on 869.3, it would cover 869.175 to 869.425 MHz, that is, mostly the channels reserved for alarms, limited to 10 mW. That would be forbidden.
+
+It is probably a slip or a loose way of naming the band. Older advice on French forums to enter 869.4 by hand may also have left a trace. If you want to join them, ask for the exact figure, and be careful if the answer is really 869.3.
+
+CAN THIS DEVICE JOIN? No, and changing the frequency would not be enough:
+
+The spreading factor would have to go from 8 to 9.
+The bandwidth from 62.5 to 250 kHz.
+The sync word from 0x12 to 0x2B.
+Then the Meshtastic packet format, its keys and its rules for repeating would have to be added: another protocol, a large piece of software. And the radio can only listen to one of the two at a time.
+
+WHAT IT WOULD TAKE. The simple solution is a second, small device with Meshtastic. The other is to install Meshtastic on this one: the project lists this board, H752-01, among the supported devices. The chip and the antenna are the right ones. But it would replace this whole firmware, with the books, the maps and MeshCore. Make a full backup first, as explained in the README, since your MeshCore identity is in the internal memory.
+
+DO THEY DISTURB US? A little. Their signal covers our channel. Its chirps have another slope, so to us it is only noise, and only a quarter of its power falls into our 62.5 kHz. A Meshtastic device in the next room can hide a weak MeshCore packet.
+
+
+18. LORAWAN AND OTHER USES
+
+LoRa is also used to read water and gas meters, to watch soils and car parks, to track animals and boats, and to fly drones. Much of this goes through LoRaWAN.
+
+LoRaWAN has the shape of a star, or rather of many overlapping stars. A sensor sends a few bytes; all the gateways that hear it send them over the Internet to a server, which removes the duplicates. The sensor sleeps the rest of the time, and its battery can last for years. After each transmission it opens two short listening windows for a possible answer.
+
+In Europe the sensors usually transmit on 868.1, 868.3 and 868.5 MHz and some others. The gateways also answer on 869.525 MHz, in the middle of our band, with a width of 125 kHz: up to 869.5875 MHz. Our channel begins at 869.5868. They almost touch, but do not overlap.
+
+
+19. SECURITY AND PRIVACY
+
+LISTENING. Radio goes everywhere, and a receiver leaves no trace. Assume that everything you transmit is recorded. A receiver for amateur use costs a few tens of euros, and software decodes LoRa. What protects the content is encryption; nothing hides the fact that you are transmitting. Some MeshCore users also connect their device to the Internet and publish what they hear on maps.
+
+DIRECTION FINDING. A transmitter can be located. With a directional antenna and some walking, an amateur can do it. The more you transmit, the easier it is.
+
+REPLAY. An attacker can record a packet and send it again later, without understanding it. For announcements, the device refuses a date that is not newer than the last one. For messages, it recognises recent packets and a message that it already has with the same date. An old message that you have deleted could in theory reappear.
+
+IDENTITY THEFT. Anyone can call themselves Alice. Compare the start of the key the first time, face to face. A private conversation is then tied to the key.
+
+JAMMING. A stronger transmitter on the same frequency prevents everything, and there is no defence other than moving. It is illegal: in France, up to six months in prison and a fine of 30,000 euros.
+
+LOSS. Whoever holds the device can read your messages, and has your key. The storage is not encrypted. If it is lost or stolen, warn your contacts and have them delete the old contact.
+
+GOOD HABITS
+No home address, no holiday dates on Public.
+Think before you send your position to a channel: it is a public place.
+A neutral name rather than your full name.
+Turn transmission off if you only want to listen.
+
+
+20. EXERCISES
+
+You will need a second MeshCore device for most of them, and a friend.
+
+1. Is anything there? Turn the radio on, choose read only, put the device near a window for an hour, then look at "Received since the start" in the Status tab of MeshCore. If it is more than zero, there is a network around you. If not, try again from a high place before you conclude anything.
+
+2. Calculate, then check. Note "Airtime used in the last hour". Send one message of 40 characters on a channel: the figure should rise by about 0.8 s. Send one of the maximum length: about 1.7 s more.
+
+3. The walk. Your friend stays at a window with a device. Walk away and send "1", "2", "3" every 200 m, noting where you are. Where does the first failure happen? Walk 20 m further and try again: failure is rarely a clean border.
+
+4. Body and bag. At a distance where it just works, send five messages facing your friend and five with your back turned, the device against your chest. Then five from inside the bag.
+
+5. Turn it. In the same place, send with the device upright, flat, then on its side. Compare the RSSI on the other device.
+
+6. Height. In the same street, compare the pavement with the third floor.
+
+7. The wood. Choose a path that enters a forest. Compare 100 m of trees with 100 m of meadow, and with the list in chapter 8.
+
+8. Power. Test the link to a distant repeater, without another one in between, at 14 dBm, then at 22. "It hears you" should gain about 8 dB, and "You hear it" nothing. Explain why.
+
+9. Watch the path being learned. Write to a contact who is beyond a repeater. The first message is flooded, the second goes by the path. The second is usually delivered faster.
+
+10. None or France? On a channel, send one message with each region and compare "repeated by". Repeat it: chance plays a part.
+
+
+21. QUESTIONS AND ANSWERS
+
+I hear nothing at all. Is it broken?
+Probably not. There may be no MeshCore device within range, which is common away from large towns. Check that the radio is on in Settings, try "Search nearby", and try from a height.
+
+I receive messages, but nobody gets mine.
+Is transmission on? Then it is often a question of balance: the repeater on the hill transmits with more power and a better antenna than you. You hear it, it does not hear you. Raise the power, climb, go outside.
+
+"Delivered": has it been read?
+No. The device has received it.
+
+"Not confirmed": has it been lost?
+Not for certain. The confirmation may have been lost on the way back.
+
+Can I send pictures?
+No. A photo of 100 kB would take more than three hours of your legal allowance, and block the whole region.
+
+How many people can use the network?
+There is no simple figure. The channel carries about ninety short messages per minute if they follow each other perfectly, and collisions start to hurt long before that. Each repeater uses one more slot.
+
+
+22. GLOSSARY
+
+ACK: acknowledgement, a short packet that confirms reception.
+Advert, announcement: packet that publishes a name and a public key.
+Airtime: how long a packet occupies the channel.
+Bandwidth (BW): width of the frequencies used; 62.5 kHz here.
+CAD: detection of chirps by the chip, before transmitting.
+Capture effect: the stronger of two packets survives a collision.
+Chirp: tone whose frequency slides.
+Coding rate (CR): share of useful bits; 4/8 here.
+Companion: MeshCore device used by a person.
+CRC: checksum against transmission errors.
+dB: logarithmic ratio; +3 doubles, +10 multiplies by ten.
+dBi: gain of an antenna compared with an ideal point.
+dBm: power compared with 1 mW.
+Direct: in MeshCore, along a known path.
+Duty cycle: share of the time spent transmitting.
+ERP: power really radiated, compared with a dipole; EIRP is the same compared with an ideal point, 2.15 dB more.
+Flood: a packet that every repeater repeats once.
+Fresnel zone: space to keep clear around the straight line.
+Hop: one jump from a radio to the next.
+Link budget: sum of the gains and losses of a link.
+Mesh: network in which devices pass on the packets of others.
+Noise floor: level received when nobody transmits.
+Preamble: chirps that announce a packet.
+Region: label that limits how far a flooded MeshCore message goes.
+Repeater: node that passes on packets.
+RSSI: received strength, in dBm.
+Sensitivity: weakest signal that can be received.
+SNR: signal compared with noise, in dB; can be negative with LoRa.
+Spreading factor (SF): bits per symbol; 8 here.
+Symbol: one chirp; 4.096 ms here.
+Sync word: number that separates families of networks.
+TCXO: oscillator that corrects itself with the temperature, for a precise frequency.
+
+
+23. SOURCES
+
+Semtech, SX1261/2 datasheet, revision 1.2: sensitivity, SNR limits, airtime formula, current, power.
+
+MeshCore, source code and documentation, commit 0ec9083 of December 2026: github.com/meshcore-dev/MeshCore. In particular packet_format.md, payloads.md, faq.md and cli_commands.md.
+
+MeshCore, list of presets: api.meshcore.nz/api/v1/config
+
+MeshCore settings per country, with the French section: meshcore-info.eu, which refers to meshcore.fr. Read in December 2026.
+
+MeshCore blog, "The year in review", December 2025: blog.meshcore.io
+
+Dutch MeshCore community, leaflet about the change to SF7, May 2026.
+
+Meshtastic, documentation and source code: meshtastic.org/docs (radio settings, encryption, mesh algorithm, range tests, list of devices).
+
+Gaulix, the French Meshtastic community: gaulix.fr
+
+ISM France Coordination Centre: ism868.fr, as quoted by search engines.
+
+LinuxFr, discussion on mesh networks, May 2026: linuxfr.org
+
+Arcep, decision 2021-1589, amending 2014-1263, and the public consultation of September 2026 on short-range devices: arcep.fr
+
+ANFR, leaflets on jammers and interference: anfr.fr. ANSSI, on the use of cryptography: cyber.gouv.fr
+
+Semtech blog, "A brief history of LoRa", for the origins.
+
+The Things Network: distance records of 2020 and 2023, and European frequency plan.
+
+LilyGo, drawings of the T5 E-Paper S3 Pro: github.com/Xinyuan-LilyGO
+
+M. Weissberger, 1982, for the loss in trees. Okumura and Hata, for the range in towns and in the country.
+
+This firmware: src/mesh/radio_plan.h for the settings, and src/mesh for the rest.
