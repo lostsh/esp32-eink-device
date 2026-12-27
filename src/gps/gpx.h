@@ -5,6 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -23,6 +24,9 @@ struct TrackPoint {
 class GpxWriter {
  public:
   void begin();  // another track; what was not written is forgotten
+  // Continues a file left open by a restart or a power cut. Gives its points, then the next ones follow them.
+  // False if it cannot be continued: call begin(), whatever was given.
+  bool reopen(const std::string &path, const std::function<void(const TrackPoint &)> &each);
   void add(const TrackPoint &point);
   void close() { closing_ = true; }  // no more points: tidy up once everything is written
   bool busy() const { return !points_.empty() || (closing_ && sealed_); }

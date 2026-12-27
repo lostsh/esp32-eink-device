@@ -35,12 +35,15 @@ enum class Recording : uint8_t { Idle, Active, Paused };
 struct Track {
   Recording state = Recording::Idle;
   std::string file;             // "/tracks/2026-12-25_1405.gpx"; kept after stop(), empty if there was none since boot
-  const char *error = nullptr;  // recording in trouble (SD card removed or full), otherwise nullptr
+  const char *error = nullptr;  // recording in trouble (SD card removed or full), or see notResumed()
   uint32_t points = 0;
   uint32_t distanceM = 0;
   uint32_t ascentM = 0, descentM = 0;
   uint32_t durationS = 0;  // pauses excluded
   uint32_t movingS = 0;
+
+  // After a restart, the recording could not go on. `error` says why; `file` has what was recorded before.
+  bool notResumed() const { return state == Recording::Idle && error && !points; }
 };
 
 struct Point {
@@ -79,6 +82,8 @@ uint32_t revision();  // changes at most once per second, whenever status() chan
 Status status();
 // Shape of the current or last track, simplified to at most `max` points.
 std::vector<Point> shape(size_t max);
+// Where shape() starts. False if the track has no point yet.
+bool trackStart(double *latitude, double *longitude);
 
 // Recording turns the GPS on if needed, and starts even without a position: the first point waits for one.
 Result start();
@@ -92,7 +97,7 @@ bool satelliteTime(time_t *utc);
 // --- Called by main.cpp and power.cpp only ---
 void begin();
 void update();      // in loop(): serial port, engine, file
-void flush();       // writes whatever is pending, before a power-off
+void flush();       // right before a restart: writes everything; the recording goes on after it
 uint32_t idleMs();  // time until update() is needed again: 0 busy, UINT32_MAX when off
 
 const char *describe(Result result);

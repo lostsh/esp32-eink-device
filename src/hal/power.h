@@ -57,6 +57,9 @@ void off();
 // Same precautions, then restarts.
 void restart();
 
+// True after several restarts in a row that nobody asked for: what is read at every boot may be the cause.
+bool unstable();
+
 // --- Called by main.cpp and hal.cpp only ---
 // Very start of setup(): board powered off through deep sleep, woken to see whether USB is gone.
 void resumeOff();

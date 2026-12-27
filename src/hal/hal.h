@@ -17,6 +17,7 @@ struct Status {
   bool radio = false;
   const char *touch = nullptr;  // name of the detected controller, nullptr if none
   uint32_t sdSizeMb = 0;
+  uint32_t sdStarts = 0;  // the files opened before the last one no longer exist
 };
 
 struct Battery {
@@ -45,7 +46,7 @@ struct BusTest {
 // Initializes all the hardware, including the display and LVGL input.
 void begin();
 const Status &status();
-bool mountSd();  // if there was no card so far; blocks for more than a second if there is still none
+bool mountSd();  // true if the card answers, or answers again; blocks for more than a second if there is none
 
 Battery battery();
 RadioStats radioStats();

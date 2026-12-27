@@ -31,8 +31,13 @@ class Engine {
   uint32_t revision() const;
   Status status() const;  // `power` is filled in by the caller
   std::vector<Point> shape(size_t max) const;
+  bool trackStart(double *latitude, double *longitude) const;
 
   Result start(uint32_t nowMs);
+  // After a restart: goes on with the track of this file, active or paused. `offS`: how long the device was off,
+  // negative if unknown. False if it cannot be continued, or if it was active and off for long.
+  bool reopen(const std::string &path, bool paused, int64_t offS, uint32_t nowMs);
+  const std::string &file() const;  // empty until the first point is written
   void pause(uint32_t nowMs);
   void resume(uint32_t nowMs);
   void stop(uint32_t nowMs);
