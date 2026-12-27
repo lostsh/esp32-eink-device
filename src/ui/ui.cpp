@@ -48,6 +48,35 @@ lv_obj_t *button(lv_obj_t *parent, const char *text, lv_event_cb_t onClick, void
   return b;
 }
 
+lv_obj_t *tab(lv_obj_t *parent, const char *name, int x, int y, int width, bool active) {
+  lv_obj_t *t = box(parent);
+  lv_obj_set_size(t, width, kTabHeight);
+  lv_obj_set_pos(t, x, y);
+  lv_obj_set_style_border_width(t, 3, 0);
+  lv_obj_set_style_border_side(t, LV_BORDER_SIDE_TOP, 0);
+  lv_obj_set_style_border_color(t, lv_color_black(), 0);
+  lv_obj_set_style_bg_color(t, lv_color_black(), 0);
+  lv_obj_set_style_bg_opa(t, active ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+  lv_obj_t *l = label(t, &font_ui_24, name);
+  if (active) lv_obj_set_style_text_color(l, lv_color_white(), 0);
+  lv_obj_center(l);
+  return t;
+}
+
+void head(lv_obj_t *parent, const char *title, int width, lv_event_cb_t back, void *user) {
+  constexpr int kArrowWidth = 90;
+  lv_obj_t *b = box(parent);
+  lv_obj_set_size(b, kArrowWidth, kHeadHeight);
+  lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_event_cb(b, back, LV_EVENT_CLICKED, user);
+  lv_obj_center(label(b, &font_ui_32, LV_SYMBOL_LEFT));
+  lv_obj_t *l = label(parent, &font_ui_32, title);
+  const int height = lv_font_get_line_height(&font_ui_32);
+  lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
+  lv_obj_set_size(l, width, height);
+  lv_obj_set_pos(l, kArrowWidth, (kHeadHeight - height) / 2);
+}
+
 void setText(lv_obj_t *l, const char *text) {
   if (strcmp(lv_label_get_text(l), text) != 0) lv_label_set_text(l, text);
 }

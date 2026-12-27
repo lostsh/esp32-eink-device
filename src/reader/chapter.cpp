@@ -65,7 +65,7 @@ void TextBuilder::put(uint32_t cp) {
   if (cp == 0x2028 || cp == 0x2029) return lineBreak();
   if ((cp >= 0x2000 && cp <= 0x2006) || cp == 0x205F || cp == 0x3000) cp = ' ';
   if (cp == ' ' || (cp >= '\t' && cp <= '\r')) {
-    space_ = content_;
+    space_ = content_ && text_.back() != LineBreak;  // "<br>" is often followed by a new line
     return;
   }
   if (cp == 0x2007) cp = kNbsp;
