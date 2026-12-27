@@ -118,9 +118,9 @@ Tracks are GPX files, in the "tracks" folder of the card. Any map app can open t
 
 To follow a route:
 
-1. Open GPS, then the Hike tab. Tap "Map…" and choose a map. To change it later: "Menu", then "Map".
-2. Tap "Choose a route…" and choose a route. To change it later: "Menu", then "Route". Your recorded tracks are listed too.
-3. Turn on the GPS. Tap "Record" to save your track as well.
+1. Open GPS, then the Hike tab. Tap "Menu", then "Map", and choose a map.
+2. Tap "Menu", then "Route", and choose a route. Your recorded tracks are listed too.
+3. Turn on the GPS. To save your track as well, start the recording in the Track tab: the map then says "Recording" in a corner.
 
 Touch a side of the map, or drag it, to move it. The button with a target brings back your position. The menu also lists the huts and the water points nearby.
 

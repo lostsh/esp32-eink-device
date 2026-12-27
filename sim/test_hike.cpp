@@ -33,8 +33,16 @@ constexpr double kLatitude = 45.924, kLongitude = 6.869;  // start of the route 
 constexpr double kNorthM = 111132, kEastM = 77600;        // one degree, here
 
 // Middle of the buttons.
-constexpr int kLeft = 140, kRight = 400, kButtons = 826;
-constexpr int kTools = 490, kMinus = 524, kPlus = 436, kCentre = 348;
+constexpr int kTools = 490;
+// The map is taller when there is nothing to measure below it.
+int minus() {
+  const hike::State route = hike::guide().route;
+  const bool figures =
+      route == hike::State::Ready || route == hike::State::Loading || gps::status().track.state != Recording::Idle;
+  return figures ? 612 : 698;
+}
+int plus() { return minus() - 88; }
+int centre() { return minus() - 176; }
 constexpr int kMapMiddle = 330, kNotice = 120;
 
 void shot(const char *name) { gpsShot(name, "hike"); }
@@ -48,7 +56,7 @@ void home() {
 }
 void tab(int index) { tap(67 + 135 * index, 918); }
 void back() { tap(45, 130); }
-void menu() { tap(kRight, kButtons); }
+void menu() { tap(87, minus()); }
 void row(int index, int height = 100) { tap(200, 176 + index * height + height / 2); }
 
 // Length written next to the scale of the map.
@@ -116,14 +124,10 @@ void testNothing() {
   home();
   openHike();
   check(shows("The GPS is off"), "hike: without a map or a route, the app still opens on the position");
-  check(during([] { tab(0); }) == 1 && shows("Map…") && shows("Route…") && shows("Turn on the GPS"),
+  check(during([] { tab(0); }) == 1 && shows("Menu…") && !shows("Record") && shows("Turn on the GPS"),
         "hike: the tab opens in one refresh");
   shot("01-nothing");
   check(during([] { pass(600); }) <= 1, "hike: nothing at rest");
-  tap(140, 640);
-  check(shows("Choose a map") && shows("make_map.py"), "hike: a map can be chosen from the first page");
-  back();
-  check(shows("Turn on the GPS"), "hike: a list opened from the map goes back to the map");
   menu();
   check(shows("Nearby huts") && shows("1 h before sunset"), "hike: menu");
   shot("02-menu-empty");
@@ -200,7 +204,7 @@ void testChoices() {
   check(shows("The route is") && !shows("Off route"), "hike: far from the route, not an alarm before joining it");
   shot("15-far-route");
   const std::string whole = scale();
-  tap(kTools, kPlus);
+  tap(kTools, plus());
   run(500);
   const std::string closer = scale();
   menu();
@@ -223,16 +227,16 @@ void testChoices() {
 void testGestures() {
   int moves = 0;
   const int zooms = during([] {
-    for (const int y : {kPlus, kPlus, kMinus, kMinus, kMinus, kMinus}) {
+    for (const int y : {plus(), plus(), minus(), minus(), minus(), minus()}) {
       tap(kTools, y);
       run(500);
     }
   });
   check(zooms == 4, "hike: one refresh per zoom, none at the limit");
   shot("17-zoom-out");
-  tap(kTools, kPlus);
+  tap(kTools, plus());
   run(500);
-  const std::pair<int, int> sides[] = {{40, kMapMiddle}, {500, 200}, {270, 110}, {270, 550}};
+  const std::pair<int, int> sides[] = {{40, kMapMiddle}, {500, 200}, {270, 110}, {270, 640}};
   for (const auto &side : sides)
     moves += during([&] {
       tap(side.first, side.second);
@@ -250,7 +254,7 @@ void testGestures() {
   run(500);
   shot("18-moved");
   check(during([] {
-          tap(kTools, kCentre);
+          tap(kTools, centre());
           run(500);
         }) == 1,
         "hike: back to the position, in one refresh");
@@ -260,47 +264,40 @@ void testGestures() {
         }) == 1,
         "hike: the finger moves the map too, in one refresh");
   shot("18b-dragged");
-  tap(kTools, kCentre);
+  tap(kTools, centre());
   run(500);
   check(during([] {
-          tap(kTools, kPlus, 100, 0);
-          tap(kTools, kMinus, 100, 500);
+          tap(kTools, plus(), 100, 0);
+          tap(kTools, minus(), 100, 500);
         }) <= 2,
         "hike: two quick gestures");
   // The panel takes half a second: the GPS has often moved on when the finger is seen up.
-  for (const int y : {kPlus, kMinus}) {  // from now on, the map is in memory
+  for (const int y : {plus(), minus()}) {  // from now on, the map is in memory
     tap(kTools, y);
     run(500);
   }
   check(during([] {
-          tap(kTools, kPlus, 100, 30);
+          tap(kTools, plus(), 100, 30);
           stand(kLatitude, kLongitude);
           gpsSim.status.fix.altitudeM += 1;
           run(500);
         }) == 1,
         "hike: a gesture and a new altitude, a single refresh");
   stand(kLatitude, kLongitude);
-  tap(kTools, kMinus);
+  tap(kTools, minus());
   run(500);
 }
 
 void testWalk() {
-  gpsSim.startResult = gps::Result::NoCard;
-  tap(kLeft, kButtons);
-  check(shows("Not recording"), "hike: recording refused, the reason is shown");
-  shot("19a-not-recording");
-  gpsSim.startResult = gps::Result::Ok;
-  tab(1);
-  tab(0);
-  check(!shows("Not recording"), "hike: the refusal is forgotten in another tab");
-  gpsSim.startResult = gps::Result::NoCard;
-  tap(kLeft, kButtons);
-  gpsSim.startResult = gps::Result::Ok;
-  tap(270, kNotice);
-  check(!shows("Not recording"), "hike: touching the message closes it");
-  check(
-      during([] { tap(kLeft, kButtons); }) == 1 && gpsSim.status.track.state == Recording::Active && shows("Recording"),
-      "hike: recording started from the map, in one refresh");
+  gps::start();
+  check(during([] { pass(2); }) == 1 && shows("Recording") && !shows("Recording paused"),
+        "hike: recording started in the other tab, said on the map");
+  gps::pause();
+  pass(2);
+  check(shows("Recording paused"), "hike: a pause is not forgotten");
+  shot("19a-paused");
+  gps::resume();
+  pass(2);
   walker.line = hike::line();
   walker.next = 1;
   const int careful = qualityRequests;
@@ -332,10 +329,10 @@ void testWalk() {
   run(500);
   const hike::Guide g = hike::guide();
   check(g.joined && !g.off && g.doneM > 600 && g.sunset && g.arrival, "hike: along the route");
-  tap(kLeft, kButtons);
-  check(shows("Pause") && shows("Stop"), "hike: the recording button opens the track");
+  tab(1);
+  check(shows("Pause") && shows("Stop"), "hike: the recording is managed in its tab");
   tab(0);
-  tap(kTools, kPlus);
+  tap(kTools, plus());
   run(500);
   shot("20-walking-close");
   walker.walk(300);
@@ -402,7 +399,7 @@ void testLost() {
   check(points <= 14, "hike: long hike, one refresh per point");
   shot("27-long-hike");
   const int before = refreshes;
-  tap(kTools, kPlus);
+  tap(kTools, plus());
   check(refreshes == before, "hike: touch screen asleep, a touch does nothing");
   sideFlag = true;
   run(300);
@@ -426,7 +423,7 @@ void testHuts() {
   run(500);
   check(shows("Cabane du Berger") && !shows("Nearby huts"), "hike: hut shown on the map");
   shot("30-hut-on-map");
-  tap(kTools, kCentre);
+  tap(kTools, centre());
   run(500);
   check(!shows("Cabane du Berger"), "hike: back to the position");
   menu();
@@ -459,13 +456,13 @@ void testCard() {
   back();
   run(500);
   storage::sim::failing = false;
-  tap(kTools, kCentre);
+  tap(kTools, centre());
   run(500);
   shot("35-card-back");
   hike::setMap("");
   hike::follow("/routes/lake.gpx");
   pass(3);
-  tap(kTools, kMinus);
+  tap(kTools, minus());
   run(500);
   shot("36-route-without-map");
   check(shows("No map"), "hike: route alone, on white");
@@ -514,7 +511,7 @@ void testLeaks() {
   hike::setMap("/maps/valley.mbtiles");
   const auto cycle = [] {
     openHike();
-    tap(kTools, kPlus, 60, 100);
+    tap(kTools, plus(), 60, 100);
     tap(40, 200, 60, 100);
     menu();
     row(4);
