@@ -16,6 +16,7 @@ struct PowerSim {
   const char *capture = nullptr;  // saves the screen under this name when the power is cut
   int offCalls = 0;
   int refreshesAtOff = 0;  // refreshes already done when the power is cut
+  bool unstable = false;   // several restarts in a row
   bool clockValid = false;
   tm clock = {};
 };

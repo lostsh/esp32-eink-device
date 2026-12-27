@@ -78,6 +78,25 @@ void GpsBoard::end() {
   gps_board::active = false;
 }
 
+void GpsBoard::reboot(int seconds, bool wanted) {
+  using namespace gps_board;
+  if (wanted) gps_board::flush();
+  delete engine;
+  engine = nullptr;
+  gps_board::wanted = opened = resting = found = located = isL76k = restartDue = restarted = false;
+  recording = Recording::Idle;
+  interval = 0;
+  baud = kDefaultBaud;
+  setupStep = 0;
+  missesInARow = triedAt = seenAt = cardAt = 0;
+  lost = nullptr;
+  trackFile.clear();
+  port.end();
+  supplied = false;
+  while (seconds--) second();
+  gps_board::begin();
+}
+
 void GpsBoard::second() {
   utc++;
   if (!supplied && !hal::radioWanted()) {

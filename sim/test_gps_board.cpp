@@ -20,7 +20,7 @@ using gps::Recording;
 
 namespace {
 
-constexpr int kLast = 822, kAbove = 730, kFoot = 906, kFootAbove = 814, kFootHigh = 722, kLeft = 140, kRight = 400,
+constexpr int kLast = 822, kAbove = 730, kFoot = 906, kFootHigh = 722, kFootTop = 630, kLeft = 140, kRight = 400,
               kChoice = 222;
 constexpr int kStep = 200;
 
@@ -59,9 +59,9 @@ void open(const AppInfo &app) {
   app_manager::open(app);
   run(200);
 }
-void position() { press(90, 918); }
-void track() { press(270, 918); }
-void clock() { press(450, 918); }
+void position() { press(337, 918); }
+void track() { press(202, 918); }
+void clock() { press(472, 918); }
 void home() {
   app_manager::goHome();
   run(200);
@@ -96,10 +96,11 @@ void testNothing() {
   track();
   press(270, kLast);
   check(shows("Recording") && shows("waiting for a position"), "gps board: recording started indoors");
+  pass(2);
   press(kRight, kLast);
   check(shows("No point has been recorded") && !shows("is saved"), "gps board: nothing to save, said before stopping");
   gpsShot("50-stop-nothing");
-  press(270, kFootHigh);
+  press(270, kFootTop);
   check(shows("Nothing was saved") && power() == Power::Off, "gps board: and after");
   gpsShot("51-nothing-saved");
   home();
@@ -201,7 +202,7 @@ void testCard() {
   gpsShot("56-radio-no-card");
   open(apps::gps);
   press(kRight, kLast);
-  press(270, power() == Power::Resting ? kFootAbove : kFootHigh);
+  press(270, power() == Power::Resting ? kFootHigh : kFootTop);
   check(shows("may be missing") && power() == Power::Off, "gps board: stopped without a card");
   storage::sim::failing = false;
   pass(60);
@@ -217,11 +218,122 @@ void testCard() {
   storage::sim::failing = true;
   pass(120);
   press(kRight, kLast);
-  press(270, power() == Power::Resting ? kFootAbove : kFootHigh);
+  press(270, power() == Power::Resting ? kFootHigh : kFootTop);
   check(shows("the track is not saved"), "gps board: card removed before the first point");
   gpsShot("58-not-saved");
   storage::sim::failing = false;
   pass(60);
+  gps::setInterval(0);
+}
+
+void testRestart() {
+  gpsBoard.sky = true;
+  open(apps::gps);
+  track();
+  press(270, kLast);
+  pass(900, 4, 30);
+  const gps::Track before = gps::status().track;
+  open(apps::radioPower);
+  check(shows("goes on by itself after the restart"), "gps board: what a restart does to the track");
+  gpsShot("60-radio-recording");
+  app_manager::goHome();
+  run(200);
+  gpsBoard.reboot(8, true);
+  pass(3);
+  check(shows("Recording"), "gps board: radio changed: recording again on the home screen");
+  pass(600, 4, 30);
+  gps::Track t = gps::status().track;
+  check(t.file == before.file && t.points > before.points + 20 && abs(static_cast<int>(t.distanceM) - 1676) < 90,
+        "gps board: radio changed: same file, no metre lost");
+  gpsBoard.reboot(3, false);
+  pass(30, 4, 30);
+  gpsBoard.reboot(3, false);
+  check(gps::status().track.state == Recording::Idle, "gps board: the first screen comes before the reading");
+  pass(200, 4, 30);
+  t = gps::status().track;
+  check(t.state == Recording::Active && t.file == before.file, "gps board: then the same file");
+  gps::pause();
+  const uint32_t metres = gps::status().track.distanceM;
+  gpsBoard.reboot(4 * 3600, true);
+  pass(5);
+  storage::sim::failing = true;
+  gpsBoard.reboot(5, true);
+  pass(20);
+  storage::sim::failing = false;
+  pass(20);
+  check(gps::status().track.state == Recording::Paused, "gps board: card late after a restart: tried again");
+  storage::sim::failing = true;
+  gpsBoard.reboot(5, false);
+  pass(90);
+  open(apps::gps);
+  track();
+  check(shows("No SD card after a restart"), "gps board: no card after a restart: said");
+  gpsShot("61-lost");
+  app_manager::goHome();
+  run(200);
+  storage::sim::failing = false;
+  gpsBoard.reboot(60, true);
+  pass(300, 4, 30);
+  check(gps::status().track.state == Recording::Paused && gps::status().track.distanceM == metres,
+        "gps board: paused, restarted: still paused");
+  gpsBoard.reboot(60, true);
+  pass(30, 4, 30);
+  check(gps::status().track.state == Recording::Paused, "gps board: and after another restart");
+  gps::resume();
+  pass(200, 4, 30);
+  check(gps::status().track.file == before.file && gps::status().track.distanceM > metres + 100,
+        "gps board: and resumed");
+  gps::stop();
+  gpsBoard.reboot(5, true);
+  pass(30);
+  check(gps::status().track.state == Recording::Idle && power() == Power::Off,
+        "gps board: stopped: a restart records nothing");
+  gps::start();
+  gpsBoard.reboot(5, false);
+  pass(300, 4, 30);
+  check(gps::status().track.state == Recording::Active && gps::status().track.file != before.file,
+        "gps board: crash before the first point: not added to the previous track");
+  gps::stop();
+
+  // The clock was a year late, then set: the restart did not last a year.
+  clockError = -365 * 86400;
+  gps::start();
+  pass(300, 4, 30);
+  clockError = 0;
+  pass(30, 4, 30);
+  std::string file = gps::status().track.file;
+  gpsBoard.reboot(5, false);
+  pass(10);
+  check(!file.empty() && gps::status().track.file == file, "gps board: clock set while recording, then a crash");
+
+  // A restart that was asked for, then three crashes: goes on. The fourth one gives up.
+  gpsBoard.reboot(5, true);
+  pass(10);
+  for (int i = 0; i < 3; i++) {
+    gpsBoard.reboot(5, false);
+    pass(10);
+  }
+  check(gps::status().track.state == Recording::Active && gps::status().track.file == file,
+        "gps board: a wanted restart does not count as a crash");
+  gpsBoard.reboot(5, false);
+  pass(10);
+  check(gps::status().track.state == Recording::Idle, "gps board: too many crashes in a row, given up");
+  gps::stop();
+
+  gps::setInterval(5);
+  gps::start();
+  pass(700, 4, 30);
+  const uint32_t points = gps::status().track.points;
+  gpsBoard.reboot(5, true);
+  check(gps::status().intervalMin == 5, "gps board: long hike, setting kept");
+  pass(700, 4, 30);
+  check(gps::status().track.points >= points + 2 && gps::status().track.points <= points + 4,
+        "gps board: long hike, goes on after a restart");
+  gps::pause();
+  gpsBoard.reboot(5, true);
+  pass(200);
+  check(power() == Power::Resting, "gps board: long hike paused, restarted: the GPS stays off");
+  gps::turnOff();
   gps::setInterval(0);
 }
 
@@ -272,6 +384,7 @@ void testGpsBoard() {
   testContinuous();
   testLongHike();
   testCard();
+  testRestart();
   testMessage();
   gpsBoard.end();
   home();

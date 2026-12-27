@@ -42,7 +42,12 @@ void GpsSim::rest(uint32_t seconds) {
 
 void GpsSim::walk(float eastM, float northM) {
   const gps::Point last = shape.empty() ? gps::Point{0, 0, true} : shape.back();
-  if (shape.empty()) shape.push_back(last), status.track.points++;
+  if (shape.empty()) {
+    shape.push_back(last);
+    status.track.points++;
+    startLatitude = status.fix.latitude;
+    startLongitude = status.fix.longitude;
+  }
   if (status.track.state != gps::Recording::Idle) status.track.file = kFile;
   shape.push_back({last.eastM + eastM, last.northM + northM, false});
   status.track.points++;
@@ -92,6 +97,13 @@ std::vector<Point> shape(size_t max) {
   std::vector<Point> some;
   for (size_t i = 0; i < max; i++) some.push_back(all[i * (all.size() - 1) / (max - 1)]);
   return some;
+}
+
+bool trackStart(double *latitude, double *longitude) {
+  if (gps_board::active) return gps_board::trackStart(latitude, longitude);
+  *latitude = gpsSim.startLatitude;
+  *longitude = gpsSim.startLongitude;
+  return !gpsSim.shape.empty();
 }
 
 Result start() {

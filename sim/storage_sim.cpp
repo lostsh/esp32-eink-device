@@ -16,6 +16,7 @@ bool sim::failing = false;
 int sim::sectorsLeft = -1;
 int sim::written = 0;
 uint32_t sim::freeBytes = UINT32_MAX;
+uint32_t sim::readSectors = 0, sim::readCalls = 0, sim::tableSectors = 0;
 
 static constexpr uint32_t kSector = 512;
 
@@ -25,13 +26,28 @@ class HostFile : public File {
  public:
   HostFile(FILE *f, uint32_t size) : f_(f), size_(size) {}
   ~HostFile() override { fclose(f_); }
-  size_t read(void *out, size_t size) override { return fread(out, 1, size, f_); }
-  bool seek(uint32_t position) override { return position <= size_ && fseek(f_, position, SEEK_SET) == 0; }
+  size_t read(void *out, size_t size) override {
+    if (sim::failing) return 0;
+    const size_t n = fread(out, 1, size, f_);
+    if (n > 0) sim::readSectors += (at_ + n - 1) / kSector - at_ / kSector + 1;
+    sim::readCalls++;
+    at_ += n;
+    return n;
+  }
+  bool seek(uint32_t position) override {
+    if (sim::failing || position > size_ || fseek(f_, position, SEEK_SET) != 0) return false;
+    const uint32_t from = at_ / kCluster, to = position / kCluster;
+    const uint32_t links = to >= from ? to - from : to;
+    sim::tableSectors += (links + 127) / 128;
+    at_ = position;
+    return true;
+  }
   uint32_t size() const override { return size_; }
 
  private:
+  static constexpr uint32_t kCluster = 32768;
   FILE *f_;
-  uint32_t size_;
+  uint32_t size_, at_ = 0;
 };
 
 std::unique_ptr<File> open(const std::string &path) {
@@ -58,11 +74,15 @@ bool list(const std::string &directory, std::vector<Entry> &out) {
   return true;
 }
 
-bool read(const std::string &path, std::string &out, size_t maxSize) {
+static bool readExact(const std::string &path, std::string &out, size_t maxSize) {
   const std::unique_ptr<File> file = open(path);
   if (!file || file->size() > maxSize) return false;
   out.resize(file->size());
   return file->read(&out[0], out.size()) == out.size();
+}
+
+bool read(const std::string &path, std::string &out, size_t maxSize) {
+  return readExact(path, out, maxSize) || readExact(path + ".tmp", out, maxSize);
 }
 
 // True if the card still accepts a sector; see storage_sim.h.
@@ -111,11 +131,14 @@ bool write(const std::string &path, const std::string &data) {
   FILE *f = fopen(temporary.c_str(), "wb");
   if (!f) return false;
   const bool ok = put(f, 0, data);
-  if (fclose(f) != 0 || !ok || !sector()) {
-    ::remove(temporary.c_str());
+  if (fclose(f) != 0 || !ok) {
+    if (!sim::failing) ::remove(temporary.c_str());
     return false;
   }
-  return rename(temporary.c_str(), real(path).c_str()) == 0;
+  // As FAT does: the old file disappears first.
+  if (!sector()) return false;
+  ::remove(real(path).c_str());
+  return sector() && rename(temporary.c_str(), real(path).c_str()) == 0;
 }
 
 bool writeAt(const std::string &path, uint32_t offset, const std::string &data) {
@@ -129,6 +152,10 @@ bool writeAt(const std::string &path, uint32_t offset, const std::string &data) 
   return fclose(f) == 0 && ok;
 }
 
-bool remove(const std::string &path) { return ::remove(real(path).c_str()) == 0; }
+bool remove(const std::string &path) {
+  if (sim::failing) return false;
+  ::remove((real(path) + ".tmp").c_str());
+  return ::remove(real(path).c_str()) == 0;
+}
 
 }  // namespace storage

@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <new>
 
 #include "gps/engine.h"
 #include "gps/gpx.h"
@@ -158,6 +159,11 @@ static std::string contents(const std::string &path) {
   return s;
 }
 static Gpx gpx(const std::string &path) { return parse(contents(path)); }
+
+int trackPoints(const std::string &path) {
+  const Gpx g = gpx(path);
+  return g.valid ? g.points : -1;
+}
 
 static std::vector<std::string> files() {
   std::vector<storage::Entry> entries;
@@ -950,6 +956,219 @@ static void testPowerCut() {
   check(same, "gps: card pulled out during any write, then back: complete file");
 }
 
+// Another engine on the same file, as after a restart. The hike goes on.
+static bool restart(Hike &h, int awayS, bool paused = false, bool wanted = true, bool clock = true) {
+  if (wanted) h.engine.pause(h.ms);
+  const std::string path = h.track().file;
+  h.engine.~Engine();
+  new (&h.engine) Engine;
+  h.ms = 3000;
+  h.utc += awayS;
+  const bool ok = h.engine.reopen(path, paused, clock ? awayS : -1, h.ms);
+  h.engine.powered(true, h.ms);
+  return ok;
+}
+
+static void testRestart() {
+  const auto close = [](double a, double b, double tolerance) { return fabs(a - b) <= tolerance; };
+  Hike h(kOpen), whole(kOpen);
+  for (Hike *each : {&whole, &h}) {
+    each->stay(20);
+    each->start();
+    const int64_t begun = each->utc;
+    bool ok = true;
+    for (int i = 0; i < 6; i++) {
+      each->walk(i * 50, 800, 4, i % 2 ? -0.1 : 0.15);
+      if (each != &h) continue;
+      const Track before = h.track();
+      const size_t shape = h.engine.shape(300).size();
+      ok &= restart(h, 12, false, i % 2);
+      const Track t = h.track();
+      ok &= t.state == Recording::Active && t.file == before.file && close(t.distanceM, before.distanceM, 60) &&
+            close(t.ascentM, before.ascentM, 15) && close(t.descentM, before.descentM, 15) &&
+            close(t.durationS, before.durationS, 50) && close(t.movingS, before.movingS, 90) &&
+            close(h.engine.shape(300).size(), shape, 6);
+      h.walk(i * 50, 30);
+    }
+    if (each == &h) check(ok, "gps: restart: same track, same figures");
+    each->engine.stop(each->ms);
+    const Track t = each->track();
+    printf("       %s: %u m, +%u -%u m, %u s for %lld, moving %u s for %.0f, %u points\n",
+           each == &h ? "6 restarts" : "no restart", t.distanceM, t.ascentM, t.descentM, t.durationS,
+           static_cast<long long>(each->utc - begun), t.movingS, each->moving, t.points);
+    const Gpx g = gpx(t.file);
+    check(g.valid && g.points == static_cast<int>(t.points) && g.segments == 1 &&
+              close(t.distanceM, each->distance, each->distance * 0.03) && close(t.durationS, each->utc - begun, 5) &&
+              close(t.movingS, each->moving, each->moving * 0.06) &&
+              close(t.ascentM, each->ascent, each->ascent * 0.15),
+          "gps: restart: one file, one segment, right figures at the end");
+  }
+  check(files().size() == 2, "gps: restart: no other file");
+  clean();
+
+  Hike p(kOpen);
+  p.stay(20);
+  p.start();
+  p.walk(0, 300);
+  p.engine.pause(p.ms);
+  const Track before = p.track();
+  bool ok = restart(p, 1800, true) && p.track().state == Recording::Paused;
+  p.walk(90, 200);
+  ok &= p.track().points == before.points && p.track().distanceM == before.distanceM;
+  p.engine.resume(p.ms);
+  p.walk(0, 200);
+  p.engine.stop(p.ms);
+  Gpx g = gpx(p.track().file);
+  check(ok && g.valid && g.segments == 2 && close(p.track().durationS, before.durationS, 260),
+        "gps: restart during a pause: still paused, then another segment");
+  check(!restart(p, 10), "gps: a finished track is not continued");
+  clean();
+
+  Hike moved(kOpen);  // by car during a pause
+  moved.stay(20);
+  moved.start();
+  moved.walk(0, 300);
+  moved.engine.pause(moved.ms);
+  moved.walker.east += 5000;
+  moved.engine.resume(moved.ms);
+  moved.walk(0, 300);
+  const uint32_t onFoot = moved.track().distanceM;
+  ok = restart(moved, 10);
+  check(ok && onFoot < 700 && close(moved.track().distanceM, onFoot, 5),
+        "gps: restart after a pause: the way made during the pause still does not count");
+  clean();
+
+  Hike late(kOpen);
+  late.stay(20);
+  late.start();
+  late.walk(0, 300);
+  check(!restart(late, 3 * 3600) && late.track().state == Recording::Idle && !late.track().points &&
+            late.track().file.empty(),
+        "gps: restart the next day: another track");
+  clean();
+
+  Hike rest(kOpen);  // hours without a point, but recording: a short restart changes nothing
+  rest.stay(20);
+  rest.start();
+  rest.walk(0, 300);
+  rest.stay(4 * 3600);
+  ok = restart(rest, 10);
+  rest.walk(0, 300);
+  rest.engine.pause(rest.ms);
+  ok &= close(rest.track().durationS, 4 * 3600 + 550, 10) && close(rest.track().distanceM, 600, 30);
+  check(ok, "gps: restart after a long rest: same track, right duration");
+  check(restart(rest, 5 * 3600, true) && rest.track().state == Recording::Paused,
+        "gps: a pause lasts as long as one likes");
+  clean();
+
+  Hike unknown(kOpen);
+  unknown.stay(20);
+  unknown.start();
+  unknown.walk(0, 300);
+  const uint32_t walked = unknown.track().distanceM, lasted = unknown.track().durationS;
+  ok = restart(unknown, 7 * 24 * 3600, false, true, false);
+  unknown.walker.east += 5000;
+  unknown.walk(0, 100);
+  unknown.engine.stop(unknown.ms);
+  g = gpx(unknown.track().file);
+  check(ok && g.valid && g.segments == 2 && unknown.track().distanceM < walked + 200 &&
+            unknown.track().durationS < lasted + 200,
+        "gps: off for a week without a clock: the absence does not count");
+  clean();
+
+  Hike car(kOpen);
+  car.stay(20);
+  car.start();
+  car.walk(0, 300);
+  const uint32_t metres = car.track().distanceM;
+  ok = restart(car, 600);
+  car.walker.east += 20000;
+  car.walk(0, 100);
+  car.engine.stop(car.ms);
+  g = gpx(car.track().file);
+  check(ok && g.valid && g.segments == 2 && car.track().distanceM < metres + 200,
+        "gps: moved too far during the restart: not linked");
+  clean();
+
+  Hike sparse(kOpen);
+  sparse.engine.setInterval(5);
+  sparse.stay(20);
+  sparse.start();
+  sparse.walk(0, 1500);
+  const Track was = sparse.track();
+  sparse.engine.pause(sparse.ms);
+  const std::string path = was.file;
+  Engine again;
+  again.setInterval(5);
+  ok = again.reopen(path, false, -1, 1000);
+  const Track is = again.status().track;
+  check(ok && is.points == was.points && close(is.distanceM, was.distanceM, 2) && close(is.movingS, was.movingS, 60),
+        "gps: restart of a long hike, without a clock");
+  clean();
+
+  // Files that are not ours, or damaged: refused or read, never a crash.
+  Hike source(kOpen);
+  source.stay(20);
+  source.start();
+  source.walk(0, 400);
+  source.engine.pause(source.ms);
+  const std::string good = contents(source.track().file);
+  std::mt19937 rng(7);
+  int refused = 0, continued = 0;
+  bool safe = true;
+  for (int i = 0; i < 1500; i++) {
+    std::string s = good;
+    for (unsigned n = rng() % 4; n--;) s[rng() % s.size()] = rng();
+    if (i % 3 == 0) s.resize(rng() % s.size());
+    if (i % 5 == 0) s += std::string(rng() % 9000, " <\0x"[rng() % 4]);
+    storage::write("/tracks/x.gpx", s);
+    Engine e;
+    if (!e.reopen("/tracks/x.gpx", false, -1, 1000)) {
+      refused++;
+      safe &= e.status().track.state == Recording::Idle && !e.status().track.points;
+      continue;
+    }
+    continued++;
+    safe &= e.status().track.points <= source.track().points;
+  }
+  printf("       damaged files: %d refused, %d continued\n", refused, continued);
+  check(safe && refused > 300 && continued > 100, "gps: damaged files: refused or continued");
+  storage::sim::failing = true;
+  check(!Engine().reopen(source.track().file, false, 0, 1000), "gps: restart without a card: refused");
+  clean();
+
+  // The power is cut after each sector in turn, then the device restarts.
+  int cuts = 0, most = 0, resumed = 0;
+  ok = true;
+  for (bool complete = false; !complete; cuts++) {
+    Hike c(kOpen, 5);
+    c.stay(20);
+    c.start();
+    c.walk(0, 100);
+    storage::sim::sectorsLeft = cuts;
+    int saved = 0;
+    for (int i = 0; i < 6 && !storage::sim::failing; i++) saved = c.track().points, c.walk(i * 70, 70, 4);
+    complete = !storage::sim::failing;
+    storage::sim::failing = false;
+    storage::sim::sectorsLeft = -1;
+    if (!restart(c, 15, false, false)) {
+      ok = false;
+      printf("       cut after %d sectors: not continued\n", cuts);
+    } else {
+      resumed++;
+      most = std::max(most, saved - static_cast<int>(c.track().points));
+      c.walk(0, 200);
+      c.engine.stop(c.ms);
+      const Gpx after = gpx(c.track().file);
+      ok &= after.valid && after.segments == 1 && after.points == static_cast<int>(c.track().points) &&
+            files().size() == 1 && close(c.track().distanceM, c.distance, 40);
+    }
+    clean();
+  }
+  printf("       power cut at %d places: %d continued, at most %d points lost\n", cuts, resumed, most);
+  check(ok && cuts > 15 && most <= 12, "gps: power cut during any write, then restart: the same file goes on");
+}
+
 static void testLongTrack() {
   Hike h(kOpen);
   h.stay(20);
@@ -973,6 +1192,15 @@ static void testLongTrack() {
               hypot(p.back().eastM - h.walker.east, p.back().northM - h.walker.north) <
                   45 + 0.005 * hypot(h.walker.east, h.walker.north);
     }
+  }
+  {
+    h.engine.pause(h.ms);
+    const long start = liveBlocks;
+    Engine again;
+    check(again.reopen(h.track().file, false, 0, 1000) && again.status().track.points == h.track().points &&
+              fabs(again.status().track.distanceM - 1.0 * h.track().distanceM) < 100 && liveBlocks - start < 10,
+          "gps: 24 hours read back after a restart");
+    h.engine.resume(h.ms);
   }
   h.engine.stop(h.ms);
   const Track t = h.track();
@@ -1007,6 +1235,7 @@ void testGpsEngine() {
   testBursts();
   testCard();
   testPowerCut();
+  testRestart();
   testLongTrack();
   check(liveBlocks == before, "gps: no memory block lost");
 }
