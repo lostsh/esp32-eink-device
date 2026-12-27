@@ -12,6 +12,9 @@ import struct
 import sys
 import zipfile
 
+import make_hike
+import make_maps
+
 OUT = sys.argv[1] if len(sys.argv) > 1 else "sim/sd/books"
 
 FLAUBERT = [
@@ -206,3 +209,5 @@ if __name__ == "__main__":
     hostile(source)
     big()
     texts()
+    make_maps.main()
+    make_hike.main()

@@ -26,10 +26,12 @@ extern "C" {
 namespace messaging {
 
 static constexpr uint32_t kSaveDelayMs = 60 * 1000;  // limits flash wear
-static constexpr uint32_t kQuietMs = 2000;           // no write while the user is typing
-static constexpr uint32_t kPollMs = 500;             // catches up a lost interrupt
+static constexpr uint32_t kPeersPeriodMs = 10 * 60 * 1000;
+static constexpr uint32_t kQuietMs = 2000;  // no write while the user is typing
+static constexpr uint32_t kPollMs = 500;    // catches up a lost interrupt
 static constexpr uint32_t kAirtimeStepMs = 30 * 1000;
-static constexpr char kContactsPath[] = "/contacts", kHistoryPath[] = "/history";
+static constexpr char kContactsPath[] = "/contacts", kHistoryPath[] = "/history", kPeersPath[] = "/peers",
+                      kDraftsPath[] = "/drafts";
 
 class Millis : public mesh::MillisecondClock {
  public:
@@ -70,10 +72,11 @@ static bool filesReady = false;
 // Copies readable without waiting: loop() checks them on every pass.
 static std::atomic<uint32_t> revisionCopy{0};
 static std::atomic<int> unreadCopy{0};
-static std::atomic<bool> working{false}, settingsWaiting{false};
+static std::atomic<bool> working{false}, settingsWaiting{false}, peersWaiting{false};
 static std::atomic<uint32_t> saveAt{0};  // 0: nothing to write
 static std::atomic<uint8_t> airtimeStep{0};
 static uint8_t savedStep = 0;
+static uint32_t peersSavedAt = 0;
 
 // Gives access to the node, and publishes its new state on the way out.
 class Session {
@@ -85,7 +88,9 @@ class Session {
     working = node->busy();
     settingsWaiting = node->settingsDirty;
     airtimeStep = (node->airtimeUsed() + kAirtimeStepMs - 1) / kAirtimeStepMs;
-    if ((node->contactsDirty || node->historyDirty) && !saveAt) saveAt = (millis() + kSaveDelayMs) | 1;
+    peersWaiting = node->peersDirty;  // not worth a wake-up: written the next time the board is awake
+    if ((node->contactsDirty || node->historyDirty || node->draftsDirty) && !saveAt)
+      saveAt = (millis() + kSaveDelayMs) | 1;
     xSemaphoreGive(mutex);
   }
   Session(const Session &) = delete;
@@ -105,7 +110,8 @@ static void run(void *) {
     uint32_t wait;
     {
       Session session;
-      if (power != session->power() && !session->sending()) {
+      // Changing the power stops the reception: not in the middle of a packet.
+      if (power != session->power() && !session->sending() && !radio::driver().isReceiving()) {
         power = session->power();
         if (!radio::setPower(power)) log_e("SX1262: power %d dBm refused", power);
       }
@@ -156,22 +162,42 @@ static void saveSettings() {
   if (prefs.putBytes("settings", data.data(), data.size()) != data.size()) log_e("MeshCore settings not saved");
 }
 
-static void saveFiles() {
-  std::string contacts, history;
+static void saveAirtime() {
+  const uint8_t step = airtimeStep;
+  if (step != savedStep) {
+    savedStep = step;
+    prefs.putUChar("airtime", step);
+  }
+}
+
+static bool peersDue() { return peersWaiting && millis() - peersSavedAt >= kPeersPeriodMs; }
+
+static void saveFiles(bool withPeers) {
+  struct Item {
+    const char *path;
+    bool Node::*dirty;
+    std::string data;
+  } items[] = {{kContactsPath, &Node::contactsDirty, {}},
+               {kHistoryPath, &Node::historyDirty, {}},
+               {kDraftsPath, &Node::draftsDirty, {}},
+               {kPeersPath, &Node::peersDirty, {}}};
   {
     Session session;
-    if (session->contactsDirty) contacts = session->saveContacts();
-    if (session->historyDirty) history = session->saveHistory();
-    session->contactsDirty = session->historyDirty = false;
+    if (node->contactsDirty) items[0].data = session->saveContacts();
+    if (node->historyDirty) items[1].data = session->saveHistory();
+    if (node->draftsDirty) items[2].data = session->saveDrafts();
+    if (node->peersDirty && withPeers) items[3].data = session->savePeers();
+    for (const Item &item : items)
+      if (!item.data.empty()) node->*item.dirty = false;
   }
+  if (withPeers) peersSavedAt = millis();
   saveAt = 0;
-  const bool contactsOk = contacts.empty() || writeFile(kContactsPath, contacts);
-  const bool historyOk = history.empty() || writeFile(kHistoryPath, history);
-  if (contactsOk && historyOk) return;
-  log_e("cannot write the messages");
-  Session session;
-  session->contactsDirty |= !contactsOk;
-  session->historyDirty |= !historyOk;
+  for (const Item &item : items) {
+    if (item.data.empty() || writeFile(item.path, item.data)) continue;
+    log_e("cannot write %s", item.path);
+    Session session;
+    node->*item.dirty = true;
+  }
 }
 
 // --- Interface ------------------------------------------------------------------
@@ -202,6 +228,8 @@ void begin() {
   if (!filesReady) log_e("internal storage unreadable, messages will not be kept");
   node->loadContacts(readFile(kContactsPath));
   node->loadHistory(readFile(kHistoryPath));
+  node->loadPeers(readFile(kPeersPath));
+  node->loadDrafts(readFile(kDraftsPath));
   node->begin();
   {
     Session publish;
@@ -220,19 +248,18 @@ void begin() {
 void update() {
   if (!node) return;
   if (settingsWaiting) saveSettings();
-  const uint8_t step = airtimeStep;
-  if (step != savedStep) {
-    savedStep = step;
-    prefs.putUChar("airtime", step);
-  }
+  saveAirtime();
   const uint32_t due = saveAt;
-  if (due && static_cast<int32_t>(millis() - due) >= 0 && lv_disp_get_inactive_time(nullptr) > kQuietMs) saveFiles();
+  const bool peers = peersDue();
+  if (((due && static_cast<int32_t>(millis() - due) >= 0) || peers) && lv_disp_get_inactive_time(nullptr) > kQuietMs)
+    saveFiles(peers);
 }
 
 void flush() {
   if (!node) return;
   if (settingsWaiting) saveSettings();
-  if (saveAt) saveFiles();
+  saveAirtime();
+  if (saveAt || peersWaiting) saveFiles(true);
 }
 
 uint32_t revision() { return revisionCopy; }
@@ -259,9 +286,41 @@ std::vector<Message> messages(Id conversation) {
   return Session()->messages(conversation);
 }
 
-void markRead(Id conversation) {
-  if (node) Session()->markRead(conversation);
+void markRead(Id conversation, uint32_t last) {
+  if (node) Session()->markRead(conversation, last);
 }
+
+std::string lastSender() { return node ? Session()->lastSender() : ""; }
+std::string draft(Id conversation) { return node ? Session()->draft(conversation) : ""; }
+
+void setDraft(Id conversation, const std::string &text) {
+  if (node) Session()->setDraft(conversation, text);
+}
+
+std::vector<Peer> peers() {
+  if (!node) return {};
+  return Session()->peers();
+}
+
+Reception reception() { return task ? Session()->reception() : Reception(); }
+Test test() { return node ? Session()->test() : Test(); }
+uint32_t testCost(Id peer) { return node ? Session()->testCost(peer) : 0; }
+
+Result testLink(Id peer) {
+  if (!task) return Result::NoRadio;
+  const Result result = Session()->testLink(peer);
+  wake();
+  return result;
+}
+
+Result search() {
+  if (!task) return Result::NoRadio;
+  const Result result = Session()->search();
+  wake();
+  return result;
+}
+
+Result addContact(Id peer) { return node ? Session()->addContact(peer) : Result::NoRadio; }
 
 size_t maxText(Id conversation) { return node ? Session()->maxText(conversation) : 0; }
 
@@ -302,6 +361,10 @@ void setTransmit(bool allowed) {
 void setPower(int dbm) {
   if (node) Session()->setPower(dbm);
   wake();
+}
+
+void setRegion(Region region) {
+  if (node) Session()->setRegion(region);
 }
 
 }  // namespace messaging

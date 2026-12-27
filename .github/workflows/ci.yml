@@ -15,8 +15,15 @@ jobs:
       - uses: actions/checkout@v7
       - run: pipx run clang-format==20.1.8 --dry-run --Werror $(git ls-files 'src/*.cpp' 'src/*.h' 'sim/*.cpp' 'sim/*.h')
 
+  maps:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: pipx run uv==0.9.18 run --with-requirements tools/make_map.py tools/test_make_map.py
+
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -24,7 +31,9 @@ jobs:
           python-version: "3.12"
       - uses: actions/cache@v6
         with:
-          path: ~/.platformio
+          path: |
+            ~/.platformio
+            .pio/libdeps
           key: pio-${{ hashFiles('platformio.ini') }}
       - run: pip install platformio==6.1.19
       - name: Checks in the simulator

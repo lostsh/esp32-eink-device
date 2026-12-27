@@ -13,8 +13,10 @@ class Keyboard {
  public:
   enum class Outcome { Editing, Confirmed, Cancelled };
 
-  // `maxBytes`: maximum length in UTF-8 bytes, like the protocol limits.
-  Keyboard(lv_obj_t *parent, const char *title, const char *confirm, std::string text, size_t maxBytes);
+  // `maxBytes`: maximum length in UTF-8 bytes, like the protocol limits. `cancel`: what leaving without confirming
+  // does.
+  Keyboard(lv_obj_t *parent, const char *title, const char *confirm, std::string text, size_t maxBytes,
+           const char *cancel = "Cancel");
   ~Keyboard();
   Keyboard(const Keyboard &) = delete;
   Keyboard &operator=(const Keyboard &) = delete;

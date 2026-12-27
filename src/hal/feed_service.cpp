@@ -10,6 +10,7 @@
 
 #include <functional>
 
+#include "feeds/articles.h"
 #include "feeds/parse.h"
 #include "hal/config.h"
 #include "hal/hal.h"
@@ -30,6 +31,8 @@ static constexpr uint32_t kRetryPeriodMs = 15 * 60 * 1000;
 static constexpr uint32_t kReadTimeoutMs = 10000;  // tolerated silence
 static constexpr uint32_t kFetchBudgetMs = 40000;  // one request, start to finish
 static constexpr uint32_t kSyncBudgetMs = 150000;  // past this, no new request
+static constexpr uint32_t kTextBudgetMs = 60000;   // past this, the texts of the alerts wait for the next sync
+static constexpr uint32_t kMaxBody = 256 * 1024;   // of a response: the rest is not read
 
 static SemaphoreHandle_t mutex;
 static Snapshot shared;
@@ -81,6 +84,7 @@ class HttpBody : public ByteSource {
  private:
   bool fill() {
     pos_ = size_ = 0;
+    if (total_ >= kMaxBody) return false;
     const uint32_t start = millis();
     while (left_ != 0 && stream_) {
       const int available = stream_->available();
@@ -91,6 +95,7 @@ class HttpBody : public ByteSource {
         if (n <= 0) return false;
         if (left_ > 0) left_ -= n;
         size_ = n;
+        total_ += n;
         return true;
       }
       if (!stream_->connected() || millis() - start > kReadTimeoutMs) return false;
@@ -103,6 +108,7 @@ class HttpBody : public ByteSource {
   int left_;  // -1: unknown size, read until the connection closes
   uint8_t buffer_[1024];
   size_t pos_ = 0, size_ = 0;
+  uint32_t total_ = 0;
 };
 
 class StringBody : public ByteSource {
@@ -117,8 +123,8 @@ class StringBody : public ByteSource {
 
 // --- Network ----------------------------------------------------------------
 
-static bool fetch(const std::string &url, const std::function<bool(ByteSource &)> &parse) {
-  for (int attempt = 0; attempt < 2; attempt++) {
+static bool fetch(const std::string &url, const std::function<bool(ByteSource &)> &parse, int attempts = 2) {
+  for (int attempt = 0; attempt < attempts; attempt++) {
     if (attempt) delay(1500);
     if (WiFi.status() != WL_CONNECTED || millis() - syncStart > kSyncBudgetMs) return false;
     TlsClient client;
@@ -229,24 +235,45 @@ static std::string runSync(Dashboard &d) {
   syncClock();
   const std::string now = nowText();
   int failed = 0;
-  const auto section = [&](const char *url, bool (*parse)(ByteSource &, Section &), Section &s) {
-    if (fetch(url, [&](ByteSource &in) { return parse(in, s); })) return;
+  const auto section = [&](const char *url, const std::function<bool(ByteSource &, Section &)> &parse, Section &s) {
+    if (fetch(url, [&](ByteSource &in) { return parse(in, s); })) return true;
     s.stale = true;
     failed++;
+    return false;
+  };
+  // The text of an article goes to the card as soon as it is read: one at a time in memory.
+  const auto withTexts = [](bool (*parse)(ByteSource &, Section &, const OnText &)) {
+    return [parse](ByteSource &in, Section &s) {
+      const Section before = s;
+      return parse(in, s, [&](Item &item, const std::string &html) {
+        keepText(item, before, html);
+        // The SD driver waits for a busy card without a pause (up to 0.25 s a write): several texts in a row could
+        // keep the idle task of this core from running for 5 s, and its watchdog restarts the board.
+        delay(2);
+      });
+    };
   };
   if (!fetchWeather(config.city, d.weather)) {
     d.weather.stale = true;
     failed++;
   }
-  section("https://cert.cyber.gouv.fr/alerte/feed/", parseCertFr, d.alerts);
+  const Section alertsBefore = d.alerts;
+  const bool alerts = section("https://cert.cyber.gouv.fr/alerte/feed/", parseCertFr, d.alerts);
   section("https://vulnerability.circl.lu/api/kev/?per_page=12&page=1&vulnerability_lookup_origin=" CISA_CATALOG,
-          parseExploited, d.exploited);
+          withTexts(parseExploited), d.exploited);
   section("https://lobste.rs/rss", parseLobsters, d.lobsters);
-  section("https://linuxfr.org/news.atom", parseLinuxFr, d.linuxfr);
+  section("https://linuxfr.org/news.atom", withTexts(parseLinuxFr), d.linuxfr);
+  // Last: one connection per text, but only for the new alerts.
+  if (alerts)
+    keepAlerts(d.alerts, alertsBefore, [](const Item &alert, std::string &html) {
+      if (millis() - syncStart > kTextBudgetMs) return false;
+      return fetch(alertUrl(alert), [&](ByteSource &in) { return parseAlert(in, alert, html); }, 1);
+    });
 
   if (failed == 5) return "No source could be reached";
   d.syncedAt = now;
-  storage::write(kCachePath, serialize(d));
+  // Without a card, or if it is full, the texts of the previous list stay.
+  if (storage::write(kCachePath, serialize(d))) removeOldTexts(d);
   return "";
 }
 
@@ -274,7 +301,7 @@ static void syncTask(void *) {
 void begin() {
   mutex = xSemaphoreCreateMutex();
   std::string json;
-  if (!storage::read(kCachePath, json)) return;
+  if (power::unstable() || !storage::read(kCachePath, json)) return;
   StringBody body(json);
   deserialize(body, shared.data);
 }

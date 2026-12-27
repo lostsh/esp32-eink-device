@@ -14,9 +14,10 @@ struct GpsBoard {
   int coldS = 30;         // from power-on to the first position
   uint32_t poweredS = 0;  // total time with the supply on
 
-  void begin();   // boot; from now on gps::* is the real service
-  void end();     // back to the fake one
-  void second();  // time goes by, by one second; lv_tick must follow
+  void begin();                           // boot; from now on gps::* is the real service
+  void end();                             // back to the fake one
+  void reboot(int seconds, bool wanted);  // settings and files are kept; unwanted: a crash
+  void second();                          // time goes by, by one second; lv_tick must follow
 };
 extern GpsBoard gpsBoard;
 
@@ -31,6 +32,7 @@ void setInterval(int minutes);
 uint32_t revision();
 gps::Status status();
 std::vector<gps::Point> shape(size_t max);
+bool trackStart(double *latitude, double *longitude);
 gps::Result start();
 void pause();
 void resume();

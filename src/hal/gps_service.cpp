@@ -6,7 +6,9 @@
 #include "gps/engine.h"
 #include "hal.h"
 #include "pins.h"
+#include "rtc.h"
 #include "spi_bus.h"
+#include "storage.h"
 
 namespace gps {
 
@@ -33,10 +35,17 @@ static constexpr uint32_t kAttemptMs = 150000;
 static constexpr uint32_t kNothingHeardMs = 45000;
 static constexpr uint32_t kMinRestMs = 20000;
 
-// A reset during a recording (crash, brownout, reset button) starts a new one by itself.
-static constexpr uint32_t kRestartDelayMs = 5000;            // after the first screen
+static constexpr uint32_t kCardMs = kMinuteMs;  // between two attempts to wake a card that no longer answers
+
+// After a restart, wanted or not (crash, brownout, reset button), the recording goes on by itself, in the same file.
+static constexpr uint32_t kRestartDelayMs = 1000;   // after the first screen: a long file takes seconds to read
+static constexpr uint32_t kRestartRetryMs = 10000;  // no SD card yet
+static constexpr uint32_t kRestartGiveUpMs = kMinuteMs;
+static constexpr uint32_t kSeenMs = 10 * kMinuteMs;          // see `seenAt`
 static constexpr uint32_t kRestartStableMs = 2 * kMinuteMs;  // without another reset: the count starts over
 static constexpr uint8_t kMaxRestarts = 3;                   // in a row
+static constexpr uint8_t kPausedMark = 0x80;                 // see `mark`
+static constexpr uint8_t kWantedMark = 0x40;                 // the restart to come is wanted: not counted
 
 static Engine *engine;
 static Preferences prefs;
@@ -65,12 +74,39 @@ static uint32_t irregular = 0;
 static uint32_t attemptAt = 0, nextAt = 0, shownMinutes = 0;
 static uint32_t missesInARow = 0;
 
-static uint8_t mark = 0;  // copy of the "recording" setting: 0 not recording, otherwise 1 + restarts in a row
+static uint8_t mark = 0;       // copy of the "recording" setting: 0 not recording, otherwise 1 + restarts in a row
+static std::string trackFile;  // copy of the "track" setting: file of the last recording
 static uint32_t begunAt = 0;
 static bool restartDue = false, restarted = false;
+static uint32_t triedAt = 0, cardAt = 0;
+static const char *lost = nullptr;  // why the recording did not go on after a restart
+// Settings "seen": device time while recording, to know how long a restart lasted. Written rarely, the flash wears out.
+static uint32_t seenAt = 0, seenTime = 0;
 
 static void setMark(uint8_t value) {
   if (value != mark) prefs.putUChar("recording", mark = value);
+}
+
+static void rememberFile() {
+  if (restartDue || lost) return;  // the engine does not know the file yet
+  if (engine->file() != trackFile) prefs.putString("track", (trackFile = engine->file()).c_str());
+}
+
+static uint32_t deviceTime() {
+  tm t;
+  return rtc::now(&t) ? mktime(&t) : 0;
+}
+
+static void rememberTime() {
+  seenAt = millis();
+  prefs.putUInt("seen", seenTime = deviceTime());
+}
+
+// Set by hand, by the satellites or by the network: compared with the old time, a restart would seem to last for days.
+static bool clockMoved(uint32_t now) {
+  const uint32_t time = deviceTime();
+  if (!time || !seenTime) return time != seenTime;
+  return llabs(static_cast<int64_t>(time) - seenTime - (now - seenAt) / 1000) > 60;
 }
 
 static bool hiking() { return interval && recording == Recording::Active; }
@@ -253,9 +289,14 @@ void begin() {
     if (minutes == saved) interval = saved;
   engine->setInterval(interval);
   begunAt = millis();
+  if (prefs.isKey("track")) trackFile = prefs.getString("track", "").c_str();
   mark = prefs.getUChar("recording", 0);
-  if (mark > kMaxRestarts) {
-    log_e("GPS: %u resets in a row while recording, recording given up", mark);
+  if (mark & kWantedMark) {
+    setMark(mark & ~kWantedMark);
+    restartDue = true;
+  } else if ((mark & ~kPausedMark) > kMaxRestarts) {
+    log_e("GPS: %u resets in a row while recording, recording given up", mark & ~kPausedMark);
+    lost = "Too many restarts";
     setMark(0);
   } else if (mark) {
     setMark(mark + 1);  // now: the next reset may come before the recording starts
@@ -286,13 +327,16 @@ void setInterval(int minutes) {
   if (resting && (hiking() || !interval)) open(attemptAt);
 }
 
-Result start() {
+static Result startNew() {
   hal::mountSd();  // a card inserted after the boot
   const uint32_t now = millis();
   const Result result = engine->start(now);
   if (result != Result::Ok) return result;
+  rememberFile();  // none yet: a restart must not continue the previous one
   recording = Recording::Active;
   if (!mark) setMark(1);
+  rememberTime();
+  lost = nullptr;
   missesInARow = 0;
   attemptAt = now;
   turnOn();
@@ -301,7 +345,7 @@ Result start() {
 
 void pause() {
   if (recording != Recording::Active) return;
-  setMark(0);
+  setMark(kPausedMark | 1);
   const uint32_t now = millis();
   engine->pause(now);
   recording = Recording::Paused;
@@ -317,34 +361,90 @@ void resume() {
   engine->resume(now);
   recording = Recording::Active;
   setMark(1);
+  rememberTime();
   attemptAt = now;
   if (resting) open(now);
 }
 
 void stop() {
-  if (recording == Recording::Idle) return;
+  restartDue = false;
+  lost = nullptr;
   setMark(0);
+  if (recording == Recording::Idle) return;
   engine->stop(millis());
   recording = Recording::Idle;
   // The hike is over: do not turn the module back on just because it is no longer resting.
   if (resting) wanted = resting = false;
 }
 
-static void restartRecording(uint32_t now) {
-  if (restartDue && now - begunAt >= kRestartDelayMs) {
+// The recording is where it was before the restart. False if its file cannot be continued.
+static bool reopen() {
+  const uint32_t since = millis();
+  const bool paused = mark & kPausedMark;
+  const int64_t seen = prefs.getUInt("seen", 0), current = deviceTime();
+  if (!engine->reopen(trackFile, paused, seen && current ? std::max<int64_t>(0, current - seen) : -1, since))
+    return false;
+  recording = paused ? Recording::Paused : Recording::Active;
+  if (!paused) rememberTime();
+  lost = nullptr;
+  missesInARow = 0;
+  attemptAt = millis();
+  if (paused && interval) {
+    close(attemptAt);
+    wanted = resting = true;
+  } else {
+    turnOn();
+  }
+  const Track track = engine->status().track;
+  log_i("GPS: recording goes on after a restart, %u points, %u m, %u ms to read them", track.points, track.distanceM,
+        attemptAt - since);
+  return true;
+}
+
+static bool cardReady() {
+  std::vector<storage::Entry> files;
+  return hal::mountSd() && storage::list("/", files);
+}
+
+Result start() {
+  if (restartDue && cardReady()) {  // the user was faster
     restartDue = false;
-    if (recording != Recording::Idle) return;  // the user was faster
-    restarted = start() == Result::Ok;
-    if (restarted) {
-      log_i("GPS: reset during a recording, a new one is started (%u of %u in a row)", mark - 1, kMaxRestarts);
-    } else {
-      log_e("GPS: reset during a recording, no new one: no SD card");
-      setMark(0);
+    if (reopen()) {
+      restarted = true;
+      if (recording == Recording::Paused) resume();
+      return Result::Ok;
+    }
+  }
+  const Result result = startNew();
+  if (result != Result::Ok) return result;
+  setMark(1);  // it may be the one of a paused recording that was not found
+  restartDue = false;
+  setMark(1);  // started by hand: earlier restarts do not count
+  rememberFile();
+  return result;
+}
+
+static void restartRecording(uint32_t now) {
+  if (restartDue && now - begunAt >= kRestartDelayMs && (!triedAt || now - triedAt >= kRestartRetryMs)) {
+    triedAt = now;
+    if (cardReady()) {
+      restartDue = false;
+      restarted = reopen();
+      if (restarted) return;
+      if (mark & kPausedMark) return setMark(0);
+      restarted = startNew() == Result::Ok;
+      if (restarted)
+        log_i("GPS: reset during a recording, a new one is started (%u of %u in a row)", mark - 1, kMaxRestarts);
+    } else if (now - begunAt >= kRestartGiveUpMs) {
+      restartDue = false;  // `mark` stays: the next restart may find the card
+      lost = "No SD card after a restart";
+      extraRevision++;
+      log_e("GPS: reset during a recording, it cannot go on: no SD card");
     }
   }
   if (restarted && now - begunAt >= kRestartStableMs) {
     restarted = false;
-    if (mark) setMark(1);
+    if (mark) setMark((mark & kPausedMark) | 1);
   }
 }
 
@@ -366,6 +466,12 @@ void update() {
   if (now - tickAt >= (wanted || opened ? kTickMs : kOffTickMs)) {
     tickAt = now;
     engine->tick(now);
+    rememberFile();
+    if (recording == Recording::Active && (now - seenAt >= kSeenMs || clockMoved(now))) rememberTime();
+    if (now - cardAt >= kCardMs && engine->status().track.error) {
+      cardAt = now;
+      hal::mountSd();  // the engine then writes what is waiting
+    }
     if (opened && !located && engine->status().fix.valid) {
       located = true;  // about 30 s: cold start; a few seconds: the module kept its orbit data
       log_i("GPS: position after %u s", (now - openedAt) / 1000);
@@ -392,16 +498,22 @@ void update() {
   shownMinutes = minutes;
 }
 
-// Before a deliberate power-off or restart, which ends the recording.
 void flush() {
   if (!engine) return;
-  restartDue = false;
-  setMark(0);
+  if (recording == Recording::Active) {
+    engine->pause(millis());  // saves where the walker stands
+    rememberTime();
+    setMark(kWantedMark | 1);
+  } else if (mark) {
+    setMark((mark & kPausedMark) | kWantedMark | 1);
+  }
   engine->flush();
+  rememberFile();
 }
 
 uint32_t idleMs() {
   const uint32_t now = millis();
+  if (restartDue) return kRestartDelayMs;
   if (resting) return hiking() ? restLeftMs(now) : UINT32_MAX;
   if (!opened) return UINT32_MAX;
   // The serial port hears nothing during sleep: only sleep once the rhythm is known. A burst that
@@ -419,11 +531,16 @@ Status status() {
   const uint32_t now = millis();
   s.power = currentPower(now);
   s.intervalMin = interval;
+  if (lost && recording == Recording::Idle) {
+    s.track.error = lost;
+    s.track.file = trackFile;
+  }
   s.nextPointS = resting && hiking() ? (restLeftMs(now) + 999) / 1000 : 0;
   return s;
 }
 
 std::vector<Point> shape(size_t max) { return engine ? engine->shape(max) : std::vector<Point>(); }
+bool trackStart(double *latitude, double *longitude) { return engine && engine->trackStart(latitude, longitude); }
 
 bool satelliteTime(time_t *utc) { return engine && engine->satelliteTime(millis(), utc); }
 

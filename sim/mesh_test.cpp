@@ -3,11 +3,14 @@
 // Protocol: real encrypted exchanges between MeshCore nodes, then hostile packets.
 #include "mesh_test.h"
 
+#include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include <memory>
 
+#include "fixtures.h"
 #include "mesh/text.h"
 #include "mesh_sim.h"
 #include "sim.h"
@@ -17,6 +20,12 @@ using namespace messaging;
 static Message last(Device &d, Id conversation) {
   const std::vector<Message> all = d.node.messages(conversation);
   return all.empty() ? Message{} : all.back();
+}
+
+static Peer peerNamed(Device &d, const char *name) {
+  for (const Peer &p : d.node.peers())
+    if (!strcmp(p.name, name)) return p;
+  return {};
 }
 
 static uint32_t busiestHour(const Station &s) {
@@ -165,6 +174,79 @@ static void testRelay() {
         "mesh: outdated path, the last attempt goes back to flooding");
 }
 
+static void testRegion() {
+  Device alice("Alice"), bob("Bob");
+  Relay near, far;
+  ether.hears = [](int from, int to) {  // Alice - near - far - Bob
+    static constexpr int kPlace[] = {0, 3, 1, 2};
+    return abs(kPlace[from] - kPlace[to]) == 1;
+  };
+  const auto reply = [&](const char *text) {
+    alice.node.send(conversationNamed(alice.node, "Bob"), text);
+    ether.run(120000);
+    return last(alice, conversationNamed(alice.node, "Bob")).state;
+  };
+  const auto header = [](Device &d) { return d.lastSent[0] & PH_ROUTE_MASK; };
+  check(alice.node.status().region == Region::None, "mesh: no region by default");
+
+  // The far repeater stops what has no region after one hop.
+  far.mesh().unscopedHops = 1;
+  alice.node.announce();
+  bob.node.announce();
+  ether.run(60000);
+  check(!conversationNamed(bob.node, "Alice") && header(alice) == ROUTE_TYPE_FLOOD, "mesh: without a region, stopped");
+  alice.node.setRegion(Region::France);
+  bob.node.setRegion(Region::France);
+  ether.run(60000);
+  alice.node.announce();
+  bob.node.announce();
+  ether.run(60000);
+  check(conversationNamed(bob.node, "Alice") && conversationNamed(alice.node, "Bob") &&
+            header(alice) == ROUTE_TYPE_TRANSPORT_FLOOD,
+        "mesh: with the region, passed on by both repeaters");
+  check(alice.node.reception().repeats == 1, "mesh: with the region, our packet heard again");
+  check(reply("avec la région") == State::Delivered, "mesh: delivered with the region");
+  const size_t before = near.sentAt.size() + far.sentAt.size();
+  check(reply("chemin direct") == State::Delivered && header(alice) == ROUTE_TYPE_DIRECT &&
+            near.sentAt.size() + far.sentAt.size() == before + 4,
+        "mesh: way of two bytes per repeater learned and used");
+  const Peer b = peerNamed(alice, "Bob");
+  check(b.hops == 2 && alice.node.testCost(b.id) == airtimeMs(2 + 4 + 2 + 2 + 16),
+        "mesh: cost of a test with a region");
+  alice.node.testLink(b.id);
+  ether.run(3000);
+  check(alice.sentAt.back().second == alice.node.testCost(b.id), "mesh: the price said is the price paid");
+  ether.run(60000);
+  check(alice.node.testLink(peerNamed(alice, "Bob").id) == Result::Ok, "mesh: the next test can start");
+  ether.run(60000);
+
+  // A neighbor without a region is understood, and answered.
+  bob.node.setRegion(Region::None);
+  far.mesh().unscopedHops = 64;
+  bob.node.send(conversationNamed(bob.node, "Alice"), "sans région");
+  ether.run(120000);
+  check(!strcmp(last(alice, conversationNamed(alice.node, "Bob")).text, "sans région"),
+        "mesh: messages without a region still received");
+
+  // Repeaters that do not know the region: nothing gets through, and it is said.
+  near.mesh().knowsFrance = false;
+  const Id publicId = conversationNamed(alice.node, "Public");
+  alice.node.send(publicId, "personne ?");
+  ether.run(60000);
+  check(last(alice, publicId).state == State::Sent && !last(alice, publicId).repeats,
+        "mesh: region unknown to the repeater, message not repeated");
+  alice.node.setRegion(Region::None);
+  alice.node.send(publicId, "et comme ça ?");
+  ether.run(60000);
+  check(last(alice, publicId).repeats == 1, "mesh: back to no region, repeated again");
+
+  alice.node.setRegion(Region::France);
+  Device copy("", false);
+  check(copy.node.loadSettings(alice.node.saveSettings()) && copy.node.status().region == Region::France,
+        "mesh: region kept after a restart");
+  ether.hears = [](int, int) { return true; };
+}
+
 static void testLimits() {
   Device alice("Alice"), bob("Bob"), mute("Muet", false);
   Relay stranger;
@@ -288,6 +370,11 @@ static void testHostile() {
   check(alice.node.messages(publicId).size() == count, "mesh: empty message ignored");
   post(4, std::string(160, 'w'));
   check(strlen(last(alice, publicId).text) == 160, "mesh: text without an author accepted");
+  // An acknowledgement proves something for a private message only.
+  alice.node.send(publicId, "à tous");
+  ether.run(5000);
+  inject(alice, evil, evil.mesh().createAck(0));
+  check(last(alice, publicId).state == State::Sent, "mesh: a channel message is never \"delivered\"");
   for (int i = 0; i < 1000; i++) post(100 + i, "Spam: " + std::to_string(i));
   check(alice.node.messages(toBob).size() == 1 && alice.node.messages(publicId).size() == 199,
         "mesh: 1000 messages on Public do not erase the private conversation");
@@ -306,6 +393,14 @@ static void testHostile() {
   inject(alice, evil,
          evil.mesh().createAdvert(repeater, data, AdvertDataBuilder(ADV_TYPE_REPEATER, "Relais").encodeTo(data)));
   check(!conversationNamed(alice.node, "Relais"), "mesh: repeaters do not clutter the contacts");
+  check(alice.node.peers().size() == 100 && !strcmp(alice.node.peers()[0].name, "Relais"),
+        "mesh: 400 fake people, at most 100 devices kept");
+  for (int i = 0; i < 300; i++) {
+    mesh::LocalIdentity fake(&evil);
+    inject(alice, evil,
+           evil.mesh().createAdvert(fake, data, AdvertDataBuilder(ADV_TYPE_CHAT, "Encore").encodeTo(data)));
+  }
+  check(alice.node.peers().back().kind == Kind::Repeater, "mesh: fake people do not push the repeaters out");
   mesh::Packet *forged =
       evil.mesh().createAdvert(repeater, data, AdvertDataBuilder(ADV_TYPE_CHAT, "Usurpateur").encodeTo(data));
   forged->payload[40] ^= 1;
@@ -371,6 +466,243 @@ static void testHostile() {
         "mesh: still works afterwards");
 }
 
+static void testPeers() {
+  Device alice("Alice");
+  Relay near, far;
+  ether.hears = [](int from, int to) { return abs(from - to) == 1; };  // Alice - near - far
+  near.mesh().sendFlood(near.advert("Near", ADV_TYPE_REPEATER, 45.9, 6.87));
+  ether.run(5000);
+  far.mesh().sendFlood(far.advert("Far"));
+  ether.run(5000);
+  Peer n = peerNamed(alice, "Near"), f = peerNamed(alice, "Far");
+  check(n.kind == Kind::Repeater && n.hops == 0 && n.rssi == -92 && n.snr == 8.5f &&
+            n.at == ether.epoch + ether.now / 1000 - 9,
+        "mesh: repeater heard, with its signal");
+  check(n.hasPosition && fabs(n.latitude - 45.9) < 1e-5 && fabs(n.longitude - 6.87) < 1e-5 && !f.hasPosition,
+        "mesh: position announced, or none");
+  check(f.hops == 1 && alice.node.conversations().size() == 1,
+        "mesh: another one through a repeater, no contact added");
+  Reception r = alice.node.reception();
+  check(r.heardLately && r.repeaters == 1 && r.rssi == -92 && r.noise == -111 && !r.announced,
+        "mesh: only one repeater is heard directly");
+
+  // Announcement and channel: the proof is our own packet heard again.
+  check(alice.node.announce() == Result::Ok && alice.node.reception().announcement == State::Pending,
+        "mesh: announcement queued");
+  ether.run(8000);
+  r = alice.node.reception();
+  check(r.announcement == State::Sent && r.announcedAt && r.repeats == 1, "mesh: announcement sent, repeated by one");
+  const Id publicId = conversationNamed(alice.node, "Public");
+  alice.node.send(publicId, "Il y a quelqu'un ?");
+  ether.run(8000);
+  Message m = last(alice, publicId);
+  check(m.state == State::Sent && m.aired && m.repeats == 1, "mesh: channel message, heard repeated by one");
+  near.mesh().forward = false;
+  alice.node.send(publicId, "Et maintenant ?");
+  ether.run(8000);
+  check(last(alice, publicId).state == State::Sent && !last(alice, publicId).repeats,
+        "mesh: nobody repeats, nothing is claimed");
+  near.mesh().forward = true;
+
+  // Link tests.
+  const size_t before = alice.sentAt.size();
+  const uint32_t cost = alice.node.testCost(n.id);
+  near.snr = 3;  // how it hears the others
+  check(cost && alice.node.testLink(n.id) == Result::Ok && alice.node.testLink(n.id) == Result::Busy,
+        "mesh: link test started, one at a time");
+  ether.run(10000);
+  n = peerNamed(alice, "Near");
+  check(alice.node.test().state == Test::Answered && n.snrThere == 3 && n.snrBack == 8.5f && n.testedAt,
+        "mesh: the repeater answers, both signals known");
+  check(alice.sentAt.size() == before + 1 && alice.sentAt.back().second == cost, "mesh: one packet, at the price said");
+  far.snr = -4;
+  check(alice.node.testLink(f.id) == Result::Ok, "mesh: test through a repeater");
+  ether.run(20000);
+  f = peerNamed(alice, "Far");
+  check(alice.node.test().state == Test::Answered && f.snrThere == -4 && f.snrBack == 3 && f.hops == 1,
+        "mesh: the weakest hop of each way");
+  ether.hears = [](int, int) { return true; };  // Far comes closer
+  far.mesh().sendFlood(far.advert("Far"));
+  ether.run(5000);
+  f = peerNamed(alice, "Far");
+  check(f.hops == 0 && f.testHops == 1, "mesh: heard directly since, the test keeps its way");
+  ether.hears = [](int from, int to) { return abs(from - to) == 1; };
+  far.mesh().sendFlood(far.advert("Far"));
+  ether.run(5000);
+  f = peerNamed(alice, "Far");
+  far.mesh().forward = false;
+  alice.node.testLink(f.id);
+  ether.run(30000);
+  check(alice.node.test().state == Test::Silent && !alice.node.busy() && peerNamed(alice, "Far").testedAt == f.testedAt,
+        "mesh: no answer, the last proof is kept");
+
+  // Search: only what is within direct range.
+  far.mesh().forward = true;
+  Relay sensor;
+  sensor.mesh().kind = ADV_TYPE_SENSOR;
+  ether.hears = [](int from, int to) { return abs(from - to) == 1 || from + to == 3; };  // Alice also hears the sensor
+  check(alice.node.search() == Result::Ok, "mesh: search started");
+  ether.run(15000);
+  check(alice.node.test().state == Test::Answered && alice.node.test().found == 2,
+        "mesh: two devices answer the search");
+  check(alice.node.search() == Result::TooSoon,
+        "mesh: no search every ten seconds, the repeaters would stop answering");
+  ether.run(15000);
+  check(alice.node.search() == Result::Ok, "mesh: a new search after half a minute");
+  ether.run(15000);
+  const Peer unnamed = alice.node.peers()[0].name[0] ? alice.node.peers()[1] : alice.node.peers()[0];
+  check(!unnamed.name[0] && unnamed.kind == Kind::Sensor && unnamed.snrThere == 8.5f,
+        "mesh: a device never announced is listed without a name");
+
+  // People: they only answer if their device was set so.
+  Relay carol;
+  carol.mesh().forward = false;
+  ether.hears = [](int from, int to) { return from + to == 4; };  // Alice and Carol
+  carol.mesh().sendFlood(carol.advert("Carol", ADV_TYPE_CHAT));
+  ether.run(5000);
+  const Id toCarol = conversationNamed(alice.node, "Carol");
+  check(toCarol && alice.node.testLink(toCarol) == Result::Ok, "mesh: test of a person");
+  ether.run(20000);
+  check(alice.node.test().state == Test::Silent, "mesh: no answer by default");
+  const std::string identity = alice.node.saveIdentity();
+  mesh::LocalIdentity self;
+  self.readFrom(reinterpret_cast<const uint8_t *>(identity.data()) + 4, PRV_KEY_SIZE);
+  carol.mesh().friendKey = &self;
+  check(alice.node.testLink(toCarol) == Result::TooSoon, "mesh: no test relayed by everyone every ten seconds");
+  ether.run(10000);
+  const size_t sentBefore = alice.sentAt.size();
+  alice.node.testLink(toCarol);
+  ether.run(20000);
+  const Peer c = peerNamed(alice, "Carol");
+  check(alice.node.test().state == Test::Answered && c.snrThere == kUnknownSnr && c.snrBack == 8.5f && c.hops == 0 &&
+            alice.sentAt.size() == sentBefore + 1,
+        "mesh: a person allowed to answers, one packet on our side");
+
+  // Read only.
+  alice.node.testLink(n.id);
+  alice.node.setTransmit(false);
+  check(alice.node.test().state == Test::NotSent && alice.node.testLink(n.id) == Result::Forbidden &&
+            alice.node.search() == Result::Forbidden,
+        "mesh: no test without consent");
+  ether.run(5000);
+  check(alice.sentAt.size() == sentBefore + 1, "mesh: nothing was transmitted");
+  alice.node.setTransmit(true);
+  alice.node.announce();
+  alice.node.setTransmit(false);
+  check(alice.node.reception().announcement == State::Failed, "mesh: announcement cancelled with the transmission");
+  alice.node.setTransmit(true);
+
+  // An old announcement sent again, and an impossible position.
+  mesh::Packet *old = near.advert("Near");
+  const uint32_t at = peerNamed(alice, "Near").at;
+  ether.run(60000);
+  near.mesh().sendFlood(near.advert("Near", ADV_TYPE_REPEATER, 1500, 2000));
+  ether.hears = [](int, int) { return true; };
+  ether.run(10000);
+  check(peerNamed(alice, "Near").at > at && !peerNamed(alice, "Near").hasPosition, "mesh: impossible position ignored");
+  near.mesh().sendFlood(near.advert("Near", ADV_TYPE_REPEATER, INT32_MIN / 1e6, 5));
+  ether.run(10000);
+  check(!peerNamed(alice, "Near").hasPosition, "mesh: lowest number as a latitude ignored");
+  const uint32_t recent = peerNamed(alice, "Near").at;
+  ether.run(60000);
+  inject(alice, near, old);
+  check(peerNamed(alice, "Near").at == recent, "mesh: an old announcement sent again proves nothing");
+
+  // Answers nobody asked for, damaged ones, floods of answers.
+  const size_t known = alice.node.peers().size();
+  for (int length = 1; length < 60; length++) {
+    uint8_t data[64];
+    near.random(data, sizeof data);
+    data[0] = 0x92;
+    mesh::Packet *packet = near.mesh().createControlData(data, length);
+    packet->header |= ROUTE_TYPE_DIRECT;
+    alice.inbox.push(raw(packet));
+    packet->header = PAYLOAD_TYPE_TRACE << PH_TYPE_SHIFT | ROUTE_TYPE_DIRECT;
+    alice.inbox.push(raw(packet));
+    near.mesh().releasePacket(packet);
+    ether.run(1);
+  }
+  check(alice.node.peers().size() == known, "mesh: answers without a question ignored");
+  ether.hears = [](int, int) { return false; };
+  alice.node.search();
+  ether.run(2000);
+  check(alice.node.test().state == Test::Waiting, "mesh: search waiting");
+  check(!alice.outgoing.size() && alice.lastSent.size() == 8, "mesh: search of 8 bytes");
+  for (int i = 0; i < 400; i++) {
+    uint8_t data[6 + PUB_KEY_SIZE];
+    near.random(data, sizeof data);
+    data[0] = 0x92;
+    memcpy(&data[2], alice.lastSent.data() + 4, 4);
+    mesh::Packet *packet = near.mesh().createControlData(data, sizeof data);
+    packet->header |= ROUTE_TYPE_DIRECT;
+    alice.inbox.push(raw(packet));
+    near.mesh().releasePacket(packet);
+    ether.run(1);
+  }
+  check(alice.node.test().found == 16 && alice.node.peers().size() == known + 16,
+        "mesh: at most 16 answers per search");
+  ether.run(60000);
+  ether.hears = [](int, int) { return true; };
+
+  // Forgotten, heard again, written to.
+  alice.node.setDraft(toCarol, "à finir");
+  alice.node.forget(toCarol);
+  check(!peerNamed(alice, "Carol").id && alice.node.draft(toCarol).empty(),
+        "mesh: forgetting removes the person and the draft");
+  carol.mesh().sendFlood(carol.advert("Carol", ADV_TYPE_CHAT));
+  ether.run(5000);
+  check(alice.node.addContact(toCarol) == Result::Ok && alice.node.addContact(n.id) == Result::Unknown,
+        "mesh: a person can become a contact, not a repeater");
+
+  const std::string peers = alice.node.savePeers();
+  auto copy = std::make_unique<Device>("", false);
+  check(copy->node.loadPeers(peers) && copy->node.peers().size() == alice.node.peers().size() &&
+            peerNamed(*copy, "Far").snrThere == -4 && copy->node.savePeers() == peers,
+        "mesh: devices heard restored after a restart");
+  check(!copy->node.loadPeers(peers.substr(0, 200)), "mesh: damaged list of devices refused");
+}
+
+static void testDrafts() {
+  Device alice("Alice", false), copy("", false);
+  for (int i = 1; i <= 10; i++) alice.node.setDraft(i, "brouillon " + std::to_string(i));
+  check(alice.node.draft(2).empty() && alice.node.draft(3) == "brouillon 3" && alice.node.draft(10) == "brouillon 10",
+        "mesh: eight drafts kept, the last ones");
+  alice.node.setDraft(3, "corrigé");
+  alice.node.setDraft(4, "");
+  const std::string saved = alice.node.saveDrafts();
+  check(copy.node.loadDrafts(saved) && copy.node.draft(3) == "corrigé" && copy.node.draft(4).empty(),
+        "mesh: drafts restored after a restart");
+  check(!copy.node.loadDrafts(saved.substr(1)) && !copy.node.loadDrafts("") && copy.node.draft(3) == "corrigé",
+        "mesh: damaged drafts refused");
+  alice.node.draftsDirty = false;
+  alice.node.setDraft(3, "corrigé");
+  check(!alice.node.draftsDirty, "mesh: an unchanged draft is not written again");
+}
+
+// Files written by the first published version. The second contact had become a repeater: that version could no longer
+// read the ones after it.
+static void testOldFiles() {
+  Device yo("", false);
+  check(yo.node.loadIdentity(fixture("mesh_identity.v1")) && yo.node.loadSettings(fixture("mesh_settings.v1")) &&
+            yo.node.loadContacts(fixture("mesh_contacts.v1")) && yo.node.loadHistory(fixture("mesh_history.v1")),
+        "mesh: files of the first version read");
+  check(yo.node.status().region == Region::None && yo.node.status().powerDbm == kDefaultPower,
+        "mesh: no region in the settings of the first version");
+  yo.node.loadPeers("");
+  yo.node.begin();
+  const Status s = yo.node.status();
+  check(!strcmp(s.key, "16F4905FEFD46C14") && !strcmp(s.name, "Yo") && s.contacts == 3 && yo.node.unread() == 1,
+        "mesh: same key, same name, no contact lost");
+  const std::vector<Message> alice = yo.node.messages(conversationNamed(yo.node, "Alice"));
+  check(alice.size() == 2 && alice[0].state == State::Delivered && alice[1].state == State::Failed &&
+            !strcmp(alice[1].text, "perdu") && !alice[1].repeats,
+        "mesh: same messages, same states");
+  check(yo.node.peers().size() == 3 && peerNamed(yo, "Hugo Lefèvre").at &&
+            peerNamed(yo, "Alice").kind == Kind::Person && peerNamed(yo, "Turncoat").kind == Kind::Repeater,
+        "mesh: the contacts start the list of devices");
+  check(yo.node.lastSender() == "Hugo Lefèvre", "mesh: sender of the last unread message");
+}
+
 static void testClock() {
   const uint32_t epoch = ether.epoch;
   Device alice("Alice"), bob("Bob");
@@ -413,6 +745,11 @@ void testMeshProtocol() {
   ether.stations.clear();
   testExchange();
   testLoss();
+  ether.hears = [](int, int) { return true; };
+  testOldFiles();
+  testDrafts();
+  testPeers();
+  testRegion();
   testRelay();
   testLimits();
   ether.hears = [](int, int) { return true; };

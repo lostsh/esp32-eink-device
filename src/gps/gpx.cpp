@@ -4,11 +4,13 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <time.h>
 
 #include <algorithm>
 
 #include "hal/storage.h"
+#include "nmea.h"
 
 namespace gps {
 
@@ -58,6 +60,155 @@ static std::string text(const TrackPoint &p) {
   }
   return s + "</trkpt>\n";
 }
+
+// --- Reading back ---
+
+// Value after `name`, nullptr if missing.
+static const char *after(const std::string &line, const char *name) {
+  const size_t at = line.find(name);
+  return at == std::string::npos ? nullptr : line.c_str() + at + strlen(name);
+}
+
+// Inverse of angle(), exact.
+static bool readAngle(const char *s, int32_t limit, int32_t &out) {
+  if (!s) return false;
+  const bool negative = *s == '-';
+  char *end;
+  const long whole = strtol(s + negative, &end, 10);
+  if (*end != '.' || whole < 0 || whole > limit) return false;
+  const char *digits = end + 1;
+  const long rest = strtol(digits, &end, 10);
+  if (end - digits != 7 || *end != '"' || rest < 0) return false;
+  out = whole * 10000000 + rest;
+  if (negative) out = -out;
+  return true;
+}
+
+static bool readTime(const char *s, uint32_t &out) {
+  int y, m, d, hour, minute, second;
+  if (!s || sscanf(s, "%4d-%2d-%2dT%2d:%2d:%2dZ", &y, &m, &d, &hour, &minute, &second) != 6) return false;
+  if (y < 2000 || y > 2100 || m < 1 || m > 12) return false;
+  out = daysFromCivil(y, m, d) * 86400LL + hour * 3600 + minute * 60 + second;
+  return true;
+}
+
+static bool readPoint(const std::string &line, TrackPoint &p) {
+  static const std::string kEnd = "</trkpt>";
+  if (line.size() < kEnd.size() || line.compare(line.size() - kEnd.size(), kEnd.size(), kEnd)) return false;
+  p = TrackPoint();
+  if (!readAngle(after(line, " lat=\""), 90, p.latitude) || !readAngle(after(line, " lon=\""), 180, p.longitude) ||
+      !readTime(after(line, "<time>"), p.utc))
+    return false;
+  if (const char *s = after(line, "<ele>")) {
+    p.hasAltitude = true;
+    p.altitudeM = strtof(s, nullptr);
+  }
+  if (const char *s = after(line, "<sat>")) p.used = atoi(s);
+  if (const char *s = after(line, "<hdop>")) p.hdop10 = strtof(s, nullptr) * 10 + 0.5f;
+  return true;
+}
+
+// Lines of a file without their surrounding blanks, which may be long.
+class Lines {
+ public:
+  explicit Lines(storage::File &file) : file_(file) {}
+
+  // False at the end of the file. The last line may lack its end, see `whole`.
+  bool next(std::string &line) {
+    line.clear();
+    whole = false;
+    int c;
+    while ((c = get()) == ' ' || c == '\n') {
+    }
+    start = at_ - 1;
+    for (; c >= 0 && c != '\n'; c = get())
+      if (line.size() < kLongest) line += static_cast<char>(c);
+    whole = c == '\n' && line.size() < kLongest;
+    end = at_;
+    return !line.empty();
+  }
+
+  uint32_t start = 0, end = 0;  // positions in the file; `end` is after the line break
+  bool whole = false;
+
+ private:
+  static constexpr size_t kLongest = 512;
+  int get() {
+    if (used_ == size_) {
+      size_ = file_.read(buffer_, sizeof buffer_);
+      used_ = 0;
+      if (!size_) return -1;
+    }
+    at_++;
+    return static_cast<uint8_t>(buffer_[used_++]);
+  }
+
+  storage::File &file_;
+  char buffer_[1024];
+  size_t used_ = 0, size_ = 0;
+  uint32_t at_ = 0;
+};
+
+constexpr uint32_t kMaxTail = 64 * 1024;
+
+static bool starts(const std::string &line, const std::string &with) { return !line.compare(0, with.size(), with); }
+
+bool GpxWriter::reopen(const std::string &path, const std::function<void(const TrackPoint &)> &each) {
+  begin();
+  std::unique_ptr<storage::File> file = storage::open(path);
+  if (!file) return false;
+  const uint32_t size = file->size();
+  const std::string closing = kClose + kSeal.substr(0, kSeal.size() - 1);
+
+  // The power may have been cut between the two steps of a batch, or in the middle of the first one.
+  enum { Visible, Closed, Hidden, Complete } part = Visible;
+  std::vector<TrackPoint> hidden;
+  bool gap = false;
+  {
+    const std::unique_ptr<Lines> in(new Lines(*file));  // too large for the stack
+    std::string line;
+    while (part != Complete && in->next(line)) {
+      if (part == Closed) {
+        if (!starts(line, kOpen)) break;
+        line.erase(0, kOpen.size());
+        part = Hidden;
+      }
+      TrackPoint p;
+      if (in->whole && line == closing) {
+        (part == Visible ? tail_ : nextTail_) = in->start;
+        (part == Visible ? end_ : nextEnd_) = in->end;
+        part = part == Visible ? Closed : Complete;
+      } else if (in->whole && line == "</trkseg><trkseg>") {
+        gap = true;
+      } else if (in->whole && starts(line, "<trkpt ") && readPoint(line, p)) {
+        p.gap = gap;
+        gap = false;
+        if (part == Visible)
+          each(p);
+        else
+          hidden.push_back(p);
+      } else if (part == Hidden) {
+        break;
+      } else if (!starts(line, "<?xml ") && !starts(line, "<gpx ") && !starts(line, "<metadata>") &&
+                 !starts(line, "<trk>")) {
+        return false;  // not ours, damaged, or closed by the end of a recording
+      }
+    }
+  }
+  file.reset();
+  // The end of the last batch is short: more is a damaged file, or not ours.
+  const uint32_t known = part == Complete ? nextEnd_ : end_;
+  if (part == Visible || (size > known && size - known > kMaxTail)) return false;
+  path_ = path;
+  sealed_ = true;
+  if (part == Complete) {
+    if (!commit()) return false;
+    for (const TrackPoint &p : hidden) each(p);
+  }
+  return size <= end_ || storage::writeAt(path_, end_, blank(size - end_));
+}
+
+// --- Writing ---
 
 void GpxWriter::begin() { *this = GpxWriter(); }
 

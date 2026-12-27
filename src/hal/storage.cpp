@@ -5,7 +5,11 @@
 #include <Arduino.h>
 #include <SD.h>
 #include <fcntl.h>
+#include <ff.h>
+#include <sys/stat.h>
 #include <unistd.h>
+
+#include <algorithm>
 
 #include "hal.h"
 #include "spi_bus.h"
@@ -14,67 +18,143 @@ namespace storage {
 
 static constexpr size_t kBlock = 4096;
 static const std::string kMount = "/sd";  // default of SD.begin()
+static const std::string kDrive = "0:";   // the same for FatFs: the only FAT volume
 
+static int openAt(const std::string &path, uint32_t *size) {
+  const int file = ::open((kMount + path).c_str(), O_RDONLY);
+  struct stat status;
+  if (file < 0) return -1;
+  if (fstat(file, &status) != 0) {
+    ::close(file);
+    return -1;
+  }
+  *size = status.st_size;
+  return file;
+}
+
+// Without fs::File: its buffered seek() reads the start of the file again each time, and goes through the whole
+// allocation table twice, which takes a long time in a map of several hundred megabytes.
 class SdFile : public File {
  public:
-  explicit SdFile(fs::File file) : file_(file), size_(file.size()) {}
+  SdFile(const std::string &path, int file, uint32_t size) : path_(path), size_(size), file_(file) {}
   ~SdFile() override {
     spi_bus::Lock lock;
-    file_.close();
+    close();
   }
 
   size_t read(void *out, size_t size) override {
     auto *to = static_cast<uint8_t *>(out);
     size_t done = 0;
+    bool again = true;
     while (done < size) {
       const size_t want = min(size - done, kBlock);
-      spi_bus::Lock lock;
-      const size_t n = file_.read(to + done, want);
-      done += n;
-      if (n != want) break;
+      ssize_t n;
+      {
+        spi_bus::Lock lock;
+        n = valid() ? ::read(file_, to + done, want) : -1;
+      }
+      if (n > 0) {
+        done += n;
+        position_ += n;
+      }
+      if (n == static_cast<ssize_t>(want)) continue;
+      if (position_ >= size_ || !again || !reopen()) break;
+      again = false;
     }
     return done;
   }
 
   bool seek(uint32_t position) override {
-    spi_bus::Lock lock;
-    return file_.seek(position);
+    if (position > size_) return false;
+    const uint32_t from = position < position_ ? 0 : position_;
+    position_ = position;
+    return go(from) || reopen();
   }
 
   uint32_t size() const override { return size_; }
 
  private:
-  fs::File file_;
-  uint32_t size_;
+  static constexpr uint32_t kHop = 16 * 1024 * 1024;
+  static constexpr uint32_t kRetryMs = 3000;
+
+  // To position_, in several steps: the bus is not held while the allocation table of a large file is read.
+  bool go(uint32_t from) {
+    for (;;) {
+      from = position_ - from > kHop ? (from / kHop + 1) * kHop : position_;
+      spi_bus::Lock lock;
+      // Compared as unsigned: beyond 2 GB, off_t is negative.
+      if (!valid() || static_cast<uint32_t>(lseek(file_, from, SEEK_SET)) != from) return false;
+      if (from == position_) return true;
+    }
+  }
+
+  // Once the card was started again, the number may be the one of another file.
+  bool valid() const { return file_ >= 0 && start_ == hal::status().sdStarts; }
+
+  void close() {
+    if (valid()) ::close(file_);
+    file_ = -1;
+  }
+
+  // After an error, or once the card was removed, FatFs refuses this file for good, even with the card back.
+  // Without a card each attempt takes a second or two: not at every read.
+  bool reopen() {
+    if (millis() - triedAt_ < kRetryMs) return false;
+    uint32_t size = 0;
+    {
+      spi_bus::Lock lock;
+      close();
+      file_ = openAt(path_, &size);
+      if (file_ < 0 && hal::mountSd()) file_ = openAt(path_, &size);
+      start_ = hal::status().sdStarts;
+      if (file_ >= 0 && size != size_) {  // another card
+        ::close(file_);
+        file_ = -1;
+      }
+    }
+    triedAt_ = millis();
+    return file_ >= 0 && go(0);
+  }
+
+  const std::string path_;
+  const uint32_t size_;
+  int file_;  // -1: the card is missing
+  uint32_t start_ = hal::status().sdStarts;
+  uint32_t position_ = 0, triedAt_ = millis() - kRetryMs;
 };
 
 std::unique_ptr<File> open(const std::string &path) {
   if (!hal::status().sd) return nullptr;
   spi_bus::Lock lock;
-  fs::File file = SD.open(path.c_str());
-  if (!file || file.isDirectory()) return nullptr;
-  return std::unique_ptr<File>(new SdFile(file));
+  uint32_t size;
+  const int file = openAt(path, &size);
+  if (file < 0) return nullptr;
+  return std::unique_ptr<File>(new SdFile(path, file, size));
 }
 
+// Without fs::File: for each file, openNextFile() looks for its name from the start of the folder, twice. That takes
+// several seconds with 200 tracks.
 bool list(const std::string &directory, std::vector<Entry> &out) {
   out.clear();
   if (!hal::status().sd) return false;
-  fs::File dir;
+  FF_DIR dir;
+  FILINFO file;
   {
     spi_bus::Lock lock;
-    dir = SD.open(directory.c_str());
-    if (!dir || !dir.isDirectory()) return false;
+    if (f_opendir(&dir, (kDrive + directory).c_str()) != FR_OK) return false;
   }
+  FRESULT result;
   for (;;) {
     spi_bus::Lock lock;
-    fs::File entry = dir.openNextFile();
-    if (!entry) break;
-    out.push_back({entry.name(), static_cast<uint32_t>(entry.size()), entry.isDirectory()});
-    entry.close();
+    result = f_readdir(&dir, &file);
+    if (result != FR_OK || !file.fname[0]) break;
+    out.push_back({file.fname, static_cast<uint32_t>(file.fsize), (file.fattrib & AM_DIR) != 0});
   }
   spi_bus::Lock lock;
-  dir.close();
-  return true;
+  f_closedir(&dir);
+  // The order of the folder is that of the free places when the files were copied.
+  std::sort(out.begin(), out.end(), [](const Entry &a, const Entry &b) { return a.name < b.name; });
+  return result == FR_OK;
 }
 
 static std::string temporary(const std::string &path) { return path + ".tmp"; }

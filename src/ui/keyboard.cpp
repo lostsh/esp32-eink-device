@@ -80,7 +80,8 @@ static std::string upper(const char *character) {
   return s;
 }
 
-Keyboard::Keyboard(lv_obj_t *parent, const char *title, const char *confirm, std::string text, size_t maxBytes)
+Keyboard::Keyboard(lv_obj_t *parent, const char *title, const char *confirm, std::string text, size_t maxBytes,
+                   const char *cancel)
     : text_(std::move(text)), maxBytes_(maxBytes) {
   panel_ = box(parent);
   lv_obj_add_flag(panel_, LV_OBJ_FLAG_FLOATING);
@@ -89,11 +90,11 @@ Keyboard::Keyboard(lv_obj_t *parent, const char *title, const char *confirm, std
   lv_obj_set_style_bg_color(panel_, lv_color_white(), 0);
   lv_obj_set_style_bg_opa(panel_, LV_OPA_COVER, 0);
 
-  lv_obj_t *cancel = button(
-      panel_, "Cancel",
+  lv_obj_t *leave = button(
+      panel_, cancel,
       [](lv_event_t *e) { static_cast<Keyboard *>(lv_event_get_user_data(e))->outcome_ = Outcome::Cancelled; }, this);
-  lv_obj_set_width(cancel, 200);
-  lv_obj_align(cancel, LV_ALIGN_TOP_LEFT, kMargin, 12);
+  lv_obj_set_width(leave, 200);
+  lv_obj_align(leave, LV_ALIGN_TOP_LEFT, kMargin, 12);
   lv_obj_t *ok = button(
       panel_, confirm,
       [](lv_event_t *e) { static_cast<Keyboard *>(lv_event_get_user_data(e))->outcome_ = Outcome::Confirmed; }, this);

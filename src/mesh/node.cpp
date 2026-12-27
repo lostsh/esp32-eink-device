@@ -2,11 +2,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "node.h"
 
+#include <SHA256.h>
 #include <stdio.h>
 #include <string.h>
 
 #include <algorithm>
 
+#include "seal.h"
 #include "text.h"
 
 namespace messaging {
@@ -55,15 +57,50 @@ void Node::loop() {
     if (flight_.onAir) {
       attemptFailed();
     } else {
-      pool_.dropOutbound();
+      dropQueue();
       finish(State::Failed);
     }
+  }
+  if (probe_.active() && millisHasNowPassed(probe_.deadline)) {
+    if (probe_.test.state == Test::Queued)
+      dropQueue();
+    else
+      endProbe(probe_.test.found ? Test::Answered : Test::Silent);
   }
   if (!flight_.active) startNext();
 }
 
+// The answers to what was in the queue will not come either.
+void Node::dropQueue() {
+  pool_.dropOutbound();
+  if (probe_.test.state == Test::Queued) endProbe(Test::NotSent);
+  if (announcement_ == State::Pending) {
+    announcement_ = State::Failed;
+    revision_++;
+  }
+}
+
+// With a region: its code, that the repeaters check, and two bytes per repeater in the path instead of one. A repeater
+// drops the packet if it does not know the region, or if it is older than MeshCore 1.14.
+void Node::flood(mesh::Packet *packet, uint32_t delayMs) {
+  if (settings_.region == Region::None) return sendFlood(packet, delayMs);
+  static constexpr char kFrance[] = "#fr";
+  uint8_t key[16];
+  mesh::Utils::sha256(key, sizeof key, reinterpret_cast<const uint8_t *>(kFrance), strlen(kFrance));
+  const uint8_t type = packet->getPayloadType();
+  uint16_t codes[2] = {};
+  SHA256 sha;
+  sha.resetHMAC(key, sizeof key);
+  sha.update(&type, 1);
+  sha.update(packet->payload, packet->payload_len);
+  sha.finalizeHMAC(key, sizeof key, &codes[0], sizeof codes[0]);
+  if (codes[0] == 0) codes[0] = 1;  // both reserved
+  if (codes[0] == 0xFFFF) codes[0] = 0xFFFE;
+  sendFlood(packet, codes, delayMs, 2);
+}
+
 bool Node::busy() {
-  if (gate_.sending() || pool_.getOutboundTotal() || flight_.active) return true;
+  if (gate_.sending() || pool_.getOutboundTotal() || flight_.active || probe_.active()) return true;
   for (int i = 0; i < historyCount_; i++)
     if (history_[i].state == State::Pending) return true;
   return false;
@@ -73,12 +110,15 @@ uint32_t Node::waitMs() {
   if (gate_.sending()) return 100;  // the end-of-transmission interrupt wakes it earlier
   const uint32_t now = millis_.getMillis();
   uint32_t wait = std::max<uint32_t>(pool_.nextDue(now), 20);  // due but channel busy: try again
-  if (flight_.active) {
-    const long left = static_cast<long>(flight_.deadline - now);
+  const auto until = [&](unsigned long deadline) {
+    const int32_t left = static_cast<int32_t>(deadline - now);
     wait = std::min<uint32_t>(wait, left > 0 ? left + 1 : 0);
-  } else if (busy()) {
+  };
+  if (probe_.active()) until(probe_.deadline);
+  if (flight_.active)
+    until(flight_.deadline);
+  else if (!probe_.active() && busy())
     wait = std::min<uint32_t>(wait, 20);
-  }
   return wait;
 }
 
@@ -129,11 +169,28 @@ void Node::finish(State state) {
 // The only text packets transmitted are the user's own: nothing is repeated.
 void Node::sent(mesh::Packet *packet, bool ok) {
   const uint8_t type = packet->getPayloadType();
+  if (type == PAYLOAD_TYPE_ADVERT) {
+    announcement_ = ok ? State::Sent : State::Failed;
+    announcementAt_ = clock_.wall();
+    announcementRepeats_ = 0;
+    if (ok) watch(packet, 0);
+    revision_++;
+  }
+  if ((type == PAYLOAD_TYPE_TRACE || type == PAYLOAD_TYPE_CONTROL || type == PAYLOAD_TYPE_REQ) &&
+      probe_.test.state == Test::Queued) {
+    probe_.test.at = clock_.wall();
+    probe_.deadline = futureMillis(probe_.wait);
+    endProbe(ok ? Test::Waiting : Test::NotSent);
+  }
   if (!flight_.active || flight_.onAir || (type != PAYLOAD_TYPE_TXT_MSG && type != PAYLOAD_TYPE_GRP_TXT)) return;
+  Record *record = findRecord(flight_.message);
+  if (ok && record) {
+    record->radio |= kAired;
+    watch(packet, record->id);
+  }
   if (type == PAYLOAD_TYPE_GRP_TXT) return finish(ok ? State::Sent : State::Failed);
   flight_.onAir = true;
   flight_.deadline = futureMillis(ok ? flight_.ackTimeout : 0);
-  Record *record = findRecord(flight_.message);
   if (ok && record && record->state == State::Pending) {
     record->state = State::Sent;
     historyChanged();
@@ -143,11 +200,13 @@ void Node::sent(mesh::Packet *packet, bool ok) {
 ContactInfo *Node::processAck(const uint8_t *data) {
   if (!flight_.message) return nullptr;
   for (int i = 0; i <= flight_.attempt; i++) {
-    if (memcmp(data, &flight_.acks[i], 4) != 0) continue;
+    if (!flight_.acks[i] || memcmp(data, &flight_.acks[i], 4) != 0) continue;  // 0: none expected, on a channel
     Record *record = findRecord(flight_.message);
     if (!record) return nullptr;
     if (record->state != State::Delivered) finish(State::Delivered);
-    return findContact(record->conversation);
+    ContactInfo *contact = findContact(record->conversation);
+    if (contact) hear(contact->id.pub_key, contact->type);
+    return contact;
   }
   return nullptr;
 }
@@ -161,6 +220,9 @@ uint32_t Node::calcDirectTimeoutMillisFor(uint32_t airtime, uint8_t pathLength) 
 // --- Receiving ----------------------------------------------------------------
 
 mesh::DispatcherAction Node::onRecvPacket(mesh::Packet *packet) {
+  listenForEcho(packet);
+  if (packet->isRouteFlood() && packet->getPathHashCount())
+    onRelay(&packet->path[packet->getPathByteLen() - packet->getPathHashSize()], packet->getPathHashSize());
   // Only what messaging needs: the rest is not even decoded.
   switch (packet->getPayloadType()) {
     case PAYLOAD_TYPE_ACK:
@@ -170,13 +232,23 @@ mesh::DispatcherAction Node::onRecvPacket(mesh::Packet *packet) {
     case PAYLOAD_TYPE_ADVERT:
     case PAYLOAD_TYPE_MULTIPART:
       return BaseChatMesh::onRecvPacket(packet);
+    case PAYLOAD_TYPE_TRACE:  // MeshCore does not check the length of this one
+      if (probe_.test.state != Test::Waiting || !probe_.entries || packet->payload_len < 10) return ACTION_RELEASE;
+      return BaseChatMesh::onRecvPacket(packet);
+    case PAYLOAD_TYPE_CONTROL:
+      if (probe_.test.state != Test::Waiting || probe_.test.peer) return ACTION_RELEASE;
+      return BaseChatMesh::onRecvPacket(packet);
     default:
       return ACTION_RELEASE;
   }
 }
 
-void Node::onMessageRecv(const ContactInfo &contact, mesh::Packet *, uint32_t sentAt, const char *text) {
+void Node::onMessageRecv(const ContactInfo &contact, mesh::Packet *packet, uint32_t sentAt, const char *text) {
   contactsDirty = true;
+  Heard &peer = hear(contact.id.pub_key, contact.type);
+  if (!peer.name[0]) clean(peer.name, sizeof peer.name, contact.name);
+  // On a known way, the repeaters remove themselves from the path: it no longer tells where the packet comes from.
+  if (packet->isRouteFlood()) measure(peer, packet->path_len, packet->path);
   receive(idOf(contact), sentAt, "", text);
 }
 
@@ -209,16 +281,11 @@ void Node::receive(Id conversation, uint32_t sentAt, const char *author, const c
   historyChanged();
 }
 
-void Node::onDiscoveredContact(ContactInfo &contact, bool, uint8_t, const uint8_t *) {
-  if (contact.type != ADV_TYPE_CHAT) return;  // repeaters and sensors: heard, not kept
-  contactsDirty = true;
-  revision_++;
-}
-
 void Node::onContactOverwrite(const uint8_t *key) {
   Id id;
   memcpy(&id, key, sizeof id);
   removeRecords(id);
+  dropDraft(id);
 }
 
 // --- Contacts and channels ----------------------------------------------------
@@ -290,8 +357,13 @@ void Node::forget(Id conversation) {
   } else if (ContactInfo *contact = findContact(conversation)) {
     removeContact(*contact);
     contactsDirty = true;
+    if (Heard *peer = findPeer(conversation)) {
+      memmove(peer, peer + 1, (peers_ + --peerCount_ - peer) * sizeof(Heard));
+      peersDirty = true;
+    }
   }
   removeRecords(conversation);
+  dropDraft(conversation);
 }
 
 // --- History ------------------------------------------------------------------
@@ -337,7 +409,7 @@ void Node::removeRecords(Id conversation) {
   for (int i = historyCount_ - 1; i >= 0; i--)
     if (history_[i].conversation == conversation) removeRecord(i);
   if (flight_.active && !findRecord(flight_.message)) {
-    pool_.dropOutbound();
+    dropQueue();
     flight_ = Flight();
   }
   historyChanged();
@@ -355,6 +427,7 @@ Status Node::status() {
   s.radio = true;
   s.consent = settings_.consent;
   s.powerDbm = settings_.power;
+  s.region = settings_.region;
   s.airtimeMs = gate_.used();
   s.airtimeLimitMs = kAirtimeLimitMs;
   s.contacts = getNumContacts();
@@ -384,6 +457,8 @@ std::vector<Conversation> Node::conversations() {
       e.c.at = history_[e.last].at;
       clean(e.c.preview, sizeof e.c.preview, history_[e.last].text);
     }
+    const std::string started = draft(id);
+    if ((e.c.draft = !started.empty())) clean(e.c.preview, sizeof e.c.preview, started.c_str());
     entries.push_back(e);
     return entries.back().c;
   };
@@ -418,7 +493,13 @@ std::vector<Message> Node::messages(Id conversation) const {
   for (int i = 0; i < historyCount_; i++) {
     const Record &r = history_[i];
     if (r.conversation != conversation) continue;
-    Message m = {r.id, r.state, r.at, {}, {}};
+    Message m = {};
+    m.id = r.id;
+    m.state = r.state;
+    m.unread = r.unread;
+    m.aired = r.radio & kAired;
+    m.repeats = r.radio & ~kAired;
+    m.at = r.at;
     memcpy(m.author, r.author, sizeof m.author);
     memcpy(m.text, r.text, sizeof m.text);
     out.push_back(m);
@@ -426,16 +507,33 @@ std::vector<Message> Node::messages(Id conversation) const {
   return out;
 }
 
-void Node::markRead(Id conversation) {
+void Node::markRead(Id conversation, uint32_t last) {
   bool changed = false;
   for (int i = 0; i < historyCount_; i++) {
     Record &r = history_[i];
-    if (r.conversation != conversation || !r.unread) continue;
+    if (r.conversation != conversation || !r.unread || r.id > last) continue;
     r.unread = false;
     unread_--;
     changed = true;
   }
   if (changed) historyChanged();
+}
+
+std::string Node::lastSender() {
+  for (int i = historyCount_ - 1; i >= 0; i--) {
+    const Record &r = history_[i];
+    if (!r.unread) continue;
+    char name[kNameSize];
+    const int index = findChannel(r.conversation);
+    if (index < 0) {
+      const ContactInfo *contact = findContact(r.conversation);
+      return contact && clean(name, sizeof name, contact->name) ? name : "?";
+    }
+    ChannelDetails details;
+    getChannel(index, details);
+    return std::string(r.author) + " in " + details.name;
+  }
+  return "";
 }
 
 size_t Node::maxText(Id conversation) {
@@ -470,6 +568,7 @@ Result Node::retry(uint32_t message) {
   Record *record = findRecord(message);
   if (!record || record->state != State::Failed) return Result::Unknown;
   record->state = State::Pending;
+  record->radio &= kAired;
   historyChanged();
   return Result::Ok;
 }
@@ -481,9 +580,11 @@ Result Node::announce() {
   if (announced_ && now - announcedAt_ < kAnnouncePeriodMs) return Result::TooSoon;
   mesh::Packet *packet = createSelfAdvert(settings_.name);
   if (!packet) return Result::Full;
-  sendFlood(packet);
+  flood(packet, 0);
   announced_ = true;
   announcedAt_ = now;
+  announcement_ = State::Pending;
+  revision_++;
   return Result::Ok;
 }
 
@@ -504,7 +605,7 @@ void Node::setTransmit(bool allowed) {
   gate_.allowed = allowed;
   if (!allowed) {
     // Nothing may go out later, when transmission is enabled again.
-    pool_.dropOutbound();
+    dropQueue();
     flight_ = Flight();
     for (int i = 0; i < historyCount_; i++)
       if (history_[i].state == State::Pending) history_[i].state = State::Failed;
@@ -520,6 +621,12 @@ void Node::setPower(int dbm) {
   revision_++;
 }
 
+void Node::setRegion(Region region) {
+  settings_.region = region;
+  settingsDirty = true;
+  revision_++;
+}
+
 const char *describe(Result result) {
   switch (result) {
     case Result::Ok:
@@ -531,13 +638,15 @@ const char *describe(Result result) {
     case Result::AirtimeSpent:
       return "Airtime used up, try again later";
     case Result::TooSoon:
-      return "Already announced, wait a minute";
+      return "Too soon, wait a minute";
     case Result::TooLong:
       return "Message too long";
     case Result::Unknown:
       return "Cannot send";
     case Result::Full:
       return "No room left";
+    case Result::Busy:
+      return "A test is already running";
   }
   return "";
 }
@@ -545,29 +654,6 @@ const char *describe(Result result) {
 // --- Saving -------------------------------------------------------------------
 
 namespace {
-
-constexpr size_t kSealSize = 8;
-
-// Type and version, contents, then digest: a truncated file or one in another format is refused.
-std::string seal(uint32_t kind, const std::string &body) {
-  std::string out(reinterpret_cast<const char *>(&kind), sizeof kind);
-  out += body;
-  uint8_t digest[kSealSize];
-  mesh::Utils::sha256(digest, sizeof digest, reinterpret_cast<const uint8_t *>(out.data()), out.size());
-  out.append(reinterpret_cast<const char *>(digest), sizeof digest);
-  return out;
-}
-
-bool unseal(uint32_t kind, const std::string &data, const char **body, size_t *size) {
-  if (data.size() < sizeof kind + kSealSize || memcmp(data.data(), &kind, sizeof kind) != 0) return false;
-  const size_t signedSize = data.size() - kSealSize;
-  uint8_t digest[kSealSize];
-  mesh::Utils::sha256(digest, sizeof digest, reinterpret_cast<const uint8_t *>(data.data()), signedSize);
-  if (memcmp(digest, data.data() + signedSize, sizeof digest) != 0) return false;
-  *body = data.data() + sizeof kind;
-  *size = signedSize - sizeof kind;
-  return true;
-}
 
 template <class T>
 void append(std::string &out, const T &value) {
@@ -579,7 +665,7 @@ constexpr uint32_t kIdentityKind = 0x3149534D, kSettingsKind = 0x3153534D, kCont
 
 struct SavedSettings {
   char name[kNameSize];
-  uint8_t consent, power, reserved[2];
+  uint8_t consent, power, region, reserved;  // no region in the first version: 0
   struct {
     char name[kNameSize];
     uint8_t key[16];
@@ -621,6 +707,7 @@ std::string Node::saveSettings() const {
   memcpy(s.name, settings_.name, sizeof s.name);
   s.consent = static_cast<uint8_t>(settings_.consent);
   s.power = settings_.power;
+  s.region = static_cast<uint8_t>(settings_.region);
   ChannelDetails details;
   for (int i = 0; const_cast<Node *>(this)->getChannel(i, details); i++) {
     memcpy(s.channels[i].name, details.name, sizeof details.name);
@@ -642,6 +729,7 @@ bool Node::loadSettings(const std::string &data) {
   settings_.consent =
       s.consent <= static_cast<uint8_t>(Consent::Granted) ? static_cast<Consent>(s.consent) : Consent::Unasked;
   setPower(s.power);
+  settings_.region = s.region == static_cast<uint8_t>(Region::France) ? Region::France : Region::None;
   for (int i = 1; i < MAX_GROUP_CHANNELS; i++) {
     s.channels[i].name[kNameSize - 1] = 0;
     setChannelKey(i, s.channels[i].name, s.channels[i].key);
@@ -690,7 +778,9 @@ bool Node::loadContacts(const std::string &data) {
     memcpy(c.out_path, s.path, sizeof s.path);
     c.last_advert_timestamp = s.announcedAt;
     c.lastmod = s.heardAt;
-    if (c.type != ADV_TYPE_CHAT || !addContact(c)) break;
+    // A contact whose device became a repeater is kept too, with the ones that follow it.
+    if (c.type == ADV_TYPE_NONE) continue;
+    if (!BaseChatMesh::addContact(c)) break;
   }
   return true;
 }

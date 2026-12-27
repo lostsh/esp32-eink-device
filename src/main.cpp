@@ -7,6 +7,7 @@
 #include "gps/service.h"
 #include "hal/hal.h"
 #include "hal/power.h"
+#include "hike/service.h"
 #include "mesh/service.h"
 
 // LVGL and e-ink rendering run in loop(); the default 8 KB is tight.
@@ -28,12 +29,14 @@ void setup() {
   feeds::begin();
   messaging::begin();
   gps::begin();
+  hike::begin();
   app_manager::begin();
 }
 
 void loop() {
   gps::update();  // first: right after a wake-up, before a screen refresh
   app_manager::update();
+  hike::update(millis());
   messaging::update();
-  power::idle(app_manager::busy());
+  power::idle(app_manager::busy() || hike::busy());
 }

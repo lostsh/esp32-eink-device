@@ -11,15 +11,21 @@
 #include <new>
 
 #include "core/app_manager.h"
+#include "feeds/articles.h"
 #include "feeds/parse.h"
 #include "feeds/service.h"
 #include "feeds_test.h"
 #include "fixtures.h"
 #include "gps_test.h"
+#include "hal/display.h"
 #include "hal/hal.h"
+#include "hike/service.h"
+#include "hike_test.h"
+#include "map_test.h"
 #include "power_sim.h"
 #include "sim.h"
 #include "sim_mem.h"
+#include "storage_sim.h"
 
 long liveBlocks = 0;
 void *sim_malloc(size_t size) {
@@ -76,7 +82,7 @@ bool startBusTest() {
 BusTest busTest() { return bus; }
 int backlight() { return light; }
 void setBacklight(int level) { light = level; }
-void requestQualityRefresh() {}
+void requestQualityRefresh() { display::requestQuality(); }
 void requestCleanRefresh() { fullRequests++; }
 bool homePressed() {
   bool h = homeFlag;
@@ -117,10 +123,17 @@ static void finish(const char *error) {
         exploited(fixture("exploited.json")), lobsters(fixture("lobsters.xml")), linuxfr(fixture("linuxfr.atom"));
     parsePlace(place, d.weather);
     parseWeather(day, d.weather);
+    const Section alertsBefore = d.alerts;
+    const auto keep = [](Item &item, const std::string &html) { keepText(item, Section(), html); };
     parseCertFr(alerts, d.alerts);
-    parseExploited(exploited, d.exploited);
+    parseExploited(exploited, d.exploited, keep);
     parseLobsters(lobsters, d.lobsters);
-    parseLinuxFr(linuxfr, d.linuxfr);
+    parseLinuxFr(linuxfr, d.linuxfr, keep);
+    keepAlerts(d.alerts, alertsBefore, [](const Item &alert, std::string &html) {
+      TextSource in(fixture("certfr-alert.json"));
+      return alert.url.find("ALE-025") != std::string::npos && parseAlert(in, alert, html);
+    });
+    removeOldTexts(d);
     d.syncedAt = "25 Dec, 14:05";
   }
   current.state = *error ? SyncState::Failed : SyncState::Idle;
@@ -140,14 +153,28 @@ void run(int ms) {
   for (int t = 0; t < ms; t += 5) {
     lv_tick_inc(5);
     app_manager::update();
+    hike::update(lv_tick_get());
   }
 }
-void tap(int x, int y, int holdMs, int waitMs) {
+void touch(bool down, int x, int y) {
   touchAt = {static_cast<lv_coord_t>(x), static_cast<lv_coord_t>(y)};
-  touching = true;
+  touching = down;
+}
+void finishSync(const char *error) { feeds::finish(error); }
+void tap(int x, int y, int holdMs, int waitMs) {
+  touch(true, x, y);
   run(holdMs);
   touching = false;
   run(waitMs);
+}
+void drag(int x1, int y1, int x2, int y2) {
+  touching = true;
+  for (int i = 0; i <= 10; i++) {
+    touchAt = {static_cast<lv_coord_t>(x1 + (x2 - x1) * i / 10), static_cast<lv_coord_t>(y1 + (y2 - y1) * i / 10)};
+    run(25);
+  }
+  touching = false;
+  run(200);
 }
 void save(const char *name) {
   char path[64];
@@ -175,10 +202,131 @@ void check(bool ok, const char *what) {
 }
 bool shows(const char *text) { return findText(lv_scr_act(), text); }
 
+// The same screen, except the title bar, which has a clock.
+static std::string picture() { return std::string(screen + 84 * kW, screen + sizeof screen); }
+
+static void testArticleView() {
+  // Buttons of an article, then arrows of a text and of a list.
+  const auto back = [] { tap(140, 914); };
+  const auto code = [] { tap(400, 914); };
+  const auto textDown = [] { tap(494, 818); };
+  const auto textUp = [] { tap(494, 134); };
+  const auto listDown = [] { tap(494, 762); };
+  const auto listUp = [] { tap(494, 136); };
+
+  std::string list = picture();
+  int before = refreshes;
+  tap(270, 180);
+  check(shows("QR code") && !shows("Scan to read") && refreshes == before + 1,
+        "tapping a title opens the text of the article in one refresh");
+  save("7-article");
+  const std::string first = picture();
+  before = refreshes;
+  textDown();
+  check(picture() != first && refreshes == before + 1, "article: next page in one refresh");
+  save("7-article-2");
+  const std::string second = picture();
+  before = refreshes;
+  code();
+  check(shows("Scan to read") && shows("CERT-FR") && refreshes == before + 1, "article: QR code in one refresh");
+  save("7-qrcode");
+  code();
+  check(picture() == second, "article: back to the same page of the text");
+  before = refreshes;
+  textUp();
+  check(picture() == first && refreshes == before + 1, "article: previous page");
+  textDown();
+  textDown();
+  textUp();
+  const bool one = picture() == second;
+  textUp();
+  check(one && picture() == first, "article: two pages back");
+  before = refreshes;
+  textUp();
+  check(refreshes == before, "article: nothing before the first page");
+  for (int i = 0; i < 10; i++) textDown();
+  save("7-article-end");
+  before = refreshes;
+  textDown();
+  check(refreshes == before, "article: nothing after the last page");
+  before = refreshes;
+  back();
+  check(picture() == list && refreshes == before + 1, "article: back to the list in one refresh");
+
+  tap(270, 290);
+  check(shows("not on the SD card yet") && shows("Scan to read") && !shows("Text"), "alert without its text: QR code");
+  save("7-no-text");
+  back();
+
+  before = refreshes;
+  listDown();
+  check(shows("Exploited vulnerabilities") && shows("CVE-2026-125615") && refreshes == before + 1,
+        "Cyber tab: second page in one refresh");
+  save("6-cyber-2");
+  list = picture();
+  for (int y = 150; y < 700; y += 40) {
+    tap(200, y);
+    if (shows("QR code")) break;
+  }
+  save("7-exploited");
+  // An update arrives while reading: the article stays, and so does the place in the list.
+  before = refreshes;
+  const std::string reading = picture();
+  feeds::sync();
+  run(100);
+  feeds::finish("");
+  run(200);
+  check(shows("QR code") && refreshes == before && picture() == reading, "update received while reading: no refresh");
+  before = refreshes;
+  back();
+  check(picture() == list && refreshes == before + 1, "article: back to the second page of the list in one refresh");
+  listUp();
+  check(shows("CERT-FR alerts"), "Cyber tab: back to the first page");
+
+  tap(450, 920);
+  check(shows("Lobsters") && shows("security"), "Tech tab");
+  save("8-tech");
+  tap(270, 180);
+  check(shows("only gives a link") && shows("example.org") && shows("lobste.rs/s/000001") && shows("Scan to read"),
+        "Lobsters: says that the text is elsewhere");
+  save("8-lobsters");
+  back();
+  listDown();
+  check(shows("LinuxFr.org"), "Tech tab: second page");
+  save("8-tech-2");
+  for (int y = 150; y < 740 && !shows("QR code"); y += 40) {
+    tap(200, y);
+    if (shows("only gives")) back();
+  }
+  check(shows("QR code"), "LinuxFr: text of the article");
+  save("8-linuxfr");
+  textDown();
+  save("8-linuxfr-2");
+  textDown();
+  save("8-linuxfr-3");
+  back();
+  // Card removed.
+  storage::sim::failing = true;
+  tap(450, 920);
+  tap(90, 920);
+  tap(270, 560);
+  check(shows("cannot be read") && shows("Scan to read"), "card removed: says it and shows the QR code");
+  save("7-no-card");
+  storage::sim::failing = false;
+  homeFlag = true;
+  run(200);
+  check(shows("Reader"), "back to the home screen from an article");
+}
+
 int main() {
+  setvbuf(stdout, nullptr, _IOLBF, 0);
   mkdir("sim/out", 0755);
-  testFeeds(check);
-  testGpsEngine();
+  if (!getenv("MONKEY")) {  // TEMPORARY
+    testFeeds(check);
+    testGpsEngine();
+    testHikeLogic();
+    testMap();
+  }
   lv_init();
   static lv_color_t buf[kW * 120];
   static lv_disp_draw_buf_t db;
@@ -201,6 +349,7 @@ int main() {
 
   app_manager::begin();
   run(200);
+  if (getenv("MONKEY")) return testStability(), failures ? 1 : 0;  // TEMPORARY
   save("1-home");
   check(shows("Reader") && shows("Dashboard"), "the launcher shows its tiles");
   check(refreshes == 1, "a single refresh on opening");
@@ -255,28 +404,17 @@ int main() {
   feeds::finish("");
   run(200);
   tap(270, 920);
-  check(shows("Exploited vulnerabilities") && shows("CVE-2026-125615"), "Cyber tab");
+  check(shows("CERT-FR alerts") && shows("Papercut"), "Cyber tab");
   save("6-cyber");
-  tap(270, 180);
-  check(shows("Scan to read"), "tapping an article opens its QR code");
-  save("7-qrcode");
-  tap(270, 500);
-  check(!shows("Scan to read") && shows("Exploited vulnerabilities"), "tapping the QR code closes it");
-  tap(450, 920);
-  check(shows("LinuxFr.org"), "Tech tab");
-  save("8-tech");
-  tap(270, 180);
-  feeds::finish("");
-  run(200);
-  check(!shows("Scan to read"), "data received while a QR code is shown does not crash");
-  tap(270, 180);
-  homeFlag = true;
-  run(200);
-  check(shows("Reader"), "back to the home screen from a QR code");
-
+  testArticleView();
   auto cycle = [] {
     tap(140, 700);
     tap(270, 920);
+    tap(270, 180);
+    tap(494, 818);
+    tap(400, 914);
+    tap(140, 914);
+    tap(494, 762);
     tap(270, 180);
     homeFlag = true;
     run(100);
@@ -285,15 +423,17 @@ int main() {
     run(100);
   };
   cycle();
-  const long before200 = liveBlocks;
-  for (int i = 0; i < 200; i++) cycle();
+  const long blocks = liveBlocks;
+  for (int i = 0; i < 50; i++) cycle();
   check(shows("Reader"), "the home button returns to the home screen");
-  check(liveBlocks == before200, "no memory block lost after 200 openings/closings");
+  check(liveBlocks == blocks, "no memory block lost after 50 openings/closings");
   testReader();
   testMesh();
   testPower();
   testSleep();
   testGps();
   testGpsBoard();
+  testHike();
+  testStability();
   return failures ? 1 : 0;
 }

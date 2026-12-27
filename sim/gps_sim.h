@@ -10,6 +10,7 @@ struct GpsSim {
   bool shared = false;
   time_t utc = 0;  // 0: satellite time not reliable
   std::vector<gps::Point> shape;
+  double startLatitude = 0, startLongitude = 0;  // where it starts
   float walkedM = 0;
   gps::Result startResult = gps::Result::Ok;
   uint32_t revision = 0;

@@ -14,6 +14,8 @@ struct Item {
   std::string meta;
   std::string url;
   int date = 0;
+  uint32_t text = 0;     // version of its text on the SD card (see articles.h), 0 if there is none
+  std::string comments;  // address of the discussion, without "https://"
 };
 
 struct Section {

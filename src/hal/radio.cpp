@@ -5,6 +5,7 @@
 #include <Arduino.h>
 #include <RadioLib.h>
 
+#include <algorithm>
 #include <atomic>
 
 #include "mesh/radio_plan.h"
@@ -114,6 +115,20 @@ class Driver : public mesh::Radio {
 
   float getLastRSSI() const override { return rssi_; }
   float getLastSNR() const override { return snr_; }
+
+  // Level heard between two packets. 0 if somebody is transmitting, or in case of trouble.
+  int getNoiseFloor() const override {
+    static constexpr int kSamples = 10;
+    float samples[kSamples];
+    for (float &sample : samples) {
+      delay(1);  // also leaves the bus to the others
+      spi_bus::Lock lock;
+      if (!listening || (chip.getIrqFlags() & kActivityFlags)) return 0;
+      sample = chip.getRSSI(false);
+    }
+    std::sort(samples, samples + kSamples);
+    return lroundf(samples[kSamples / 2]);
+  }
 
  private:
   float rssi_ = 0, snr_ = 0;

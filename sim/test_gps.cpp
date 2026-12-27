@@ -24,14 +24,14 @@ using gps::Recording;
 namespace {
 
 // Middle of the buttons at the bottom of the pages with tabs, and of the pages without.
-constexpr int kLast = 822, kAbove = 730, kFoot = 906, kFootAbove = 814, kFootHigh = 722;
+constexpr int kLast = 822, kAbove = 730, kFoot = 906, kFootAbove = 814, kFootHigh = 722, kFootTop = 630;
 constexpr int kLeft = 140, kRight = 400;
 constexpr int kChoice = 222;  // first recording mode, 92 px between two
 
 void openGps() { tap(400, 600); }
-void tabPosition() { tap(90, 918); }
-void tabTrack() { tap(270, 918); }
-void tabTime() { tap(450, 918); }
+void tabTrack() { tap(202, 918); }
+void tabPosition() { tap(337, 918); }
+void tabTime() { tap(472, 918); }
 void back() { tap(45, 130); }
 void home() {
   homeFlag = true;
@@ -123,9 +123,9 @@ bool tidy() {
   return ok;
 }
 // Capture, with this check on every screen.
-void shot(const char *name) {
-  save((std::string("gps-") + name).c_str());
-  check(tidy(), (std::string("gps: nothing cut or overlapping, ") + name).c_str());
+void shot(const char *name, const char *app = "gps") {
+  save((std::string(app) + "-" + name).c_str());
+  check(tidy(), (std::string(app) + ": nothing cut or overlapping, " + name).c_str());
 }
 
 void testPosition() {
@@ -141,6 +141,8 @@ void testPosition() {
   check(gpsSim.status.power == Power::Starting && shows("Searching") && refreshes == before + 1,
         "gps: turned on by the button, in one refresh");
   shot("03-starting");
+  tap(270, kLast);
+  check(gpsSim.status.power == Power::Starting, "gps: double tap on Turn on the GPS, not turned off");
   gpsSim.status.power = Power::On;
   gpsSim.status.satellitesSeen = 3;
   gpsSim.status.bestSignalDb = 27;
@@ -249,15 +251,37 @@ void testTrack() {
   tap(270, kLast);
   check(shows("Stop recording?") && gpsSim.status.power == Power::On,
         "gps: turning off the GPS asks too while recording");
-  tap(270, kFootAbove);
+  tap(270, kFootHigh);
   check(shows("Track saved") && shows("/tracks/2026-12-25_1405.gpx") && gpsSim.status.power == Power::On,
         "gps: stopped, the file is named");
   shot("18-saved");
-  tap(270, kLast);
+  tap(kLeft, kLast);
+  tap(kLeft, kLast, 100, 600);
+  check(gpsSim.status.track.state == Recording::Active, "gps: double tap on New recording, not paused");
   walk(5);
   tap(kRight, kLast);
-  tap(270, kFootHigh);
+  tap(kRight, kLast, 100, 600);
+  check(shows("Stop recording?") && gpsSim.status.track.state == Recording::Active,
+        "gps: double tap on Stop, still recording");
+  tap(270, kFootTop);
   check(shows("Track saved") && gpsSim.status.power == Power::Off, "gps: stopped and turned off");
+
+  gpsSim.status.track = {};
+  gpsSim.status.track.error = "No SD card after a restart";
+  gpsSim.status.track.file = "/tracks/2026-12-25_1405.gpx";
+  home();
+  check(shows("Not recording"), "gps: recording not resumed after a restart, on the home screen");
+  openGps();
+  tabTrack();
+  check(shows("No SD card after a restart") && shows("/tracks/2026-12-25_1405.gpx") && shows("New recording") &&
+            !shows("Distance"),
+        "gps: recording not resumed after a restart, said with its file");
+  shot("18b-not-resumed");
+  tap(270, kLast);
+  check(shows("Pause") && !shows("after a restart"), "gps: and a new one can start");
+  run(1500);
+  tap(kRight, kLast);
+  tap(270, kFootTop);
 
   // Power-off and radio while recording.
   gps::start();
@@ -267,7 +291,7 @@ void testTrack() {
   shot("19-power-off");
   app_manager::open(apps::radioPower);
   run(200);
-  check(shows("saves it and stops it"), "gps: changing the radio while recording is explained");
+  check(shows("goes on by itself after the restart"), "gps: changing the radio while recording is explained");
   shot("20-radio");
   const int hours = power::autoOffHours();
   power::setAutoOffHours(8);
@@ -280,7 +304,7 @@ void testTrack() {
   run(200);
 }
 
-void testHike() {
+void testLongHike() {
   gpsSim.status.fix.valid = false;
   tabTrack();
   gpsSim.locate(45.832619, 6.865178, 1284.4f, 0, 0);
@@ -358,11 +382,12 @@ void testHike() {
   check(shows("recording paused") && !shows("next point"), "gps: position while paused");
   shot("25b-position-paused");
   tabTrack();
+  run(1500);
   tap(kLeft, kLast);
   check(gpsSim.status.track.state == Recording::Active && gpsSim.status.power == Power::Starting,
         "gps: long hike resumed");
   gpsSim.rest(274);
-  pass(1);
+  pass(2);
   tap(kRight, kLast);
   check(shows("Stop recording?") && !shows("keep the GPS on"), "gps: stopping while resting, the GPS is already off");
   shot("25c-stop-resting");
@@ -502,7 +527,12 @@ void testSend() {
   all = conversations();
   row = 0;
   while (row < static_cast<int>(all.size()) && !all[row].channel) row++;
-  for (; row >= 6; row -= 6) tap(kRight, kFoot);
+  shot("37a-recipients-many");
+  for (; row >= 7; row -= 7) {
+    before = refreshes;
+    tap(486, kFoot);
+    check(refreshes == before + 1, "gps: next recipients with the arrow, one refresh");
+  }
   tap(200, 176 + 54 + 108 * row);
   check(shows("This channel is public"), "gps: a channel is public, said before sending");
   shot("37-message-channel");
@@ -546,7 +576,7 @@ void testLimits() {
   openGps();
   tap(kRight, kLast);
   shot("42-longest-stop");
-  tap(270, kFootAbove);
+  tap(270, kFootHigh);
   home();
   gpsSim.status = {};
   // A normal day, for the eye.
@@ -588,7 +618,7 @@ void testLeaks() {
 
 }  // namespace
 
-void gpsShot(const char *name) { shot(name); }
+void gpsShot(const char *name, const char *app) { shot(name, app); }
 
 void testGps() {
   setenv("TZ", rtc::kTimezone, 1);
@@ -602,7 +632,7 @@ void testGps() {
   powerSim.clockValid = true;
   testPosition();
   testTrack();
-  testHike();
+  testLongHike();
   testTime();
   testSend();
   testLimits();

@@ -38,6 +38,8 @@ static constexpr uint32_t kMinSleepMs = 20;
 static constexpr uint32_t kOffWaitMs = 10000;
 static constexpr uint32_t kReportMs = 30 * 60000;
 static constexpr uint32_t kHourMs = 3600000;
+static constexpr uint32_t kStableMs = 2 * 60000;
+static constexpr uint8_t kMaxBoots = 3;  // before gps_service.cpp gives up the recording
 static constexpr int kEmptyMv = 3300;
 static constexpr uint64_t kOffCheckUs = 10 * 60 * 1000000ULL;
 
@@ -48,6 +50,8 @@ RTC_DATA_ATTR static uint32_t offMark;      // kMagic when deep sleep stands in 
 static Preferences prefs;
 static bool sleepWanted = true;
 static bool sleepCrashed = false;
+static uint8_t boots = 0;  // in a row, each less than kStableMs after the previous one; 0: stable
+static bool tooManyBoots = false;
 static int offHours = 0;
 static int offChoice = 0;
 static bool usbSeen = true;
@@ -237,8 +241,15 @@ static void report() {
         s.touch, s.radio, s.button, s.timer, rejected);
 }
 
+static void setBoots(uint8_t value) {
+  if (value != boots) prefs.putUChar("boots", boots = value);
+}
+
+bool unstable() { return tooManyBoots; }
+
 static void housekeeping() {
   static uint32_t resyncAt = 0, reportAt = 0;
+  if (millis() >= kStableMs) setBoots(0);
   if (holds == 0 && millis() - resyncAt >= kHourMs) {  // never during a sync, which writes the RTC
     resyncAt = millis();
     rtc::resync();
@@ -323,6 +334,7 @@ const uint8_t *offImage(int index) {
 
 // Waits for writes and the radio, then blocks any new access to the bus.
 static void settle() {
+  setBoots(0);
   gps::flush();
   messaging::flush();
   const uint32_t start = millis();
@@ -343,6 +355,7 @@ void restart() {
 }
 
 void off() {
+  gps::stop();  // unlike a restart, this ends the recording
   settle();
   ledc_stop(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, 0);
 
@@ -411,6 +424,11 @@ void begin() {
   sleepWanted = prefs.getBool("sleep", true);
   offHours = prefs.getUChar("off_hours", 0);
   offChoice = constrain(prefs.getUChar("off_image", 0), 0, kOffImages - 1);
+
+  boots = prefs.getUChar("boots", 0);
+  setBoots(LV_MIN(boots + 1, kMaxBoots));
+  tooManyBoots = boots == kMaxBoots;
+  if (tooManyBoots) log_e("several restarts in a row: the hike and the dashboard are not read");
 
   const esp_reset_reason_t reason = esp_reset_reason();
   const bool crash = reason == ESP_RST_PANIC || reason == ESP_RST_INT_WDT || reason == ESP_RST_TASK_WDT ||

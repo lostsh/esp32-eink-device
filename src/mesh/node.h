@@ -48,6 +48,7 @@ class Gate : public mesh::Radio {
   bool isReceiving() override { return radio_.isReceiving(); }
   float getLastRSSI() const override { return radio_.getLastRSSI(); }
   float getLastSNR() const override { return radio_.getLastSNR(); }
+  int getNoiseFloor() const override { return radio_.getNoiseFloor(); }
 
  private:
   mesh::Radio &radio_;
@@ -130,7 +131,11 @@ class Node : private BaseChatMesh {
   bool loadContacts(const std::string &data);
   std::string saveHistory() const;
   bool loadHistory(const std::string &data);
-  bool settingsDirty = false, contactsDirty = false, historyDirty = false;
+  std::string savePeers() const;
+  bool loadPeers(const std::string &data);  // after the contacts: they take its place if it is missing
+  std::string saveDrafts() const;
+  bool loadDrafts(const std::string &data);
+  bool settingsDirty = false, contactsDirty = false, historyDirty = false, peersDirty = false, draftsDirty = false;
   // Airtime to restore after a restart.
   uint32_t airtimeUsed() { return gate_.used(); }
   void restoreAirtime(uint32_t ms) { gate_.charge(ms); }
@@ -141,7 +146,17 @@ class Node : private BaseChatMesh {
   Status status();
   std::vector<Conversation> conversations();
   std::vector<Message> messages(Id conversation) const;
-  void markRead(Id conversation);
+  void markRead(Id conversation, uint32_t last = UINT32_MAX);
+  std::string lastSender();
+  std::string draft(Id conversation) const;
+  void setDraft(Id conversation, const std::string &text);
+  std::vector<Peer> peers();
+  Reception reception();
+  Test test() const { return probe_.test; }
+  uint32_t testCost(Id peer);
+  Result testLink(Id peer);
+  Result search();
+  Result addContact(Id peer);
   size_t maxText(Id conversation);
   Result send(Id conversation, const char *text);
   Result retry(uint32_t message);
@@ -151,12 +166,16 @@ class Node : private BaseChatMesh {
   bool setName(const char *name);
   void setTransmit(bool allowed);
   void setPower(int dbm);
+  void setRegion(Region region);
   int power() const { return settings_.power; }
 
  private:
   static constexpr int kHistory = 200;
   static constexpr int kAttempts = 3;
+  static constexpr int kPeers = 100, kDrafts = 8, kRelays = 24, kEchoes = 4, kFound = 16;
+  static constexpr int kKeptPath = 16;  // bytes
 
+  // Written as is in the history file: same layout as in the first version, whose last byte was padding.
   struct Record {
     Id conversation;
     uint32_t id;
@@ -166,12 +185,72 @@ class Node : private BaseChatMesh {
     bool unread;
     char author[kNameSize];
     char text[kTextSize];
+    uint8_t radio;  // kAired, and the number of times it was heard repeated
+  };
+  static_assert(sizeof(Record) == 216, "the history of the users could not be read any more");
+  static constexpr uint8_t kAired = 0x80;
+
+  struct Draft {
+    Id conversation;
+    char text[kTextSize];
+  };
+
+  // Also written as is.
+  struct Heard {
+    uint8_t key[PUB_KEY_SIZE];
+    char name[kNameSize];
+    uint32_t announcedAt;  // on its clock
+    uint32_t at, testedAt;
+    int32_t latitude, longitude;  // millionths of a degree
+    uint8_t kind;
+    uint8_t pathLength;  // as in a packet, kNoPath if unknown
+    int8_t rssi, snr;    // snr: quarters of a dB, like the two others
+    int8_t snrThere, snrBack;
+    uint8_t testHops;  // on the way when it was tested
+    uint8_t reserved;
+    uint8_t path[kKeptPath];  // from the device to us; empty if longer
+  };
+  static_assert(sizeof(Heard) == 108, "the list of the devices heard could not be read any more");
+  static constexpr uint8_t kNoPath = 0xFF;
+  static constexpr int8_t kNoSnr = INT8_MIN;
+
+  // Repeater whose own transmission was received, known by the first bytes of its key.
+  struct Relay {
+    uint8_t key[3];
+    uint8_t size;  // 0: free
+    uint32_t at;   // millis()
+    int8_t rssi, snr;
+  };
+
+  // Packet of ours that a repeater may pass on within our hearing.
+  struct Echo {
+    uint8_t hash[MAX_HASH_SIZE];
+    uint32_t message;  // 0: announcement
+    uint8_t type;
+    uint8_t count;
+    uint8_t by[8];
+  };
+
+  struct Probe {
+    Test test = {};
+    uint32_t tag = 0, code = 0;
+    uint32_t wait = 0;  // for the answer, in ms
+    unsigned long deadline = 0;
+    int entries = 0;  // stations on the way there and back, for a trace
+    Id found[kFound] = {};
+    bool active() const { return test.state == Test::Queued || test.state == Test::Waiting; }
+  };
+
+  struct Ask {
+    bool done = false;
+    uint32_t at = 0;  // millis()
   };
 
   struct Settings {
     char name[kNameSize] = "";
     Consent consent = Consent::Unasked;
     uint8_t power = kDefaultPower;
+    Region region = Region::None;
   };
 
   // Message being sent. Kept after the end: a late acknowledgement is still recognized.
@@ -205,19 +284,44 @@ class Node : private BaseChatMesh {
   void attemptFailed();
   void finish(State state);
   void sent(mesh::Packet *packet, bool ok);
+  void dropQueue();
+  void flood(mesh::Packet *packet, uint32_t delayMs);
+
+  // --- peers.cpp ---
+  Heard *findPeer(Id id);
+  Heard &hear(const uint8_t *key, uint8_t kind);
+  void measure(Heard &peer, uint8_t pathLength, const uint8_t *path);
+  void onRelay(const uint8_t *key, int size);
+  void watch(const mesh::Packet *packet, uint32_t message);
+  void listenForEcho(const mesh::Packet *packet);
+  int tracePath(const Heard &peer, uint8_t *out, uint8_t *flags) const;
+  Result startProbe(Id peer);
+  bool tooSoon(Ask &last);
+  void endProbe(Test::State state);
+  void dropDraft(Id conversation);
 
   // --- MeshCore ---
   mesh::DispatcherAction onRecvPacket(mesh::Packet *packet) override;
   bool allowPacketForward(const mesh::Packet *) override { return false; }  // no repeating
+  void sendFloodScoped(const ContactInfo &, mesh::Packet *packet, uint32_t delayMs) override { flood(packet, delayMs); }
+  void sendFloodScoped(const mesh::GroupChannel &, mesh::Packet *packet, uint32_t delayMs) override {
+    flood(packet, delayMs);
+  }
+  void logRxRaw(float, float, const uint8_t *, int) override;
+  void onTraceRecv(mesh::Packet *packet, uint32_t tag, uint32_t code, uint8_t flags, const uint8_t *snrs,
+                   const uint8_t *path, uint8_t length) override;
+  void onControlDataRecv(mesh::Packet *packet) override;
+  bool onContactPathRecv(ContactInfo &from, uint8_t *in, uint8_t inLength, uint8_t *out, uint8_t outLength,
+                         uint8_t extraType, uint8_t *extra, uint8_t extraLength) override;
   float getAirtimeBudgetFactor() const override { return kHourMs / kAirtimeLimitMs - 1; }
   int calcRxDelay(float, uint32_t) const override { return 0; }
   bool shouldAutoAddContactType(uint8_t type) const override { return type == ADV_TYPE_CHAT; }
   bool shouldOverwriteWhenFull() const override { return true; }
   void onContactOverwrite(const uint8_t *key) override;
-  void onDiscoveredContact(ContactInfo &contact, bool, uint8_t, const uint8_t *) override;
+  void onDiscoveredContact(ContactInfo &contact, bool, uint8_t pathLength, const uint8_t *path) override;
   void onContactPathUpdated(const ContactInfo &) override { contactsDirty = true; }
   ContactInfo *processAck(const uint8_t *data) override;
-  void onMessageRecv(const ContactInfo &contact, mesh::Packet *, uint32_t sentAt, const char *text) override;
+  void onMessageRecv(const ContactInfo &contact, mesh::Packet *packet, uint32_t sentAt, const char *text) override;
   void onChannelMessageRecv(const mesh::GroupChannel &channel, mesh::Packet *, uint32_t sentAt,
                             const char *text) override;
   void logTx(mesh::Packet *packet, int) override { sent(packet, true); }
@@ -239,6 +343,20 @@ class Node : private BaseChatMesh {
   Clock clock_;
   Settings settings_;
   Flight flight_;
+  Probe probe_;
+  Ask search_, personTest_;
+  Heard peers_[kPeers];  // last heard first
+  int peerCount_ = 0;
+  Relay relays_[kRelays] = {};
+  Echo echoes_[kEchoes] = {};
+  int nextEcho_ = 0;
+  Draft drafts_[kDrafts];  // last written at the end
+  int draftCount_ = 0;
+  bool heard_ = false;
+  uint32_t heardAt_ = 0, heardMs_ = 0;  // last packet: wall(), millis()
+  State announcement_ = State::Failed;
+  uint32_t announcementAt_ = 0;
+  uint8_t announcementRepeats_ = 0;
   Record history_[kHistory];
   int historyCount_ = 0;
   uint32_t lastId_ = 0;

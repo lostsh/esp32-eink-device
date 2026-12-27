@@ -3,10 +3,11 @@
 #include "hal/display.h"
 
 int pageTurns = 0;
+int qualityRequests = 0;
 
 namespace display {
 bool begin() { return true; }
-void requestQuality() {}
+void requestQuality() { qualityRequests++; }
 void requestClean() {}
 void requestPageTurn() { pageTurns++; }
 void setVcom(int) {}

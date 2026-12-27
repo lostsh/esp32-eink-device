@@ -89,10 +89,21 @@ static bool sdBegin() {
   }
   if (SD.cardType() == CARD_NONE) return false;
   st.sdSizeMb = SD.cardSize() / (1024 * 1024);
+  st.sdStarts++;
   return true;
 }
 
-bool mountSd() { return st.sd || (st.sd = sdBegin()); }
+// The library only starts a card once: removed, or without power for a moment in a jolt, it would never answer again.
+bool mountSd() {
+  if (st.sd) {
+    spi_bus::Lock lock;
+    if (SD.open("/")) return true;
+    if (power::holds > 0) return false;  // a task may have a file open
+    log_e("SD card: no answer, started again");
+    SD.end();
+  }
+  return st.sd = sdBegin();
+}
 
 // --- Bus test -------------------------------------------------------------
 

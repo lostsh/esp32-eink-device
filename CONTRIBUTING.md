@@ -20,7 +20,7 @@ Say in the pull request what you tried on a real board, and what you did not.
   hyphenation.
 - C++17, `.clang-format` for the layout. `kConstant`, `function()`, `variable`, `member_`.
 - Comments explain why, not what.
-- Apps only see the interfaces of `hal/`, `gps/service.h`, `mesh/service.h` and `feeds/service.h`, never the hardware.
+- Apps only see the interfaces of `hal/`, `map/`, `gps/service.h`, `hike/service.h`, `mesh/service.h` and `feeds/service.h`, never the hardware.
 - Every access to the SD card or the radio goes through `spi_bus::Lock`, block by block.
 - Each screen refresh costs time and battery: only change a label when its text changes (`ui::setText`).
 - New behavior comes with a check in `sim/`.
@@ -28,4 +28,7 @@ Say in the pull request what you tried on a real board, and what you did not.
 ## Never commit
 
 Backups of a board (`flash/backups/`), `config.json` and `platformio.local.ini`: they can contain keys, passwords or
-personal pictures. They are in `.gitignore`.
+personal pictures. The same goes for maps and GPX files, which say where you go. They are all in `.gitignore`.
+
+Test data must be invented, or under a free license and listed in [THIRD_PARTY.md](THIRD_PARTY.md): no real message,
+key, phone number or recorded track.

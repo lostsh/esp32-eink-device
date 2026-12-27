@@ -26,6 +26,7 @@ Stats stats() {
   return s;
 }
 bool usbPresent() { return powerSim.usb; }
+bool unstable() { return powerSim.unstable; }
 bool autoSleep() { return sleepOn; }
 void setAutoSleep(bool on) { sleepOn = on; }
 bool maySleepAlone() { return powerSim.sleepsAlone; }

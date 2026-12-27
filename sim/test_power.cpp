@@ -120,6 +120,10 @@ void testPower() {
   tap(140, 810);
   save("power-11-radio");
   check(shows("Turn off the radio?") && hal::radioWanted(), "radio: nothing changes without confirmation");
+  for (int y = 500; y < 660; y += 40) tap(270, y, 50, 50);
+  check(shows("Turn off the radio?") && !shows("Restarting…"), "radio: a double tap on the way here restarts nothing");
+  app_manager::open(apps::radioPower);
+  run(2000);
   before = refreshes;
   for (int y = 500; y < 760 && !shows("Restarting…"); y += 40) tap(270, y);
   check(shows("Restarting…") && hal::radioWanted(), "radio: the restart is announced first");

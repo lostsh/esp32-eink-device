@@ -9,10 +9,16 @@ extern bool homeFlag;    // set to true: press of the home touch key
 extern bool sideFlag;    // set to true: short press of the side button
 extern long liveBlocks;  // live allocations, to detect leaks
 
+// Careful transitions asked for.
+extern int qualityRequests;
+
 void run(int ms);
 void tap(int x, int y, int holdMs = 100, int waitMs = 200);
-bool shows(const char *text);  // a displayed label contains this text
-void save(const char *name);   // capture to sim/out/<name>.pgm
+void drag(int x1, int y1, int x2, int y2);
+void touch(bool down, int x, int y);  // without letting the time go by
+void finishSync(const char *error);   // of the feeds; empty: with fresh data
+bool shows(const char *text);         // a displayed label contains this text
+void save(const char *name);          // capture to sim/out/<name>.pgm
 void check(bool ok, const char *what);
 
 void testReader();
@@ -21,4 +27,7 @@ void testPower();
 void testSleep();
 void testGps();
 void testGpsBoard();
-void gpsShot(const char *name);  // capture of the GPS app; fails if a text is cut or overlaps another
+void testHike();
+void testStability();
+void gpsShot(const char *name,
+             const char *app = "gps");  // capture of the GPS app; fails if a text is cut or overlaps another

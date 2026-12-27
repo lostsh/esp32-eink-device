@@ -6,6 +6,7 @@
 
 #include <algorithm>
 
+#include "geo.h"
 #include "gpx.h"
 #include "hal/storage.h"
 #include "nmea.h"
@@ -39,6 +40,7 @@ constexpr float kStillStepM = 30;               // the same as kStepM when the s
 constexpr float kMaxLinkMs = 15;                // faster than that on average: not a walk, not linked
 constexpr float kClimbM = 10;                   // smaller climbs and descents are taken for noise, times the hdop
 constexpr int kWriteMs = 45000;                 // what a power cut can lose
+constexpr int kMaxAbsenceS = 7200;              // a restart later than that is not the same walk
 
 // --- Track, one point every few minutes ---
 constexpr float kSparseFloorM = 15;  // two positions of the same place, minutes apart, times the hdop
@@ -54,14 +56,8 @@ struct Place {
   double latitude = 0, longitude = 0;
 };
 
-// From `a` to `b`, in metres on the WGS84 ellipsoid; exact enough up to tens of kilometres.
 static void offset(const Place &a, const Place &b, float &east, float &north) {
-  const double mid = (a.latitude + b.latitude) * (M_PI / 360);
-  double dLongitude = b.longitude - a.longitude;
-  if (dLongitude > 180) dLongitude -= 360;
-  if (dLongitude < -180) dLongitude += 360;
-  north = (b.latitude - a.latitude) * (111132.954 - 559.822 * cos(2 * mid) + 1.175 * cos(4 * mid));
-  east = dLongitude * (111412.84 * cos(mid) - 93.5 * cos(3 * mid));
+  geo::offset(a.latitude, a.longitude, b.latitude, b.longitude, east, north);
 }
 static float distance(const Place &a, const Place &b) {
   float east, north;
@@ -148,13 +144,16 @@ struct Engine::State {
   double distanceM = 0;
   Climb climb;
   bool newSegment = false, pointSaved = false;
-  Place last;  // last point saved
+  bool restored = false;  // after a restart, no new point yet
+  bool unsure = false;    // same, and nobody knows how long the device was off
+  Place last;             // last point saved
   uint32_t lastUtc = 0;
   int64_t lastAt = 0;
-  int64_t attemptAt = 0;  // interval mode: a point has been wanted since then
-  Place counted;          // last point included in the distance
-  int64_t countedAt = 0;  // movingMs is known up to there
-  Place farthest;         // since `last`
+  int64_t attemptAt = 0;    // interval mode: a point has been wanted since then
+  Place counted;            // last point included in the distance
+  int64_t countedAt = 0;    // movingMs is known up to there
+  uint32_t countedUtc = 0;  // same, when reading a file back
+  Place farthest;           // since `last`
   TrackPoint farthestPoint;
   float farthestM = 0;
   int64_t writtenAt = 0;
@@ -359,7 +358,24 @@ struct Engine::State {
   }
 
   // --- Track ---
-  static float noise(const Epoch &e) { return std::min(2.5f, std::max(1.0f, e.hdop)); }
+  static float noise(float hdop) { return std::min(2.5f, std::max(1.0f, hdop)); }
+  static float noise(const Epoch &e) { return noise(e.hdop); }
+
+  void clear() {
+    file.begin();
+    track = Track();
+    durationMs = movingMs = 0;
+    distanceM = 0;
+    climb = Climb();
+    newSegment = pointSaved = restored = unsure = false;
+    attemptAt = now;
+    farthestM = 0;
+    shape.clear();
+    shapeStride = 1;
+    shapeCount = 0;
+    shapeGap = false;
+    missedPoints = 0;
+  }
 
   bool settled() const { return warm >= kWarmEpochs && now - warmSince >= kWarmMs; }
 
@@ -436,8 +452,47 @@ struct Engine::State {
       if (lastUtc - p.utc < 5) return;
       newSegment = true;  // the satellite time was corrected
     }
+    if (restored) rejoin(place, p.utc);
     const bool first = track.points == 0;
     p.gap = newSegment;
+    measure(place, p, noise);
+    file.add(p);
+    lastAt = now;
+    pointSaved = true;
+    if (first || interval) write();
+  }
+
+  // The restart is a tunnel: same walk if the distance makes sense.
+  void rejoin(const Place &place, uint32_t utc) {
+    restored = false;
+    const float s = utc - lastUtc, d = distance(last, place);
+    if (d > 50 + kMaxLinkMs * s || (unsure && s > kMaxAbsenceS)) breakTrack();
+    if (newSegment) return;
+    const int64_t away = std::max<int64_t>(0, llroundf(s * 1000) - (now - lastAt));
+    durationMs += away;
+    if (interval)
+      countedAt = now - llroundf(s * 1000);
+    else
+      movingMs += std::min<int64_t>(away, llroundf(1000 * d / kSlowMs));
+  }
+
+  // A point read back from the file. `now` does not apply: the points have their own time.
+  void replay(const TrackPoint &p) {
+    const Place place = {p.latitude / 1e7, p.longitude / 1e7};
+    newSegment = p.gap;
+    if (track.points && !newSegment) {
+      const float s = p.utc - lastUtc;
+      durationMs += llroundf(s * 1000);
+      if (!interval) movingMs += lroundf(1000 * std::min(s, distance(last, place) / kSlowMs));
+    }
+    countedAt = now - (p.utc - countedUtc) * 1000LL;
+    measure(place, p, noise(p.hdop10 / 10.0f));
+    if (countedAt == now) countedUtc = p.utc;
+  }
+
+  // Adds a point to the figures and to the shape.
+  void measure(const Place &place, const TrackPoint &p, float noise) {
+    const bool first = track.points == 0;
     if (first) origin = place;
     if (first || newSegment) {
       climb.restart();
@@ -458,15 +513,11 @@ struct Engine::State {
     }
     if (p.hasAltitude) climb.add(p.altitudeM, interval ? kSparseClimbM : kClimbM * noise);
     draw(place, newSegment);
-    file.add(p);
     track.points++;
     last = farthest = place;
     farthestM = 0;
     lastUtc = p.utc;
-    lastAt = now;
     newSegment = false;
-    pointSaved = true;
-    if (first || interval) write();
   }
 
   // Where the walker stands when the recording stops or pauses.
@@ -652,6 +703,12 @@ std::vector<Point> Engine::shape(size_t max) const {
   return points;
 }
 
+bool Engine::trackStart(double *latitude, double *longitude) const {
+  *latitude = s_->origin.latitude;
+  *longitude = s_->origin.longitude;
+  return s_->track.points != 0;
+}
+
 Result Engine::start(uint32_t nowMs) {
   State &s = *s_;
   s.clock(nowMs);
@@ -660,23 +717,31 @@ Result Engine::start(uint32_t nowMs) {
   std::vector<storage::Entry> files;
   if (!storage::list("/", files)) return Result::NoCard;
   s.writeAll();  // the end of the previous track
-  s.file.begin();
-  s.track = Track();
+  s.clear();
   s.track.state = Recording::Active;
-  s.durationMs = s.movingMs = 0;
-  s.distanceM = 0;
-  s.climb = Climb();
-  s.newSegment = s.pointSaved = false;
-  s.attemptAt = s.now;
-  s.farthestM = 0;
-  s.shape.clear();
-  s.shapeStride = 1;
-  s.shapeCount = 0;
-  s.shapeGap = false;
-  s.missedPoints = 0;
   s.changed();
   return Result::Ok;
 }
+
+bool Engine::reopen(const std::string &path, bool paused, int64_t offS, uint32_t nowMs) {
+  State &s = *s_;
+  s.clock(nowMs);
+  if (path.empty() || s.track.state != Recording::Idle || (!paused && offS > kMaxAbsenceS)) return false;
+  s.clear();
+  if (!s.file.reopen(path, [&](const TrackPoint &p) { s.replay(p); }) || !s.track.points) {
+    s.clear();
+    return false;
+  }
+  s.lastAt = s.countedAt = s.now;
+  s.restored = !paused;
+  s.unsure = offS < 0;
+  if (paused) s.breakTrack();
+  s.track.state = paused ? Recording::Paused : Recording::Active;
+  s.changed();
+  return true;
+}
+
+const std::string &Engine::file() const { return s_->file.path(); }
 
 void Engine::pause(uint32_t nowMs) {
   State &s = *s_;
