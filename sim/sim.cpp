@@ -321,7 +321,7 @@ static void testArticleView() {
 int main() {
   setvbuf(stdout, nullptr, _IOLBF, 0);
   mkdir("sim/out", 0755);
-  if (!getenv("MONKEY")) {  // TEMPORARY
+  if (!getenv("MONKEY")) {
     testFeeds(check);
     testGpsEngine();
     testHikeLogic();
@@ -349,7 +349,7 @@ int main() {
 
   app_manager::begin();
   run(200);
-  if (getenv("MONKEY")) return testStability(), failures ? 1 : 0;  // TEMPORARY
+  if (getenv("MONKEY")) return testStability(), failures ? 1 : 0;  // only the random use, see test_stability.cpp
   save("1-home");
   check(shows("Reader") && shows("Dashboard"), "the launcher shows its tiles");
   check(refreshes == 1, "a single refresh on opening");

@@ -68,7 +68,11 @@ class Hike : public Page {
   void buildMap();
   void buildPanel(int y);
   void buildNotice(const Notice &n);
+  void buildTag();
+  bool figures() const;
+  int mapHeight() const;
   void openMap();
+  void openView();
   void loadRoute();
   void loadTrail();
   void frame();
@@ -87,10 +91,7 @@ class Hike : public Page {
   void zoom(int step);
   void centre();
   void turnOn();
-  void record();
-  void toTrack() {
-    if (!pressedTwice()) next_ = Tab::Track;
-  }
+  void toTrack() { next_ = Tab::Track; }
   void toPosition() { next_ = Tab::Position; }
 
   // --- Lists (hike_pages.cpp) ---
@@ -114,7 +115,7 @@ class Hike : public Page {
   gps::Status status_;
   hike::Guide guide_;
   gps::Power power_ = gps::Power::Off, shownPower_ = gps::Power::Off;  // read last, on screen
-  std::string drawn_, trouble_;
+  std::string drawn_;
   bool stale_ = false;
   uint32_t checkedAt_ = 0, drawnAt_ = 0;
 

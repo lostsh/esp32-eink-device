@@ -17,7 +17,7 @@ namespace apps {
 
 namespace {
 
-constexpr int kWidth = 540, kLegend = 34, kPanel = 268;
+constexpr int kWidth = 540, kLegend = 34, kRow = 86;
 constexpr int kTool = 76, kToolGap = 12;
 constexpr int kColumns[] = {kMargin, 204, 376};
 
@@ -37,7 +37,6 @@ constexpr char kNothing[] = "–";
 
 enum Kind {
   None,
-  Trouble,
   NotSaving,
   Missing,
   OffRoute,
@@ -148,7 +147,6 @@ void Hike::onInit(lv_obj_t *root) {
   hal::requestQualityRefresh();
   next_ = Tab::Hike;
   screen_ = Screen::Map;
-  trouble_.clear();
   build();
 }
 
@@ -160,7 +158,6 @@ void Hike::go(Screen screen) {
   screen_ = screen;
   listed_ = false;
   firstItem_ = 0;
-  trouble_.clear();
   stale_ = true;
 }
 
@@ -258,7 +255,6 @@ bool Hike::lost() const {
 
 Hike::Notice Hike::notice() const {
   const bool known = status_.fix.valid || status_.fixAgeS != UINT32_MAX;
-  if (!trouble_.empty()) return {Trouble, "Not recording", trouble_, true, on<&Hike::open<Screen::Map>>};
   if (recording() && status_.track.error)
     return {NotSaving, "Nothing is being saved", status_.track.error, true, on<&Hike::toTrack>};
   if (status_.power == gps::Power::Missing)
@@ -345,6 +341,10 @@ void Hike::buildMap() {
   });
   plus_ = tool(on<&Hike::zoomIn>, 1, [](lv_event_t *e) { sign(e, true); });
   minus_ = tool(on<&Hike::zoomOut>, 0, [](lv_event_t *e) { sign(e, false); });
+  lv_obj_t *menu =
+      button("Menu…", on<&Hike::open<Screen::Menu>>, view_->height() - kTool - kToolGap, false, kToolGap, 150);
+  lv_obj_set_style_bg_color(menu, lv_color_white(), 0);
+  lv_obj_set_style_bg_opa(menu, LV_OPA_COVER, 0);
 
   if (focus_) {
     tag_ = ui::label(root_, &font_ui_24, focus_->name.c_str());
@@ -362,6 +362,7 @@ void Hike::buildMap() {
 
   const Notice n = notice();
   if (n.kind) buildNotice(n);
+  if (recording() && !status_.track.error) buildTag();
 
   // Below the map rather than over it.
   const int y = view_->height();
@@ -424,9 +425,27 @@ void Hike::buildNotice(const Notice &n) {
   if (!n.detail.empty()) noticeDetail_ = part(&font_ui_24, n.detail, n.title.empty() ? 5 : 47, detail);
 }
 
+// The buttons are in the Track tab: here, only a reminder in a corner of the map.
+void Hike::buildTag() {
+  lv_obj_t *l =
+      ui::label(root_, &font_ui_22, status_.track.state == gps::Recording::Paused ? "Recording paused" : "Recording");
+  lv_obj_set_style_bg_color(l, lv_color_white(), 0);
+  lv_obj_set_style_bg_opa(l, LV_OPA_COVER, 0);
+  lv_obj_set_style_pad_hor(l, 8, 0);
+  lv_obj_set_style_pad_ver(l, 4, 0);
+  lv_obj_set_pos(l, kToolGap, noticeHeight_ + kToolGap);
+}
+
+// Is there something to measure? Otherwise the map takes the place.
+bool Hike::figures() const {
+  return guide_.route == hike::State::Ready || guide_.route == hike::State::Loading || recording();
+}
+
+int Hike::mapHeight() const { return bodyHeight() - kLegend - 8 - kRow * (figures() ? 2 : 1); }
+
 void Hike::buildPanel(int y) {
   const auto figure = [&](const char *name, int column, int row) {
-    return field(name, kColumns[column], y + 8 + row * 86, row ? &font_ui_32 : &font_digits_48, 160);
+    return field(name, kColumns[column], y + 8 + row * kRow, row || !figures() ? &font_ui_32 : &font_digits_48, 160);
   };
   if (guide_.route == hike::State::Ready || guide_.route == hike::State::Loading) {
     first_ = figure(guide_.placed ? "Distance left" : "Length", 0, 0);
@@ -436,30 +455,15 @@ void Hike::buildPanel(int y) {
     first_ = figure("Walked", 0, 0);
     second_ = figure("Ascent", 1, 0);
     third_ = figure("Duration", 2, 0);
-  } else {
-    const bool map = !mapFile_.empty();
-    if (!map) button("Map…", on<&Hike::open<Screen::Maps>>, y + 6, false, kMargin, 238);
-    button(map ? "Choose a route…" : "Route…", on<&Hike::open<Screen::Routes>>, y + 6, false,
-           map ? kMargin : kMargin + 254, map ? kInner : 238);
   }
+  const int row = figures() ? 1 : 0;
   int column = 0;
   if (mayTurnBack())
-    turnBack_ = figure("Turn back by", column++, 1);
+    turnBack_ = figure("Turn back by", column++, row);
   else if (guide_.placed && guide_.joined)
-    done_ = figure("Done", column++, 1);
-  sunset_ = figure("Sunset", column++, 1);
-  altitude_ = figure("Altitude", column, 1);
-
-  const int last = bodyHeight() - 12 - kTool;
-  const bool trouble = status_.track.error != nullptr;
-  if (recording())
-    button(trouble                                         ? "Not saving…"
-           : status_.track.state == gps::Recording::Paused ? "Paused…"
-                                                           : "Recording…",
-           on<&Hike::toTrack>, last, trouble, kMargin, 238);
-  else
-    button("Record", on<&Hike::record>, last, false, kMargin, 238);
-  button("Menu…", on<&Hike::open<Screen::Menu>>, last, false, kMargin + 254, 238);
+    done_ = figure("Done", column++, row);
+  sunset_ = figure("Sunset", column++, row);
+  altitude_ = figure("Altitude", column, row);
 }
 
 // Texts only.
@@ -499,7 +503,15 @@ void Hike::fill() {
 
 void Hike::openMap() {
   const std::string file = hike::mapFile();
-  if (view_ && file == mapFile_ && !mapError_) return;
+  if (view_ && file == mapFile_ && !mapError_) {
+    if (view_->height() == mapHeight()) return;
+    // The figures came or went: same place, another height.
+    double latitude, longitude;
+    const int zoom = view_->zoom();
+    view_->centre(&latitude, &longitude);
+    openView();
+    return view_->show(latitude, longitude, zoom);
+  }
   if (file != mapFile_) framed_ = false;
   view_.reset();
   map_.reset();
@@ -510,9 +522,14 @@ void Hike::openMap() {
     if (!map_ && !mapError_) mapError_ = "Unknown error";
   }
   if (!map_) map_.reset(new Blank);
-  view_.reset(new map::View(*map_, kWidth, bodyHeight() - kLegend - kPanel));
-  if (!view_->valid()) mapError_ = "Not enough memory for the map";
   framed_ = false;
+  openView();
+}
+
+void Hike::openView() {
+  view_.reset();  // before the new one: the memory
+  view_.reset(new map::View(*map_, kWidth, mapHeight()));
+  if (!view_->valid()) mapError_ = "Not enough memory for the map";
   image_ = {};
   image_.header.cf = LV_IMG_CF_TRUE_COLOR;
   image_.header.w = view_->width();
@@ -744,14 +761,17 @@ void Hike::draw(lv_event_t *e) const {
                width, color);
     }
   }
-  if (!mapFile_.empty() && !mapError_ && view_->empty()) {
+  const bool nothing = mapFile_.empty() && route_.empty() && notice().kind != NoMap;
+  if (nothing || (!mapFile_.empty() && !mapError_ && view_->empty())) {
     lv_draw_rect_dsc_t dsc;
     lv_draw_rect_dsc_init(&dsc);
     const lv_coord_t left = x + 40, up = y + top + 40;
     const lv_area_t area = {left, up, static_cast<lv_coord_t>(left + 410), static_cast<lv_coord_t>(up + 70)};
     lv_draw_rect(context, &dsc, &area);
-    write(context, "This map does not cover this place,", left + 8, up + 5, 400);
-    write(context, "or the SD card is out: Menu, Map.", left + 8, up + 35, 400);
+    write(context, nothing ? "No map: copy one to the SD card," : "This map does not cover this place,", left + 8,
+          up + 5, 400);
+    write(context, nothing ? "then choose it: Menu, Map." : "or the SD card is out: Menu, Map.", left + 8, up + 35,
+          400);
   }
   if (focus_) {
     const map::Point p = view_->toScreen(focus_->latitude, focus_->longitude);
@@ -811,13 +831,6 @@ void Hike::centre() {
 
 void Hike::turnOn() {
   gps::turnOn();
-  stale_ = true;
-}
-
-void Hike::record() {
-  const gps::Result result = gps::start();
-  acted();
-  trouble_ = result == gps::Result::Ok ? "" : gps::describe(result);
   stale_ = true;
 }
 
